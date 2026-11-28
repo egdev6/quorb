@@ -28,8 +28,9 @@ use windows::{
         },
     },
     UI::Composition::{
-        CompositionBackdropBrush, CompositionEffectBrush, CompositionEffectFactory, Compositor,
-        ContainerVisual, Desktop::DesktopWindowTarget, RectangleClip, SpriteVisual, Visual,
+        CompositionBackdropBrush, CompositionClip, CompositionEffectBrush,
+        CompositionEffectFactory, Compositor, ContainerVisual, Desktop::DesktopWindowTarget,
+        SpriteVisual, Visual,
     },
 };
 use windows_numerics::Vector2;
@@ -625,12 +626,12 @@ impl Drop for BrushResources {
     }
 }
 
-fn rectangle(compositor: &Compositor, shape: &Clip) -> WinResult<RectangleClip> {
+fn rectangle(compositor: &Compositor, shape: &Clip) -> WinResult<CompositionClip> {
     let [tl, tr, br, bl] = shape.radii.map(|r| Vector2 {
         X: r as f32,
         Y: r as f32,
     });
-    compositor.CreateRectangleClipWithSidesAndRadius(
+    if let Ok(clip) = compositor.CreateRectangleClipWithSidesAndRadius(
         0.0,
         0.0,
         shape.width as f32,
@@ -639,7 +640,24 @@ fn rectangle(compositor: &Compositor, shape: &Clip) -> WinResult<RectangleClip> 
         tr,
         br,
         bl,
-    )
+    ) {
+        return clip.cast();
+    }
+    // Windows 10 (1809+) lacks `CreateRectangleClipWithSidesAndRadius` (`ICompositor7`);
+    // fall back to `CompositionRoundedRectangleGeometry` + `CompositionGeometricClip`.
+    let radius = shape.radii.iter().copied().fold(0.0_f64, f64::max) as f32;
+    let geometry = compositor.CreateRoundedRectangleGeometry()?;
+    geometry.SetSize(Vector2 {
+        X: shape.width as f32,
+        Y: shape.height as f32,
+    })?;
+    geometry.SetCornerRadius(Vector2 {
+        X: radius,
+        Y: radius,
+    })?;
+    compositor
+        .CreateGeometricClipWithGeometry(&geometry)?
+        .cast()
 }
 /// The host attribute is optional: older Windows versions may reject it.
 /// Report that rejection, then attempt ordinary visuals and brush creation.
@@ -658,7 +676,7 @@ struct Layer {
     sprite: SpriteVisual,
     root: ContainerVisual,
     brush: BrushResources,
-    clip: Option<RectangleClip>,
+    clip: Option<CompositionClip>,
     shape: Clip,
     scale: f64,
 }
