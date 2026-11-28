@@ -318,6 +318,45 @@ test('classifies contract and infrastructure runner failures by stage', async ()
   );
 });
 
+test('a generic error and an unknown stage fall back to the closed unknown contract', async () => {
+  // El contrato se cierra por defecto: lo que no se reconoce no se propaga. Un
+  // error cualquiera del runner y una etapa inventada tienen que salir con exit
+  // 2, `unknown` y `contract`, y con una sola línea en stderr.
+  for (const thrown of [new Error('boom'), Object.assign(new Error('semgrep-run-failed:bogus'), { scanner: 'semgrep', durationMs: 5 })]) {
+    let stdout = '';
+    let stderr = '';
+    const exit = await cli(
+      ['scan', '/repo', COMMIT, '/wheels', '/parent'],
+      {
+        runSemgrep: () => {
+          throw thrown;
+        },
+        runZizmor: bump,
+      },
+      {
+        stdout: (text) => {
+          stdout += text;
+        },
+        stderr: (text) => {
+          stderr += text;
+        },
+      },
+    );
+    assert.equal(exit, 2);
+    assert.equal(stdout, '');
+    const lines = stderr.split('\n').filter(Boolean);
+    assert.equal(lines.length, 1, 'stderr solo lleva la línea de diagnóstico');
+    const separator = lines[0].indexOf(' ');
+    assert.equal(lines[0].slice(0, separator), FAIL);
+    const parsed = JSON.parse(lines[0].slice(separator + 1));
+    assert.equal(parsed.stage, 'unknown');
+    assert.equal(parsed.class, 'contract');
+    assert.equal(parsed.scanner, 'semgrep');
+    assert.ok(Number.isInteger(parsed.durationMs) && parsed.durationMs >= 0);
+    assert.ok(!stderr.includes('boom') && !stderr.includes('bogus'), 'no se filtra el mensaje original');
+  }
+});
+
 test('workflow adoption pins the reviewed integrated baseline and keeps target execution separate', () => {
   const source = readFileSync(new URL('../../.github/security-drafts/code-safety.yml', import.meta.url), 'utf8');
   const active = readFileSync(new URL('../../.github/workflows/code-safety.yml', import.meta.url), 'utf8');

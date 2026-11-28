@@ -64,11 +64,17 @@ fallado, se reporta ese, porque su clase es la que decide si relanzar puede serv
 infraestructura reintentable. `cleanup` solo se reporta cuando no hay otro fallo, y entonces
 el run tampoco sale con `0`.
 
-El diagnóstico se imprime en stderr y en `$GITHUB_STEP_SUMMARY` (workflow) como una única
-línea JSON con solo campos cerrados: `label`, `scanner` (`semgrep`/`zizmor`/`null`),
-`stage` (tabla anterior), `class` (`contract`/`infrastructure`), `exit` (código de la
-herramienta interna, `null` si no aplica) y `durationMs`. No se propaga stdout/stderr del
-scanner, rutas, commits, dependencias ni snippets, y no se suben artefactos.
+El diagnóstico se imprime en stderr como una única línea: el identificador fijo
+`code-safety-failed` seguido de un objeto JSON con solo campos cerrados —`label`, `scanner`
+(`semgrep`/`zizmor`/`null`), `stage` (tabla anterior), `class`
+(`contract`/`infrastructure`), `exit` (código de la herramienta interna, `null` si no
+aplica) y `durationMs`—, con la forma `code-safety-failed {…}`.
+
+El workflow publica en `$GITHUB_STEP_SUMMARY` únicamente la línea que cumpla
+`^code-safety-failed \{.*\}$`; si el paso falla sin producirla, escribe una línea fija que
+remite al log. Así el summary nunca reproduce otro contenido de stderr. No se propaga
+stdout/stderr del scanner, rutas, commits, dependencias ni snippets, y no se suben
+artefactos.
 
 ## Cobertura e integridad
 

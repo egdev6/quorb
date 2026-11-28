@@ -75,12 +75,24 @@ jobs:
           code=$?
           set -e
           if [[ "$code" -ne 0 ]]; then
-            diagnostic="$(cat "$diagnostic_file")"
-            printf '%s\n' "$diagnostic" >&2
+            # El log del paso lleva el stderr completo, para diagnosticar un
+            # fallo que no llegue a producir la línea cerrada.
+            cat -- "$diagnostic_file" >&2
+            # El summary, en cambio, solo publica esa línea: cualquier otra
+            # cosa que aparezca en stderr (una traza, una ruta) se queda fuera.
+            # `|| true`: GitHub corre `bash -eo pipefail`, así que un grep sin
+            # coincidencias haría fallar la asignación y abortaría el paso antes
+            # de `exit "$code"` (con el código equivocado). Vacío es legítimo.
+            diagnostic="$(grep -E '^code-safety-failed \{.*\}$' "$diagnostic_file" | tail -n 1 || true)"
+            if [[ -z "$diagnostic" ]]; then
+              diagnostic='code-safety-failed (sin diagnóstico cerrado; ver el log del paso)'
+            fi
             {
               echo '## Code safety diagnostic'
               echo
+              echo '```'
               printf '%s\n' "$diagnostic"
+              echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
           rm -f -- "$diagnostic_file"
