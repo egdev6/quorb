@@ -48,6 +48,7 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 
 ### T1 evidence (Node 24.15.0)
 
+- Superseded for PR #343 by R1 below: `Section` is back to its original markup, `Toggle` uses `layout="choice-trailing"`, and the range readout keeps `eg-field--range`. The DS API notes here describe the original T1 attempt, not the current branch state.
 - Commit: `3b19a48` `refactor(settings): migrate shared UI to @egdev/ui` (PR1 work unit).
 - `npm run ds:doctor -- --fail-on-pending` → exit 0: `0 errors, 0 warnings, 3 skipped` (release-only checks skipped without `--from`).
 - `npm run typecheck` → exit 0 (`tsc --noEmit`).
@@ -75,7 +76,7 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 
 ### R2 evidence (PR #343, Node 24.15.0)
 
-- Commit: `baa8aad1efd5bece5a9ea9234d900256e9e33b8f` `fix(settings): right-align switch rows and register ModuleCard badge gap` (PR1 second review-fix work unit, unpushed).
+- Commit: `baa8aad1efd5bece5a9ea9234d900256e9e33b8f` `fix(settings): right-align switch rows and register ModuleCard badge gap` (PR1 second review-fix work unit, published on `feat/333-ui` at PR #343 head `74f6020`).
 - `npm ci` → exit 0: `added 276 packages, and audited 277 packages in 5s`, 2 moderate vulnerabilities reported by `npm audit`.
 - `npm run ds:doctor -- --fail-on-pending` → exit 0: `0 errors, 0 warnings, 3 skipped` (release-only checks skipped without `--from`); no DS040/DS042 error or stale allowlist entry.
 - `npm run typecheck` → exit 0 (`tsc --noEmit`).
@@ -108,12 +109,12 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 - DOM checks (fresh dist served via Playwright, fixture with autostart error): ES 5 Settings pages (`providers,look,alerts,shortcuts,updates`) all `q-head` h1 `40px/800`, description `14px/500`. Alerts: DS Switch `[role=switch]` present with associated label `htmlFor===id`, label `15px/500`, AutostartNotice `role=alert`, warning/sm, summary=`"No se pudo activar el inicio automático"`, body contains error before detail, body does not duplicate summary. Providers: DesktopSessionNotice `role=status`, no `<p>/<ul>/<li>` in `.eg-notice__text`. EN DOM harness failed after ES pass with app `pageerror: Cannot read properties of undefined (reading 'alwaysOnTop')`; not used as pass evidence. EN parity evidenced by SSR regressions and captured EN screenshots.
 - `node scripts/i18n-inventory.mjs`: exit 0 (pre-commit, working-tree-unaware by git ref; not final proof).
 - `node scripts/i18n-inventory.mjs --check`: exit 0 (pre-commit, not final proof).
-- Post-commit inventory proof (required by task): pending after R2 commit creation (`--ref HEAD --out ...` then `--ref HEAD --check`; second docs-only commit only if inventory changes).
-- Commit: pending
+- Post-commit inventory proof (required by task): generated against the R2 source commit with `--ref HEAD --out docs/i18n-inventory.md`, which changed only the `src/` tree hash; committed separately as `docs(i18n): regenerate inventory after PR #344 review fix`. After rebasing onto PR #343 head `07ec8a5`, `node scripts/i18n-inventory.mjs --ref HEAD --check` → exit 0 against final HEAD `3c092f5`.
+- Commit: `150a2ac` `fix(settings): restore PR 344 review chrome regressions` (rebase of `0224906` onto PR #343 head `07ec8a5`); inventory commit `3c092f5` `docs(i18n): regenerate inventory after PR #344 review fix`.
 
 ### T2 evidence (Node 24.15.0)
 
-- Commit: `28c2b8e` `refactor(settings): migrate shared chrome to @egdev/ui` (rebase of `1262c72` onto the PR #343 review-fix head; #344 review fixes are recorded in R2 evidence).
+- Commit: `2b1e15a` `refactor(settings): migrate shared chrome to @egdev/ui` (rebase of `1262c72` onto PR #343 head `07ec8a5`; #344 review fixes are recorded in R2 evidence).
 - `npm run ds:doctor -- --fail-on-pending` → exit 0: `0 errors, 0 warnings, 3 skipped` (release-only checks skipped without `--from`).
 - `npm run typecheck` → exit 0 (`tsc --noEmit`).
 - `npm test` → exit 0: 86 test files / 1309 Vitest tests passed, plus 392 `node --test` checks passed; 0 failed.
