@@ -18,7 +18,9 @@ Risk: item 5 (new vendored dependencies and lockfile); item 6 (visual regression
 - T1 | S7 | parent inline | done (uncommitted) | ADR `docs/decisions/0001-adopt-egdev-design-system.md`. Commit: —
 - T2 | S2, S8 | parent inline → worker | done (uncommitted) | `egdev-ds init` ran (vendor tgz, package.json, egdev-ds.json, .mcp.json, AGENTS.md, CONTRIBUTING, `@import` lines at the top of `src/styles.css`). S8 proven: lockfile only adds 164 packages; 3 unavoidable `dev`→`devOptional` flips (`@types/react`, `@types/react-dom`, `csstype`, now peers of `@radix-ui/*`). Commit: —
 - T3 | S3-S6 | worker | done (uncommitted; parent ran `git rm -r src/ds`) | Swap imports, delete `src/ds/`, move `theme.css` to `src/theme/`, scale override (#323), rename `.ring`, Biome includes. Commit: —
-- T4 | S1-S2 | parent inline | pending | Verify: clean clone, typecheck, tests, build, biome, computed-style comparison before/after. Commit: —
+- T4 | S1-S2 | parent inline | done | Clean clone (no DS checkout): `npm ci`, `npm run build`, `npm test`, `npx biome ci` all exit 0. `ds:doctor` exits 1 with 111 errors: that is the F0b baseline, as #322 plans (the guard RED). `design/system.md` generated at 22d8c04 (`egdev-system-md --check` OK; DS051 resolved). Computed-style comparison: see L5. Pending outside F0a: manual WebView2 check (#322 acceptance). Commits: `baf24bd`, `e4371da`, inventory refresh, and the `design/system.md` commit.
+
+Slice boundary: F0a is one PR. Authored diff excluding vendor and lockfile: +423/−1980 (the deletions are the `src/ds/` copy); `design/system.md` is generated.
 
 ## Log
 

@@ -38,10 +38,11 @@ The design-system maintainers pack each release into `../egdev-design-system/rel
 ```sh
 node ../egdev-design-system/packages/cli/bin/egdev-ds.mjs upgrade . --dry-run
 node ../egdev-design-system/packages/cli/bin/egdev-ds.mjs upgrade .
+npx egdev-system-md --write
 npm run ds:doctor
 ```
 
-After upgrading, restart Vite with `--force`.
+`design/system.md` is generated from `@egdev/system`; never edit it by hand. Regenerate it on every upgrade, and check it with `npx egdev-system-md --check`. After upgrading, restart Vite with `--force`.
 
 ## Current overrides and migration
 
