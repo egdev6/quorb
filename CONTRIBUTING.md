@@ -50,7 +50,8 @@ before changing UI. Quorb ships the design system (DS); no DS checkout is needed
 
 1. **Pick a surface.** Confirm scope and assignment for [#326](https://github.com/egdev6/quorb/issues/326),
    [#327](https://github.com/egdev6/quorb/issues/327), [#328](https://github.com/egdev6/quorb/issues/328)
-   or [#329](https://github.com/egdev6/quorb/issues/329) via the [ODD flow](#contributing-with-odd).
+   or one of the Settings issues [#333](https://github.com/egdev6/quorb/issues/333)–[#338](https://github.com/egdev6/quorb/issues/338)
+   (children of [#329](https://github.com/egdev6/quorb/issues/329); start with #333, the shared pieces) via the [ODD flow](#contributing-with-odd).
    Identify its entries in the [allowlist](./src/design-system-allowlist.ts).
 2. **Set up and capture the base.** Use Node 24 for the guard. Run `npm ci` and
    `npx playwright install --only-shell chromium` (add `--with-deps` on Linux if system
@@ -252,7 +253,8 @@ antes de cambiar la interfaz. Quorb incluye el sistema de diseño (DS); no neces
 
 1. **Elige una superficie.** Confirma el alcance y la asignación de [#326](https://github.com/egdev6/quorb/issues/326),
    [#327](https://github.com/egdev6/quorb/issues/327), [#328](https://github.com/egdev6/quorb/issues/328)
-   o [#329](https://github.com/egdev6/quorb/issues/329) con el [flujo ODD](#contribuir-con-odd).
+   o una de las issues de Ajustes [#333](https://github.com/egdev6/quorb/issues/333)–[#338](https://github.com/egdev6/quorb/issues/338)
+   (hijas de [#329](https://github.com/egdev6/quorb/issues/329); empieza por #333, las piezas compartidas) con el [flujo ODD](#contribuir-con-odd).
    Identifica sus entradas en la [lista de excepciones](./src/design-system-allowlist.ts).
 2. **Prepara el entorno y captura la base.** Usa Node 24 para el guard. Ejecuta `npm ci` y
    `npx playwright install --only-shell chromium` (añade `--with-deps` en Linux si faltan
