@@ -25,7 +25,8 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 - [ ] T3 | Migrate `src/Settings.tsx` remaining locale `<select>` and error block (`Notice tone="danger"`); verify no `eg-*`/raw select remain in scope. Verify: ds:doctor, typecheck, tests, biome.
 - [ ] T4 | Capture before/after screenshots es/en, ds:report, WebView2 check note, PR evidence. Verify: ui:screenshots artifacts, check outputs.
 - [x] R1 | Address the PR #343 maintainer review: restore the original `Section` markup (`ModuleCard` always renders a "Ready" badge and exposes no public prop to omit it), restore the `eg-field--range` readout label so the user accent still paints sliders, switch `Toggle` to `Field layout="choice-trailing"` with the switch on the right, and record the `hint` typing gap here instead of expanding the cast. The badge gap was escalated and published as [egdev-design-system#624](https://github.com/egdev6/egdev-design-system/issues/624). Verify: ds:doctor, typecheck, tests, biome, screenshots es/en, i18n inventory.
-- [x] R2 | Address the second PR #343 maintainer review: make the `choice-trailing` Field full width so the switch sits at the row end, restore Quorb's 15px/13px type sizes through a theme-scoped rule, register the `ModuleCard` badge gap with a TODO and issue-backed allowlist entry, and refresh this evidence. Verify: ds:doctor --fail-on-pending, typecheck, tests, biome, i18n inventory, screenshots es/en.
+- [x] R2 (PR #343) | Address the second PR #343 maintainer review: make the `choice-trailing` Field full width so the switch sits at the row end, restore Quorb's 15px/13px type sizes through a theme-scoped rule, register the `ModuleCard` badge gap with a TODO and issue-backed allowlist entry, and refresh this evidence. Verify: ds:doctor --fail-on-pending, typecheck, tests, biome, i18n inventory, screenshots es/en.
+- [ ] R2 (PR #344) | Address PR #344 maintainer review on `chrome.tsx`: restore baseline `SettingsHeadTitles` markup because `SectionHeader` cannot reproduce Quorb spacing under its public className contract; keep DS `Switch` but restore baseline autostart typography/click target with `eg-check` + `useId()` + `<label htmlFor>`; make `AutostartNotice` show `summary={error}` with unread detail in children; convert `DesktopSessionNotice` children to inline content inside `Notice` and add explicit `role="status"`; add focused SSR regressions. Verify: ds:doctor, typecheck, tests, biome, ds:report, ui:screenshots vs `/tmp/opencode/333-before`, DOM checks, i18n inventory.
 
 ## Review feedback
 
@@ -33,6 +34,7 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 - Badge gap: `ModuleCard` unconditionally renders a `Badge` with the default text "Ready"; the public API has no omit prop. The maintainer approved the Consumer request in PR #343 review and it is published as [egdev-design-system#624](https://github.com/egdev6/egdev-design-system/issues/624). `Section` keeps its original markup with a `TODO(egdev-design-system#624)` and an issue-backed `component-gap` allowlist entry; remove both when the DS supports a status-free panel.
 - Range gap: the DS `Slider` uses a token-owned brand fill and `Field` root `className` is layout-only, so a consumer accent cannot be passed through the published DS contract. Keep the original readout `<label className="eg-field eg-field--range">` for those fields with its existing `quorb#333` allowlist entry.
 - `hint` gap: DS `Field.hint` is typed `string`, not `ReactNode`. The local wrapper keeps its documented cast because `FieldMessage` renders children verbatim; record the limitation here rather than adding a new cast.
+- PR #344 maintainer review (2026-11-29, `feat/333-chrome`): `SettingsHeadTitles` must match the baseline Quorb spacing; `SectionHeader` cannot reproduce it because its public contract allows only outer placement on `className` and owns inner typography. Restore the baseline `q-head__titles` markup from `668d379`. Keep the DS `Switch` for autostart (approved) but restore baseline typography/click target with `eg-check` + `useId()` + `<label htmlFor>` instead of `Field layout="choice"`. `AutostartNotice` must use `summary={error}` and place unread detail in `children` to avoid duplicated visible text. `DesktopSessionNotice` children must be inline inside `Notice` because `Notice` wraps children in `span.eg-notice__text`; block `<p>/<ul>/<li>` are invalid there. Preserve `role="status"` on the desktop notice.
 
 ## Checks / Evidence
 
@@ -71,7 +73,7 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 - Only the range-readout allowlist entry was restored (`quorb#333`), with a reason tied to a future public consumer-accent API. The upstream badge issue was not yet published at that point; it was approved in review and registered in R2 as #624.
 - WebView2: pending — native Windows WebView2 visual acceptance cannot be exercised on Linux; Playwright screenshots do not substitute for it.
 
-### R2 evidence (Node 24.15.0)
+### R2 evidence (PR #343, Node 24.15.0)
 
 - Commit: `baa8aad1efd5bece5a9ea9234d900256e9e33b8f` `fix(settings): right-align switch rows and register ModuleCard badge gap` (PR1 second review-fix work unit, unpushed).
 - `npm ci` → exit 0: `added 276 packages, and audited 277 packages in 5s`, 2 moderate vulnerabilities reported by `npm audit`.
@@ -93,6 +95,21 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 - Pixel difference against local `main`: `settings-look` improved from `11.336%` (previous PR head) to `8.607%` (R2); `settings-alerts` from `15.381%` to `14.911%`. The residual diff is the already-reviewed DS migration styling (including the DS `Switch` itself), not the two blockers. No global pixel shift was found (best alignment stays at `dy=0, dx=0`).
 - Limitation: this agent cannot view PNG input, so the conclusion rests on deterministic capture hashes, pixel statistics and DOM geometry, not human visual inspection. WebView2 remains pending.
 - Before this evidence commit, `node scripts/i18n-inventory.mjs` was rerun unconditionally after all source edits: it changed `docs/i18n-inventory.md` (`src/` hash `182dbd9` → `cd7760d`, React texts 1263 → 1266, sites 1473 → 1476), and that generated file is part of the commit. `node scripts/i18n-inventory.mjs --check` exits 0 afterwards.
+
+### R2 evidence (PR #344, Node 24.15.0)
+
+- Note: T2 evidence below is superseded by R2 and the rebased `feat/333-chrome` branch state; R2 is the current review-fix record for PR #344.
+- `npm run ds:doctor -- --fail-on-pending`: exit 0, `0 errors, 0 warnings, 3 skipped`.
+- `npm run typecheck`: exit 0.
+- `npm test`: exit 0 (`223` test files, `1600` tests passed; node tests `392` pass/`0` fail).
+- `npx biome ci`: exit 0, `Checked 267 files`, `No fixes applied`, `227 warnings`, `33 infos`.
+- `npm run ds:report`: exit 0, overall `4.82%` (`15` DS / `187` custom / `109` raw interactive / `566` raw structural / `27` other / `904` total), interactive `9.17%`.
+- `npm run ui:screenshots`: exit 0, `Captured 18 screenshots in screenshots/ (manifest.json)`. Comparison vs `/tmp/opencode/333-before/{en,es}`: changed only `en/es settings-alerts,settings-look,settings-providers,settings-shortcuts,settings-updates`; identical `detail,locale,main,overlay` in both locales.
+- DOM checks (fresh dist served via Playwright, fixture with autostart error): ES 5 Settings pages (`providers,look,alerts,shortcuts,updates`) all `q-head` h1 `40px/800`, description `14px/500`. Alerts: DS Switch `[role=switch]` present with associated label `htmlFor===id`, label `15px/500`, AutostartNotice `role=alert`, warning/sm, summary=`"No se pudo activar el inicio automático"`, body contains error before detail, body does not duplicate summary. Providers: DesktopSessionNotice `role=status`, no `<p>/<ul>/<li>` in `.eg-notice__text`. EN DOM harness failed after ES pass with app `pageerror: Cannot read properties of undefined (reading 'alwaysOnTop')`; not used as pass evidence. EN parity evidenced by SSR regressions and captured EN screenshots.
+- `node scripts/i18n-inventory.mjs`: exit 0 (pre-commit, working-tree-unaware by git ref; not final proof).
+- `node scripts/i18n-inventory.mjs --check`: exit 0 (pre-commit, not final proof).
+- Post-commit inventory proof (required by task): pending after R2 commit creation (`--ref HEAD --out ...` then `--ref HEAD --check`; second docs-only commit only if inventory changes).
+- Commit: pending
 
 ### T2 evidence (Node 24.15.0)
 

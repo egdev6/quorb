@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Button, NavList, Notice, Switch, type IconName } from '@egdev/ui';
 import quorbLogo from '../assets/quorb-logo.png';
 import { t } from '../i18n';
@@ -67,10 +68,14 @@ export function AutostartSwitch({
   disabled: boolean;
   onChange: (v: boolean) => void;
 }) {
+  const id = useId();
   return (
-    <Field label={t(locale, 'settings.shell.autostart')} layout="choice">
-      <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} />
-    </Field>
+    <span className="eg-check">
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+      <Label htmlFor={id} variant="choice">
+        {t(locale, 'settings.shell.autostart')}
+      </Label>
+    </span>
   );
 }
 
@@ -94,7 +99,7 @@ export function AutostartNotice({
       role="alert"
       tone="warning"
       size="sm"
-      summary={t(locale, 'settings.shell.autostart')}
+      summary={error}
       actions={
         unread ? (
           <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={onRetry}>
@@ -104,7 +109,6 @@ export function AutostartNotice({
       }
     >
       {unread ? t(locale, 'settings.shell.autostartReadError') : null}
-      {error}
     </Notice>
   );
 }
@@ -114,17 +118,17 @@ export function DesktopSessionNotice({ locale, wmInfo }: { locale: Locale; wmInf
   const session = wmInfo.isWayland ? 'Wayland' : (wmInfo.xdgSessionType ?? 'X11');
   const summary = `${t(locale, 'settings.shell.desktopSession', { session })}${wmInfo.desktopSession ? ` · ${wmInfo.desktopSession}` : ''}`;
   return (
-    <Notice size="sm" summary={summary}>
-      <p>{wmInfo.recommendation}</p>
-      <ul style={{ margin: 0, paddingLeft: '1.2em' }}>
-        {desktopCompatRows(wmInfo.surfaces, locale).map((row) => (
-          <li key={row.label}>
-            <strong>{row.label}</strong> ·{' '}
-            {row.state === 'limited' ? <em>{t(locale, 'settings.shell.surfaceLimited')}</em> : <em>{t(locale, 'settings.shell.surfaceUnlimited')}</em>}{' '}
-            {row.note}
-          </li>
-        ))}
-      </ul>
+    <Notice size="sm" role="status" summary={summary}>
+      <span>{wmInfo.recommendation}</span>
+      {desktopCompatRows(wmInfo.surfaces, locale).map((row) => (
+        <span key={row.label}>
+          {' · '}
+          <strong>{row.label}</strong>
+          {' · '}
+          {row.state === 'limited' ? <em>{t(locale, 'settings.shell.surfaceLimited')}</em> : <em>{t(locale, 'settings.shell.surfaceUnlimited')}</em>}
+          {row.note ? ` ${row.note}` : ''}
+        </span>
+      ))}
     </Notice>
   );
 }
@@ -134,12 +138,9 @@ export function DesktopSessionNotice({ locale, wmInfo }: { locale: Locale; wmInf
 export function SettingsHeadTitles({ locale, section }: { locale: Locale; section: PageId }) {
   return (
     <div className="q-head__titles">
-      <SectionHeader
-        eyebrow={t(locale, 'settings.title')}
-        title={t(locale, `settings.pages.${section}.title`)}
-        lede={t(locale, `settings.pages.${section}.desc`)}
-        level={1}
-      />
+      <p className="eg-eyebrow">{t(locale, 'settings.title')}</p>
+      <h1>{t(locale, `settings.pages.${section}.title`)}</h1>
+      <p className="q-head__desc">{t(locale, `settings.pages.${section}.desc`)}</p>
     </div>
   );
 }

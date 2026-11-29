@@ -338,29 +338,40 @@ describe('Save bar, unsaved changes and global notices (SSR, i18n)', () => {
     expect(renderToStaticMarkup(<AutostartSwitch locale="es" checked disabled={false} onChange={noop} />)).toContain('Arrancar al iniciar sesión');
     const unread = renderToStaticMarkup(<AutostartNotice locale="es" error="fallo" unread busy={false} onRetry={noop} />);
     expectAll(unread, ['No se pudo leer «Arrancar al iniciar sesión»: ', 'fallo', 'Reintentar'], 'es');
+    expect(unread.indexOf('fallo')).toBeLessThan(unread.indexOf('No se pudo leer'));
+    expect(unread).not.toContain('>Arrancar al iniciar sesión</strong>');
     const readable = renderToStaticMarkup(<AutostartNotice locale="es" error="fallo" unread={false} busy={false} onRetry={noop} />);
     expect(readable).toContain('fallo');
     expect(readable).not.toContain('Reintentar');
+    const desktopHtml = renderToStaticMarkup(<DesktopSessionNotice locale="es" wmInfo={wm} />);
     expectAll(
-      renderToStaticMarkup(<DesktopSessionNotice locale="es" wmInfo={wm} />),
+      desktopHtml,
       ['Sesión de escritorio: Wayland', ' · gnome', 'con límites:', 'sin límites conocidos:', 'texto del backend', 'nota del backend'],
       'es',
     );
+    expect(desktopHtml).not.toMatch(/<p[\s>]/);
+    expect(desktopHtml).not.toMatch(/<ul[\s>]/);
   });
 
   it('renders the English texts when the locale is en, with no Spanish left', () => {
+    const unreadEn = renderToStaticMarkup(<AutostartNotice locale="en" error="fallo" unread busy={false} onRetry={noop} />);
+    const desktopEn = renderToStaticMarkup(<DesktopSessionNotice locale="en" wmInfo={wm} />);
     const html =
       foot('en', 'drawer') +
       foot('en', 'window') +
       foot('en', 'window', true) +
       renderToStaticMarkup(<AutostartSwitch locale="en" checked disabled={false} onChange={noop} />) +
-      renderToStaticMarkup(<AutostartNotice locale="en" error="fallo" unread busy={false} onRetry={noop} />) +
-      renderToStaticMarkup(<DesktopSessionNotice locale="en" wmInfo={wm} />);
+      unreadEn +
+      desktopEn;
     expectAll(foot('en', 'drawer'), ['Done', 'Save changes'], 'en');
     expectAll(foot('en', 'window'), ['Close', 'Save changes'], 'en');
     expectAll(foot('en', 'window', true), ['Saving…'], 'en');
     expect(foot('en', 'drawer')).not.toContain('Close');
     expect(foot('en', 'window')).not.toContain('Done');
+    expect(unreadEn.indexOf('fallo')).toBeLessThan(unreadEn.indexOf('Could not read'));
+    expect(unreadEn).not.toContain('>Start at login</strong>');
+    expect(desktopEn).not.toMatch(/<p[\s>]/);
+    expect(desktopEn).not.toMatch(/<ul[\s>]/);
     expectAll(
       html,
       [
