@@ -37,6 +37,7 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 
 ### T1 evidence (Node 24.15.0)
 
+- Commit: `3b19a48` `refactor(settings): migrate shared UI to @egdev/ui` (PR1 work unit).
 - `npm run ds:doctor -- --fail-on-pending` → exit 0: `0 errors, 0 warnings, 3 skipped` (release-only checks skipped without `--from`).
 - `npm run typecheck` → exit 0 (`tsc --noEmit`).
 - `npm test` → exit 0: 86 test files / 1309 Vitest tests passed, plus 392 `node --test` checks passed; 0 failed.
@@ -46,6 +47,10 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 - DS APIs used: `ModuleCard variant="banded"` for the non-drawer `Section`; `Field layout="choice"` + `Switch` for `Toggle`; `Field` with `readout` for `Field`; `Link asChild arrow={false}` over the original anchor for `Link`; `Field` + `Input type="password"` + `Button` (`primary` save, `neutral` remove) for `SecretInput`. The `InDrawer` branch is unchanged.
 - Test assertions updated only where they pinned the old markup: `src/Settings-accounts-i18n.test.tsx`, `src/Settings-api-panels-i18n.test.tsx`, `src/Settings-email-i18n.test.tsx`, `src/lib/destructive-buttons.test.ts`.
 - Risks to review: `ModuleCard` always renders a `Ready` badge; `Field layout="choice"` places the switch before the label; DS `Button` has no destructive variant, so key removal uses `neutral`; `Field.hint` is typed `string` but callers pass `ReactNode` (links/code), so the wrapper keeps a documented cast because DS `FieldMessage` renders children verbatim.
+
+## Delivery
+
+- Three PR slices approved by the maintainer, in order: PR1 = T1 (`3b19a48`), PR2 = T2, PR3 = T3. No PR has been published.
 
 ## Notes
 
