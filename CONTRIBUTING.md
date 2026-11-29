@@ -41,6 +41,13 @@ These are the scripts declared in `package.json`:
 | `npm run app:dev` | Run the desktop app with hot reload |
 | `npm run app:build` | Build a local (unsigned) installer |
 
+### Design system
+
+The [design system allowlist](./src/design-system-allowlist.ts) records existing raw elements under Quorb issues [#326](https://github.com/egdev6/quorb/issues/326)–[#329](https://github.com/egdev6/quorb/issues/329). Delete an entry when you replace its element with an `@egdev/ui` component.
+
+- `npm run ds:doctor` (Node 24) rejects new violations and stale allowlist entries. This check also runs in PR CI.
+- `npm run ds:report` shows global and per-file adoption, including interactive elements. Use `npm run ds:report -- --json` for machine-readable data.
+
 ### Lint and formatting (Biome + Lefthook)
 
 TypeScript and JavaScript under `src/`, `scripts/` and `vite.config.ts` are linted and formatted by [Biome](https://biomejs.dev) (`biome.json`); CSS is linted but not formatted, because tests assert literal CSS text. Excluded: the provider logos in `src/assets/logos/` (raw SVGs checked by security tests). CI runs `npx biome ci` in `ci.yml` and `linux-pr-ci.yml`; any lint error or unformatted file fails the check, warnings do not.
@@ -200,6 +207,13 @@ Estos son los scripts declarados en `package.json`:
 | `npm run hooks:install` | Instalar el hook `pre-push` de Lefthook (una vez por clon) |
 | `npm run app:dev` | Ejecutar la app de escritorio con hot reload |
 | `npm run app:build` | Compilar un instalador local (sin firma) |
+
+### Sistema de diseño
+
+La [lista de excepciones del sistema de diseño](./src/design-system-allowlist.ts) registra los elementos HTML existentes en las issues de Quorb [#326](https://github.com/egdev6/quorb/issues/326)–[#329](https://github.com/egdev6/quorb/issues/329). Borra cada entrada al sustituir su elemento por un componente de `@egdev/ui`.
+
+- `npm run ds:doctor` (Node 24) rechaza infracciones nuevas y entradas obsoletas. También se ejecuta en el CI de las PR.
+- `npm run ds:report` muestra la adopción global y por archivo, incluidos los elementos interactivos. Usa `npm run ds:report -- --json` para obtener datos en JSON.
 
 ### Lint y formato (Biome + Lefthook)
 
