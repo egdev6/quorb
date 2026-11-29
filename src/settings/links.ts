@@ -1,0 +1,18 @@
+export const LINKS = {
+  anthropicAdmin: 'https://console.anthropic.com/settings/admin-keys',
+  openaiAdmin: 'https://platform.openai.com/settings/organization/admin-keys',
+  nanKeys: 'https://cloud.nan.builders/',
+  nanDocs: 'https://nan.builders/docs',
+  githubToken: 'https://github.com/settings/personal-access-tokens/new',
+  openrouterKeys: 'https://openrouter.ai/settings/keys',
+  minimaxKeys: 'https://www.minimax.io/',
+  minimaxKeysCn: 'https://www.minimaxi.com/',
+  zaiKeys: 'https://z.ai/manage-apikey/apikey-list',
+  opencodeConsole: 'https://opencode.ai/console',
+  geminiCli: 'https://github.com/google-gemini/gemini-cli',
+  grokCli: 'https://x.ai/',
+  releases: 'https://github.com/egdev6/quorb/releases',
+  repo: 'https://github.com/egdev6/quorb',
+  issues: 'https://github.com/egdev6/quorb/issues/new?template=provider-request.md',
+  web: 'https://egdev.es',
+};

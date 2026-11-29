@@ -1,9 +1,12 @@
-import source from '../Settings.tsx?raw';
 import types from './types.ts?raw';
 import { es } from '../i18n/es';
 import { describe, expect, it } from 'vitest';
 import { CONFIG_KEY, configKeyFor, isAccountVisible, setAccountVisibility } from './settings-visibility';
 import type { AppConfig } from './types';
+
+const source = Object.values(
+  import.meta.glob<string>(['../Settings.tsx', '../settings/**/*.{ts,tsx}'], { eager: true, import: 'default', query: '?raw' }),
+).join('\n');
 
 const fixture = (): AppConfig =>
   ({

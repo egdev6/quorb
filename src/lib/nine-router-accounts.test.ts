@@ -1,4 +1,4 @@
-import settingsSource from '../Settings.tsx?raw';
+import settingsSource from '../settings/providers/accounts.tsx?raw';
 import { es } from '../i18n/es';
 import { describe, expect, it } from 'vitest';
 

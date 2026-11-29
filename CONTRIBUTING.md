@@ -145,7 +145,7 @@ Each provider is a single Rust file in `src-tauri/src/providers/<name>.rs` that 
 
 1. Create `src-tauri/src/providers/<name>.rs` with `pub async fn fetch(...) -> UsageReport`.
 2. Add its configuration in `src-tauri/src/config.rs` and its branch in `providers::fetch_all`.
-3. Mirror the fields in `src/lib/types.ts` and add its section in `src/Settings.tsx`.
+3. Mirror the fields in `src/lib/types.ts` and add its section in `src/settings/providers/panels.tsx`.
 
 ### Pull requests
 
@@ -346,7 +346,7 @@ Cada proveedor es un solo archivo Rust en `src-tauri/src/providers/<nombre>.rs` 
 
 1. Cread `src-tauri/src/providers/<nombre>.rs` con `pub async fn fetch(...) -> UsageReport`.
 2. Añadid su configuración en `src-tauri/src/config.rs` y su rama en `providers::fetch_all`.
-3. Reflejad los campos en `src/lib/types.ts` y añadid su sección en `src/Settings.tsx`.
+3. Reflejad los campos en `src/lib/types.ts` y añadid su sección en `src/settings/providers/panels.tsx`.
 
 ### Pull requests
 
