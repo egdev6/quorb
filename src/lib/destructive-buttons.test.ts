@@ -1,8 +1,11 @@
-import settingsSource from '../Settings.tsx?raw';
 import detailSource from '../DetailPanel.tsx?raw';
 import { es } from '../i18n/es';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+
+const settingsSource = Object.values(
+  import.meta.glob<string>(['../Settings.tsx', '../settings/**/*.{ts,tsx}'], { eager: true, import: 'default', query: '?raw' }),
+).join('\n');
 
 // Guard the action-to-variant wiring in the real JSX, without exporting private
 // settings components or pretending Node can verify the rendered CSS cascade.
