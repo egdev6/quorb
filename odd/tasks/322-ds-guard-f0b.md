@@ -23,7 +23,7 @@ Risk: item 5 (new CI job with Node 24); item 6 (the allowlist could hide real vi
 - T1 | S4-S5 | worker | done | Allowlist generated from the doctor inventory plus doctor proof. Commit: —
 - T2 | S6 | worker | done | CI job and workflow test. Commit: —
 - T3 | S7 | worker | done | Adoption report script, test and baseline. Commit: —
-- T4 | S1-S3 | parent | pending | Verify, commit, publish the baseline on #322. Commit: —
+- T4 | S1-S3 | parent | done | Independent verify: S4-S7 met. The parent re-ran `npm test` (1300 + 369) and the real-CLI probes: raw input → DS040, duplicated allowlisted tag → DS040, deleted element → DS042, `.eg-btn` in styles.css → DS041, all exit 1; restored tree → 0 errors. Baseline published on #322: https://github.com/egdev6/quorb/issues/322#issuecomment-7254733608. Commits: `426a578`, `368a0ef`, plus this record.
 
 ## Log
 
@@ -31,3 +31,5 @@ L1 — User verbatim: "mergeada" (F0a #325 merged, `77d00e6`); continuing Fase 0
 L2 — Baseline `npx egdev-ds doctor . --json` on `77d00e6`: 111 errors, all `DS040`. By file: Settings.tsx 92 (button 46, input 37, label 8, a 1), CodexInstall 5, StripTools 3, StripFallback 3, DetailPanel 2, ProviderCard 2, Widget 1, ProviderDetails 1, ProviderGauge 1, LocalePicker 1.
 L3 — User verbatim: "Sí, publicalas así" → issues #326 (strip), #327 (detail), #328 (locale picker), #329 (Settings umbrella), plus revision `ds-migration-v1` on #45.
 L4 — Worker evidence: allowlist with 111 entries (#326: 7, #327: 6, #328: 1, #329: 97); `ds:doctor -- --fail-on-pending` gives 0 errors. Probes: a new raw button → DS040, exit 1; a baselined element changed → DS042 stale entry, exit 1. New workflow `ds-guard.yml` (Node 24, pinned SHAs, read-only). Adoption baseline (`npm run ds:report`): **0.00 % overall (0/139)** and **0.00 % interactive (0/120)** across 16 non-test TSX files. The report also counts 9 `<select>` elements that DS040 does not guard.
+
+Slice boundary: one PR. About 700 of its lines are the generated allowlist; the authored code is the workflow, the report script and their tests.
