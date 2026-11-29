@@ -1,4 +1,4 @@
-import { NavList, type IconName } from '@egdev/ui';
+import { Button, NavList, Notice, Switch, type IconName } from '@egdev/ui';
 import quorbLogo from '../assets/quorb-logo.png';
 import { t } from '../i18n';
 import { desktopCompatRows } from '../lib/desktop-compat';
@@ -40,17 +40,17 @@ export function SettingsFoot({
         {saved}
       </span>
       {variant === 'drawer' ? (
-        <button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={onClose}>
+        <Button type="button" variant="neutral" size="sm" onClick={onClose}>
           {t(locale, 'settings.shell.done')}
-        </button>
+        </Button>
       ) : (
-        <button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={onClose}>
+        <Button type="button" variant="neutral" size="sm" onClick={onClose}>
           {t(locale, 'settings.shell.close')}
-        </button>
+        </Button>
       )}
-      <button type="button" className="eg-btn eg-btn--primary eg-btn--sm" onClick={onSave} disabled={!dirty || saving}>
+      <Button type="button" variant="primary" size="sm" onClick={onSave} disabled={!dirty || saving}>
         {saving ? t(locale, 'settings.shell.saving') : t(locale, 'settings.shell.saveChanges')}
-      </button>
+      </Button>
     </footer>
   );
 }
@@ -68,9 +68,9 @@ export function AutostartSwitch({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="eg-check eg-check--switch">
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} /> {t(locale, 'settings.shell.autostart')}
-    </label>
+    <Field label={t(locale, 'settings.shell.autostart')} layout="choice">
+      <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} />
+    </Field>
   );
 }
 
@@ -89,33 +89,33 @@ export function AutostartNotice({
   onRetry: () => void;
 }) {
   return (
-    <div className="eg-notice eg-notice--warning eg-notice--sm" role="alert">
-      <span className="eg-notice__text">
-        {unread ? t(locale, 'settings.shell.autostartReadError') : ''}
-        {error}
-      </span>
-      {unread && (
-        <span className="eg-notice__actions">
-          <button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" disabled={busy} onClick={onRetry}>
+    // Keep the assertive announcement: a warning Notice otherwise derives role="status".
+    <Notice
+      role="alert"
+      tone="warning"
+      size="sm"
+      summary={t(locale, 'settings.shell.autostart')}
+      actions={
+        unread ? (
+          <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={onRetry}>
             {t(locale, 'settings.common.retry')}
-          </button>
-        </span>
-      )}
-    </div>
+          </Button>
+        ) : undefined
+      }
+    >
+      {unread ? t(locale, 'settings.shell.autostartReadError') : null}
+      {error}
+    </Notice>
   );
 }
 
 /** Bloque informativo «Sesión de escritorio» (solo Linux). */
 export function DesktopSessionNotice({ locale, wmInfo }: { locale: Locale; wmInfo: WindowManagerInfo }) {
+  const session = wmInfo.isWayland ? 'Wayland' : (wmInfo.xdgSessionType ?? 'X11');
+  const summary = `${t(locale, 'settings.shell.desktopSession', { session })}${wmInfo.desktopSession ? ` · ${wmInfo.desktopSession}` : ''}`;
   return (
-    <div className="eg-notice eg-notice--sm" role="status">
-      <span className="eg-notice__text">
-        <strong>
-          {t(locale, 'settings.shell.desktopSession', { session: wmInfo.isWayland ? 'Wayland' : (wmInfo.xdgSessionType ?? 'X11') })}
-          {wmInfo.desktopSession ? ` · ${wmInfo.desktopSession}` : ''}
-        </strong>
-      </span>
-      <p className="eg-notice__text">{wmInfo.recommendation}</p>
+    <Notice size="sm" summary={summary}>
+      <p>{wmInfo.recommendation}</p>
       <ul style={{ margin: 0, paddingLeft: '1.2em' }}>
         {desktopCompatRows(wmInfo.surfaces, locale).map((row) => (
           <li key={row.label}>
@@ -125,7 +125,7 @@ export function DesktopSessionNotice({ locale, wmInfo }: { locale: Locale; wmInf
           </li>
         ))}
       </ul>
-    </div>
+    </Notice>
   );
 }
 
@@ -134,9 +134,12 @@ export function DesktopSessionNotice({ locale, wmInfo }: { locale: Locale; wmInf
 export function SettingsHeadTitles({ locale, section }: { locale: Locale; section: PageId }) {
   return (
     <div className="q-head__titles">
-      <p className="eg-eyebrow">{t(locale, 'settings.title')}</p>
-      <h1>{t(locale, `settings.pages.${section}.title`)}</h1>
-      <p className="q-head__desc">{t(locale, `settings.pages.${section}.desc`)}</p>
+      <SectionHeader
+        eyebrow={t(locale, 'settings.title')}
+        title={t(locale, `settings.pages.${section}.title`)}
+        lede={t(locale, `settings.pages.${section}.desc`)}
+        level={1}
+      />
     </div>
   );
 }

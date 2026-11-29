@@ -70,13 +70,13 @@ describe('SettingsHeadTitles (SSR)', () => {
   it('renders the Spanish header (eyebrow, title, desc) for a section', () => {
     const html = renderToStaticMarkup(<SettingsHeadTitles locale="es" section="look" />);
     expect(html).toContain('Ajustes');
-    expect(html).toContain('<h1>Apariencia</h1>');
+    expect(html).toMatch(/<h1[^>]*>Apariencia<\/h1>/);
     expect(html).toContain('Tamaño y color de los anillos, y dónde vive la tira.');
   });
 
   it('renders the English header for a section', () => {
     const html = renderToStaticMarkup(<SettingsHeadTitles locale="en" section="look" />);
-    expect(html).toContain('<h1>Appearance</h1>');
+    expect(html).toMatch(/<h1[^>]*>Appearance<\/h1>/);
     expect(html).toContain('Ring size and color, and where the strip sits.');
     expect(html).not.toContain('Apariencia');
   });

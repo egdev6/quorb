@@ -388,42 +388,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
   },
   {
-    file: 'src/settings/chrome.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={onClose}>',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/chrome.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={onClose}>',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/chrome.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--primary eg-btn--sm" onClick={onSave} disabled={!dirty || saving}>',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/chrome.tsx',
-    pattern: '<label className="eg-check eg-check--switch">',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/chrome.tsx',
-    pattern: '<input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/chrome.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" disabled={busy} onClick={onRetry}>',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
     file: 'src/settings/look.tsx',
     pattern: '<button type="button" className="q-link" onClick={() => onOrbSize(ORB_SIZE.default)}>',
     issue: 'quorb#336',
