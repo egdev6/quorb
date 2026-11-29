@@ -1,5 +1,6 @@
 node_modules
 dist
+/screenshots/
 src-tauri/target
 src-tauri/gen
 *.log

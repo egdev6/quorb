@@ -1,5 +1,5 @@
 # PREPARED SOURCE: materialization still requires the exact bootstrap plan approval.
-# Trusted baseline: reviewed PR #274, integrated in main at 246dcf77653a69ef0a7735d735d861876faeaf54; never follow a moving ref.
+# Trusted baseline: reviewed PR #324, integrated in main at a689d2e1292a7745789f05e6620124a8f60e3c91; never follow a moving ref.
 name: Code safety
 on:
   pull_request:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 env:
   # Never use a PR input, branch, tag or repository variable as the trust anchor.
-  TRUSTED_BASELINE: 246dcf77653a69ef0a7735d735d861876faeaf54
+  TRUSTED_BASELINE: a689d2e1292a7745789f05e6620124a8f60e3c91
   TARGET_COMMIT: ${{ github.sha }}
 jobs:
   static-review:
@@ -67,9 +67,36 @@ jobs:
       - name: Analyze inert Git blobs offline
         shell: bash
         run: |
+          diagnostic_file="$RUNNER_TEMP/quorb-code-safety/diagnostic.txt"
+          set +e
           node trusted/scripts/security/code-safety.mjs scan \
             "$GITHUB_WORKSPACE/target" "$TARGET_COMMIT" \
-            "$RUNNER_TEMP/quorb-code-safety/wheels" "$RUNNER_TEMP/quorb-code-safety"
+            "$RUNNER_TEMP/quorb-code-safety/wheels" "$RUNNER_TEMP/quorb-code-safety" 2>"$diagnostic_file"
+          code=$?
+          set -e
+          if [[ "$code" -ne 0 ]]; then
+            # El log del paso lleva el stderr completo, para diagnosticar un
+            # fallo que no llegue a producir la línea cerrada.
+            cat -- "$diagnostic_file" >&2
+            # El summary, en cambio, solo publica esa línea: cualquier otra
+            # cosa que aparezca en stderr (una traza, una ruta) se queda fuera.
+            # `|| true`: GitHub corre `bash -eo pipefail`, así que un grep sin
+            # coincidencias haría fallar la asignación y abortaría el paso antes
+            # de `exit "$code"` (con el código equivocado). Vacío es legítimo.
+            diagnostic="$(grep -E '^code-safety-failed \{.*\}$' "$diagnostic_file" | tail -n 1 || true)"
+            if [[ -z "$diagnostic" ]]; then
+              diagnostic='code-safety-failed (sin diagnóstico cerrado; ver el log del paso)'
+            fi
+            {
+              echo '## Code safety diagnostic'
+              echo
+              echo '```'
+              printf '%s\n' "$diagnostic"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          rm -f -- "$diagnostic_file"
+          exit "$code"
       - name: Remove temporary downloaded tools
         if: always()
         shell: bash
