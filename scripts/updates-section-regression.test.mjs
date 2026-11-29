@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const settingsPath = resolve(here, '..', 'src', 'Settings.tsx');
+const settingsPath = resolve(here, '..', 'src', 'settings', 'updates.tsx');
 const esCatalogPath = resolve(here, '..', 'src', 'i18n', 'es.ts');
 const src = readFileSync(settingsPath, 'utf8');
 const esCatalog = readFileSync(esCatalogPath, 'utf8');

@@ -32,7 +32,7 @@ export function RingGauge({
   const list = rings.length ? rings.slice(0, 3) : [{ percent: null, label: '' }];
 
   return (
-    <div className="ring" data-muted={muted || undefined} style={{ width: size, height: size }}>
+    <div className="quorb-ring" data-muted={muted || undefined} style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         {list.map((r, i) => {
           const radius = c - stroke / 2 - i * (stroke + gap);
@@ -40,10 +40,10 @@ export function RingGauge({
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: positional list with a fixed order that is never reordered or filtered; the index is its identity.
             <g key={i} transform={`rotate(-90 ${c} ${c})`}>
-              <circle className="ring__track" cx={c} cy={c} r={radius} strokeWidth={stroke} />
+              <circle className="quorb-ring__track" cx={c} cy={c} r={radius} strokeWidth={stroke} />
               {pct > 0 && (
                 <circle
-                  className="ring__value"
+                  className="quorb-ring__value"
                   data-hot={pct >= 90 || undefined}
                   cx={c}
                   cy={c}
@@ -58,7 +58,7 @@ export function RingGauge({
           );
         })}
       </svg>
-      <div className="ring__center" style={{ inset: list.length * (stroke + gap) + 2 }}>
+      <div className="quorb-ring__center" style={{ inset: list.length * (stroke + gap) + 2 }}>
         {children}
       </div>
     </div>

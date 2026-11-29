@@ -41,9 +41,49 @@ These are the scripts declared in `package.json`:
 | `npm run app:dev` | Run the desktop app with hot reload |
 | `npm run app:build` | Build a local (unsigned) installer |
 
+### Design system
+
+Read [AGENTS.md](./AGENTS.md) and [ADR 0001](./docs/decisions/0001-adopt-egdev-design-system.md)
+before changing UI. Quorb ships the design system (DS); no DS checkout is needed.
+
+#### Migrating a surface
+
+1. **Pick a surface.** Confirm scope and assignment for [#326](https://github.com/egdev6/quorb/issues/326),
+   [#327](https://github.com/egdev6/quorb/issues/327), [#328](https://github.com/egdev6/quorb/issues/328)
+   or one of the Settings issues [#333](https://github.com/egdev6/quorb/issues/333)–[#338](https://github.com/egdev6/quorb/issues/338)
+   (children of [#329](https://github.com/egdev6/quorb/issues/329); start with #333, the shared pieces) via the [ODD flow](#contributing-with-odd).
+   Identify its entries in the [allowlist](./src/design-system-allowlist.ts).
+2. **Set up and capture the base.** Use Node 24 for the guard. Run `npm ci` and
+   `npx playwright install --only-shell chromium` (add `--with-deps` on Linux if system
+   libraries are missing). Run `npm run ui:screenshots` on the base to rebuild and capture
+   the UI in Spanish and English, without a Tauri build or credentials. Save the PNGs
+   outside `screenshots/` before capturing again.
+3. **Find the component.** Query `egdev-design-system` in `.mcp.json` or read
+   [design/system.md](./design/system.md). Check the vendored `@egdev/ui` `.d.ts`, including
+   variants and child props; try composing public pieces before declaring a gap.
+4. **Replace the element.** Use `@egdev/ui` and `@egdev/tokens`, preserving behavior and
+   accessibility. Delete that occurrence's allowlist entry in the same commit.
+5. **Handle a gap.** Keep the existing element. Follow the [Consumer request policy](#design-system-changes):
+   search upstream and draft the need, alternatives and acceptance criteria. Publish a request
+   or comment only with maintainer approval. With a real upstream issue, update the entry and
+   source `// TODO(egdev-design-system#N): …` together; record when to remove them. A raw tag
+   still needs its entry without `kind`. Any mitigation must compose DS pieces.
+6. **Capture the change.** Rerun `npm run ui:screenshots` with the same browser, OS and fonts.
+   Generated PNGs are in `screenshots/<locale>/<view>.png`; dimensions and SHA-256 values
+   are in `screenshots/manifest.json`. The PR's **UI screenshots** workflow also provides
+   the `ui-screenshots` artifact. Do not commit PNGs.
+7. **Verify.** Run `npm run ds:report` for global and per-file adoption, including interactive
+   elements (`npm run ds:report -- --json` for JSON), `npm run ds:doctor -- --fail-on-pending`
+   (also run in PR CI), and `npm test`. Check browser-dependent behavior in Tauri's WebView2
+   on Windows; Chromium captures do not replace it.
+8. **Prepare the PR.** In the [PR template](./.github/PULL_REQUEST_TEMPLATE.md), link the surface
+   issue and any upstream issues, describe remaining exceptions and their removal conditions,
+   attach relevant before/after PNGs for both locales, and include the adoption report and
+   check results. Mark WebView2 validation as done, pending or not applicable.
+
 ### Lint and formatting (Biome + Lefthook)
 
-TypeScript and JavaScript under `src/`, `scripts/` and `vite.config.ts` are linted and formatted by [Biome](https://biomejs.dev) (`biome.json`); CSS is linted but not formatted, because tests assert literal CSS text. Excluded: the vendored design-system bundle `src/ds/egdev/` (a copy that must not be edited by hand) and the provider logos in `src/assets/logos/` (raw SVGs checked by security tests). CI runs `npx biome ci` in `ci.yml` and `linux-pr-ci.yml`; any lint error or unformatted file fails the check, warnings do not.
+TypeScript and JavaScript under `src/`, `scripts/` and `vite.config.ts` are linted and formatted by [Biome](https://biomejs.dev) (`biome.json`); CSS is linted but not formatted, because tests assert literal CSS text. Excluded: the provider logos in `src/assets/logos/` (raw SVGs checked by security tests). CI runs `npx biome ci` in `ci.yml` and `linux-pr-ci.yml`; any lint error or unformatted file fails the check, warnings do not.
 
 After `npm install`, run `npm run hooks:install` once per clone to install the [Lefthook](https://lefthook.dev) `pre-push` hook (`lefthook.yml`; it is not automatic because the repository policy allows no npm lifecycle scripts). The hook runs `npx biome ci` and the Rust format check before every push. If it fails, run `npm run check:fix` (and `cargo fmt` for Rust), commit, and push again. Skipping it with `--no-verify` only moves the failure to CI.
 
@@ -91,6 +131,9 @@ Explicit invocation is more reliable; other agents can read the same contract.
 No global skills are required for contributors. Without an assistant, follow the
 steps above; the skill is guidance, not enforcement.
 
+For a UI migration, use [`ds-migrate`](./.agents/skills/ds-migrate/SKILL.md) with the
+[surface migration guide](#migrating-a-surface).
+
 Maintainers can use their global `odd-roadmap-plan` and `odd-roadmap-continue`
 skills to publish/review the roadmap. After publishing, replace the “not yet
 published” status in both language sections with the canonical index link.
@@ -103,7 +146,7 @@ Each provider is a single Rust file in `src-tauri/src/providers/<name>.rs` that 
 
 1. Create `src-tauri/src/providers/<name>.rs` with `pub async fn fetch(...) -> UsageReport`.
 2. Add its configuration in `src-tauri/src/config.rs` and its branch in `providers::fetch_all`.
-3. Mirror the fields in `src/lib/types.ts` and add its section in `src/Settings.tsx`.
+3. Mirror the fields in `src/lib/types.ts` and add its section in `src/settings/providers/panels.tsx`.
 
 ### Pull requests
 
@@ -201,9 +244,50 @@ Estos son los scripts declarados en `package.json`:
 | `npm run app:dev` | Ejecutar la app de escritorio con hot reload |
 | `npm run app:build` | Compilar un instalador local (sin firma) |
 
+### Sistema de diseño
+
+Lee [AGENTS.md](./AGENTS.md) y el [ADR 0001](./docs/decisions/0001-adopt-egdev-design-system.md)
+antes de cambiar la interfaz. Quorb incluye el sistema de diseño (DS); no necesitas su checkout.
+
+#### Migrar una superficie
+
+1. **Elige una superficie.** Confirma el alcance y la asignación de [#326](https://github.com/egdev6/quorb/issues/326),
+   [#327](https://github.com/egdev6/quorb/issues/327), [#328](https://github.com/egdev6/quorb/issues/328)
+   o una de las issues de Ajustes [#333](https://github.com/egdev6/quorb/issues/333)–[#338](https://github.com/egdev6/quorb/issues/338)
+   (hijas de [#329](https://github.com/egdev6/quorb/issues/329); empieza por #333, las piezas compartidas) con el [flujo ODD](#contribuir-con-odd).
+   Identifica sus entradas en la [lista de excepciones](./src/design-system-allowlist.ts).
+2. **Prepara el entorno y captura la base.** Usa Node 24 para el guard. Ejecuta `npm ci` y
+   `npx playwright install --only-shell chromium` (añade `--with-deps` en Linux si faltan
+   librerías del sistema). Ejecuta `npm run ui:screenshots` sobre la base para recompilar y
+   capturar la interfaz en español e inglés, sin compilar Tauri ni usar credenciales. Guarda
+   los PNG fuera de `screenshots/` antes de volver a capturar.
+3. **Busca el componente.** Consulta `egdev-design-system` en `.mcp.json` o lee
+   [design/system.md](./design/system.md). Revisa los `.d.ts` vendorizados de `@egdev/ui`, incluidas
+   variantes y props de las piezas hijas; prueba la composición pública antes de declarar un hueco.
+4. **Sustituye el elemento.** Usa `@egdev/ui` y `@egdev/tokens`, preservando comportamiento y
+   accesibilidad. Borra la entrada de esa ocurrencia en el mismo commit.
+5. **Gestiona un hueco.** Conserva el elemento existente. Sigue la [política Consumer request](#design-system-changes):
+   busca upstream y redacta la necesidad, alternativas y criterios de aceptación. Publica una
+   solicitud o comentario solo con aprobación del mantenedor. Con la issue upstream real,
+   actualiza la entrada y el `// TODO(egdev-design-system#N): …` del código juntos; indica cuándo
+   retirarlos. Un tag crudo mantiene su entrada sin `kind`. Mitiga solo componiendo piezas del DS.
+6. **Captura el cambio.** Repite `npm run ui:screenshots` con el mismo navegador, sistema y fuentes.
+   Los PNG generados están en `screenshots/<idioma>/<vista>.png`; sus dimensiones y huellas SHA-256
+   están en `screenshots/manifest.json`. El workflow **UI screenshots** de la PR también ofrece
+   el artefacto `ui-screenshots`. No subas los PNG al repositorio.
+7. **Verifica.** Ejecuta `npm run ds:report` para ver la adopción global y por archivo, incluidos
+   los elementos interactivos (`npm run ds:report -- --json` para JSON),
+   `npm run ds:doctor -- --fail-on-pending` (también en el CI de las PR) y `npm test`.
+   Comprueba en WebView2 de Tauri en Windows lo que dependa del navegador; las capturas en
+   Chromium no lo sustituyen.
+8. **Prepara la PR.** En la [plantilla de PR](./.github/PULL_REQUEST_TEMPLATE.md), enlaza la issue
+   de la superficie y las de upstream, describe las excepciones que quedan y cuándo retirarlas,
+   adjunta los PNG relevantes del antes/después en ambos idiomas e incluye el informe de
+   adopción y los resultados de los checks. Indica si WebView2 está comprobado, pendiente o no aplica.
+
 ### Lint y formato (Biome + Lefthook)
 
-El TypeScript y JavaScript de `src/`, `scripts/` y `vite.config.ts` se analizan y formatean con [Biome](https://biomejs.dev) (`biome.json`); el CSS se analiza pero no se formatea, porque hay tests que comprueban su texto literal. Se excluyen el bundle del design system `src/ds/egdev/` (una copia que no se edita a mano) y los logos de `src/assets/logos/` (SVG crudos validados por tests de seguridad). CI ejecuta `npx biome ci` en `ci.yml` y `linux-pr-ci.yml`: cualquier error de lint o archivo sin formatear hace fallar el check; los warnings no.
+El TypeScript y JavaScript de `src/`, `scripts/` y `vite.config.ts` se analizan y formatean con [Biome](https://biomejs.dev) (`biome.json`); el CSS se analiza pero no se formatea, porque hay tests que comprueban su texto literal. Se excluyen los logos de `src/assets/logos/` (SVG crudos validados por tests de seguridad). CI ejecuta `npx biome ci` en `ci.yml` y `linux-pr-ci.yml`: cualquier error de lint o archivo sin formatear hace fallar el check; los warnings no.
 
 Después de `npm install`, ejecutá una vez por clon `npm run hooks:install` para instalar el hook `pre-push` de [Lefthook](https://lefthook.dev) (`lefthook.yml`; no es automático porque la política del repositorio no admite scripts de ciclo de vida de npm). El hook ejecuta `npx biome ci` y la comprobación de formato de Rust antes de cada push. Si falla, ejecutá `npm run check:fix` (y `cargo fmt` para Rust), commiteá y volvé a hacer push. Saltarlo con `--no-verify` solo traslada el fallo a CI.
 
@@ -249,6 +333,9 @@ El comando explícito es más fiable; otros agentes pueden leer el mismo contrat
 Los colaboradores no necesitan skills globales. Sin asistente, sigue los pasos
 anteriores; la skill orienta, no garantiza cumplimiento.
 
+Para migrar la interfaz, usa [`ds-migrate`](./.agents/skills/ds-migrate/SKILL.md) con la
+[guía de migración de una superficie](#migrar-una-superficie).
+
 El mantenedor puede usar sus globales `odd-roadmap-plan` y `odd-roadmap-continue`
 para publicar/revisar el roadmap. Después de publicarlo, sustituye el estado
 «aún no publicado» de ambos idiomas por el enlace canónico del índice.
@@ -261,7 +348,7 @@ Cada proveedor es un solo archivo Rust en `src-tauri/src/providers/<nombre>.rs` 
 
 1. Cread `src-tauri/src/providers/<nombre>.rs` con `pub async fn fetch(...) -> UsageReport`.
 2. Añadid su configuración en `src-tauri/src/config.rs` y su rama en `providers::fetch_all`.
-3. Reflejad los campos en `src/lib/types.ts` y añadid su sección en `src/Settings.tsx`.
+3. Reflejad los campos en `src/lib/types.ts` y añadid su sección en `src/settings/providers/panels.tsx`.
 
 ### Pull requests
 
@@ -334,3 +421,12 @@ Ese script genera la clave de firma en `%USERPROFILE%\.tauri\quorb.key` (nunca s
 
 </div>
 <!-- egdev:contact:end -->
+
+<!-- egdev-ds:consumer-requests -->
+## Design system changes
+
+Do not edit vendored tarballs, `egdev-ds.json` or `@egdev/*` lockfile entries.
+Request design system changes with a "Consumer request" issue in `egdev6/egdev-design-system`.
+Optional local mitigations use the guard allowlist tied to the DS issue; the maintainer upgrades the DS in a separate PR.
+See https://github.com/egdev6/egdev-design-system/blob/main/docs/distribution/consumer-requests.md.
+<!-- /egdev-ds:consumer-requests -->

@@ -1,10 +1,15 @@
 import detail from '../DetailPanel.tsx?raw';
+import main from '../main.tsx?raw';
 import widget from '../Widget.tsx?raw';
 import { describe, expect, it, vi } from 'vitest';
 
 // Vitest stubs CSS imports; read the stylesheet rather than asserting against that stub.
-const { readFileSync } = await vi.importActual<{ readFileSync(path: URL, encoding: string): string }>('node:fs');
-const theme = readFileSync(new URL('../theme.css', import.meta.url), 'utf8');
+const { existsSync, readdirSync, readFileSync } = await vi.importActual<{
+  existsSync(path: URL): boolean;
+  readdirSync(path: URL): string[];
+  readFileSync(path: URL, encoding: string): string;
+}>('node:fs');
+const theme = readFileSync(new URL('../theme/theme.css', import.meta.url), 'utf8');
 const styles = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 
 const rule = (selector: string) => {
@@ -216,5 +221,159 @@ describe('detail panel surface (#95)', () => {
     expect(show).toBeGreaterThan(clip);
     expect(widget).toContain('usesPeekWindow(phase) ? peekRect(s, edge, textScale) : s');
     expect(widget).toContain("api.setSurfaceClip(c, !autoHide && phase === 'open')");
+  });
+});
+
+// Read lazily, so a missing file fails its own test instead of the whole suite.
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+
+/** Custom properties declared in `css`; the last declaration of a name wins, as in the cascade. */
+const declarations = (css: string) => {
+  const out = new Map<string, string>();
+  for (const [, name, value] of stripComments(css).matchAll(/(--[\w-]+)\s*:\s*([^;{}]+);/g)) out.set(name, value.trim().replace(/\s+/g, ' '));
+  return out;
+};
+
+/** Class names used in the selectors of `css`; declarations, strings and at-rule preludes are skipped. */
+const selectorClasses = (css: string) => {
+  const names = new Set<string>();
+  const source = stripComments(css)
+    .replace(/url\([^)]*\)/g, '')
+    .replace(/"[^"]*"|'[^']*'/g, '');
+  for (const [, prelude] of source.matchAll(/([^{}]+)\{/g)) {
+    if (prelude.trim().startsWith('@')) continue;
+    for (const [, name] of prelude.matchAll(/\.((?:\\.|[\w-])+)/g)) names.add(name.replace(/\\(.)/g, '$1'));
+  }
+  return names;
+};
+
+describe('design system packages (#322)', () => {
+  it('opens styles.css with the vendored tokens and component styles, before any rule', () => {
+    expect(styles).toMatch(/^(?:\s*\/\*[\s\S]*?\*\/)*\s*@import "@egdev\/tokens\/tokens\.css";\s*@import "@egdev\/ui\/styles\.css";/);
+  });
+
+  it('loads styles.css first and the theme layer after it, with no copy of the foundation', () => {
+    const imports = [...main.matchAll(/^import '(\.\/[^']+\.css)';$/gm)].map(([, path]) => path);
+    expect(imports).toEqual(['./styles.css', './theme/theme.css']);
+  });
+
+  it('no longer ships the temporary copy in src/ds', () => {
+    expect(existsSync(new URL('../ds', import.meta.url))).toBe(false);
+  });
+});
+
+// The packages ship their rules in `@layer components`. Unlayered rules beat layered ones whatever their
+// specificity, so Quorb's CSS now always wins over the DS: the old copy let a more specific DS rule win.
+describe('cascade against the layered DS (#322)', () => {
+  it('keeps the generic element rules in the base layer, below the DS components', () => {
+    const start = styles.indexOf('@layer base {');
+    expect(start).toBeGreaterThan(-1);
+    const end = styles.indexOf('\n}', start);
+    const base = styles.slice(start, end);
+    const outside = styles.slice(0, start) + styles.slice(end);
+    for (const generic of [
+      '* { box-sizing: border-box; }',
+      'html, body, #root { margin: 0; }',
+      'button, input, select { font: inherit; color: inherit; }',
+      'code { font-family: var(--font-mono); font-size: 0.92em; color: var(--pink); }',
+      'a { color: var(--red-hover); }',
+    ]) {
+      expect(base, `${generic} must sit in @layer base`).toContain(generic);
+      expect(outside, `${generic} must not stay unlayered`).not.toContain(generic);
+    }
+  });
+
+  it('leaves the current sidebar item to the DS, which styles it with more specificity than Quorb', () => {
+    expect(rule('.q-settings__nav .eg-menu__item')).not.toContain('background');
+    expect(rule('.q-settings__nav .eg-menu__item:not([aria-current])').trim()).toBe('background: none;');
+    expect(rule('.q-settings__nav .eg-menu__count')).not.toMatch(/(?:^|[;\s])color\s*:/);
+    expect(rule('.q-settings__nav .eg-menu__item:not([aria-current]) .eg-menu__count').trim()).toBe('color: var(--color-status-warning);');
+  });
+
+  it('keeps the DS hover and focus colour on the sidebar toggle, which out-specifies its muted resting colour', () => {
+    expect(rule('.q-nav-toggle').trim()).toBe('margin-top: auto;');
+    expect(rule('.q-nav-toggle:not(:hover, :focus-visible, .is-hover)').trim()).toBe('color: var(--color-fg-muted);');
+  });
+
+  it('lets the DS hover border show on the detail panel instead of pinning it with a border shorthand', () => {
+    // A `border` shorthand would reset border-color too, and beat .eg-module-card:hover on every state.
+    expect(styles).not.toMatch(/\n\.panel \{[^}]*\bborder:/);
+    expect(styles).toMatch(/\n\.panel \{[^}]*border-width: 1px;\s*border-style: solid;/);
+    expect(styles).toContain('.panel:not(:hover, .is-hover) { border-color: rgb(255 255 255 / 0.08); }');
+  });
+});
+
+// The 26 tokens whose value @egdev/tokens 0.7.0 changed against the foundation copy Quorb was designed on.
+// Since #323 Quorb takes all of them from the package; kept here to prove nothing redeclares them.
+const QUORB_SCALE: Record<string, string> = {
+  '--color-fg-brand-raised': 'var(--color-primitive-red-300)',
+  '--space-1': '4px',
+  '--space-2': '8px',
+  '--space-3': '12px',
+  '--space-4': '16px',
+  '--space-5': '20px',
+  '--space-6': '24px',
+  '--space-7': '28px',
+  '--space-8': '32px',
+  '--space-10': '40px',
+  '--space-12': '48px',
+  '--space-14': '56px',
+  '--space-16': '64px',
+  '--space-20': '80px',
+  '--space-24': '96px',
+  '--radius-sm': '4px',
+  '--radius-md': '12px',
+  '--radius-lg': '16px',
+  '--radius-xl': '22px',
+  '--radius-2xl': '24px',
+  '--effect-grid-size': '40px',
+  '--icon-size': '20px',
+  '--content-max': '1280px',
+  '--gutter': 'clamp(16px, 4vw, 40px)',
+  '--nav-height': '68px',
+  '--gradient-hot':
+    'radial-gradient(120% 80% at 85% -10%, rgba(255, 0, 54, 0.26), transparent 55%), linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 40%), #0E0709',
+};
+
+describe('design-system scale (#323)', () => {
+  const themeCss = () => {
+    const dir = new URL('../theme/', import.meta.url);
+    return readdirSync(dir)
+      .filter((file) => file.endsWith('.css'))
+      .map((file) => readFileSync(new URL(file, dir), 'utf8'))
+      .join('\n');
+  };
+
+  it('no longer ships the temporary scale override', () => {
+    expect(existsSync(new URL('../theme/scale.css', import.meta.url))).toBe(false);
+  });
+
+  it('redeclares none of the scale tokens that @egdev/tokens owns, anywhere in the theme layer or in styles.css', () => {
+    const local = new Map([...declarations(themeCss()), ...declarations(styles)]);
+    for (const name of Object.keys(QUORB_SCALE)) {
+      expect(local.has(name), `${name} must come from @egdev/tokens`).toBe(false);
+    }
+  });
+
+  it('takes the scale from the vendored @egdev/tokens, which still differs from the old foundation values', () => {
+    const packageTokens = declarations(read('../../node_modules/@egdev/tokens/dist/tokens.css'));
+    for (const [name, oldValue] of Object.entries(QUORB_SCALE)) {
+      expect(packageTokens.has(name), `${name} is no longer declared by @egdev/tokens`).toBe(true);
+      expect(packageTokens.get(name)).not.toBe(oldValue);
+    }
+  });
+});
+
+describe('Tailwind utilities shipped by @egdev/ui (#322)', () => {
+  it('share no class name with the classes Quorb defines', () => {
+    const packageCss = read('../../node_modules/@egdev/ui/dist/styles.css');
+    const from = packageCss.indexOf('\n@layer utilities {');
+    const utilities = selectorClasses(packageCss.slice(from, packageCss.indexOf('\n}\n', from)));
+    // Guard against a vacuous pass if the package changes how it lays out its utilities layer.
+    expect(utilities.size).toBeGreaterThan(500);
+    for (const known of ['hidden', 'flex']) expect(utilities.has(known)).toBe(true);
+    const clashes = [...selectorClasses(`${styles}\n${theme}`)].filter((name) => !name.startsWith('eg-') && utilities.has(name));
+    expect(clashes).toEqual([]);
   });
 });
