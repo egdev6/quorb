@@ -4,7 +4,11 @@ import widget from '../Widget.tsx?raw';
 import { describe, expect, it, vi } from 'vitest';
 
 // Vitest stubs CSS imports; read the stylesheet rather than asserting against that stub.
-const { existsSync, readFileSync } = await vi.importActual<{ existsSync(path: URL): boolean; readFileSync(path: URL, encoding: string): string }>('node:fs');
+const { existsSync, readdirSync, readFileSync } = await vi.importActual<{
+  existsSync(path: URL): boolean;
+  readdirSync(path: URL): string[];
+  readFileSync(path: URL, encoding: string): string;
+}>('node:fs');
 const theme = readFileSync(new URL('../theme/theme.css', import.meta.url), 'utf8');
 const styles = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 
@@ -251,7 +255,7 @@ describe('design system packages (#322)', () => {
 
   it('loads styles.css first and the theme layer after it, with no copy of the foundation', () => {
     const imports = [...main.matchAll(/^import '(\.\/[^']+\.css)';$/gm)].map(([, path]) => path);
-    expect(imports).toEqual(['./styles.css', './theme/theme.css', './theme/scale.css']);
+    expect(imports).toEqual(['./styles.css', './theme/theme.css']);
   });
 
   it('no longer ships the temporary copy in src/ds', () => {
@@ -301,6 +305,7 @@ describe('cascade against the layered DS (#322)', () => {
 });
 
 // The 26 tokens whose value @egdev/tokens 0.7.0 changed against the foundation copy Quorb was designed on.
+// Since #323 Quorb takes all of them from the package; kept here to prove nothing redeclares them.
 const QUORB_SCALE: Record<string, string> = {
   '--color-fg-brand-raised': 'var(--color-primitive-red-300)',
   '--space-1': '4px',
@@ -331,26 +336,32 @@ const QUORB_SCALE: Record<string, string> = {
     'radial-gradient(120% 80% at 85% -10%, rgba(255, 0, 54, 0.26), transparent 55%), linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 40%), #0E0709',
 };
 
-describe('temporary scale override (#323)', () => {
-  it('redeclares only the tokens whose DS scale differs, with the values Quorb was designed against', () => {
-    const scale = read('../theme/scale.css');
-    expect(Object.fromEntries(declarations(scale))).toEqual(QUORB_SCALE);
-    // One unlayered :root rule and nothing else, so it wins over the package tokens by source order.
-    expect(stripComments(scale).trim()).toMatch(/^:root\s*\{[^{}]*\}$/);
+describe('design-system scale (#323)', () => {
+  const themeCss = () => {
+    const dir = new URL('../theme/', import.meta.url);
+    return readdirSync(dir)
+      .filter((file) => file.endsWith('.css'))
+      .map((file) => readFileSync(new URL(file, dir), 'utf8'))
+      .join('\n');
+  };
+
+  it('no longer ships the temporary scale override', () => {
+    expect(existsSync(new URL('../theme/scale.css', import.meta.url))).toBe(false);
   });
 
-  it('only overrides tokens that @egdev/tokens still declares with a different value', () => {
-    const packageTokens = declarations(read('../../node_modules/@egdev/tokens/dist/tokens.css'));
-    for (const [name, value] of declarations(read('../theme/scale.css'))) {
-      expect(packageTokens.has(name), `${name} is no longer declared by @egdev/tokens`).toBe(true);
-      expect(packageTokens.get(name), `${name} already has this value in @egdev/tokens: drop the override`).not.toBe(value);
+  it('redeclares none of the scale tokens that @egdev/tokens owns, anywhere in the theme layer or in styles.css', () => {
+    const local = new Map([...declarations(themeCss()), ...declarations(styles)]);
+    for (const name of Object.keys(QUORB_SCALE)) {
+      expect(local.has(name), `${name} must come from @egdev/tokens`).toBe(false);
     }
   });
 
-  it('says that it is temporary, which issue retires it and when', () => {
-    const scale = read('../theme/scale.css');
-    expect(scale).toContain('TODO(quorb#323)');
-    expect(scale).toContain('remove when #323 adopts the DS scale');
+  it('takes the scale from the vendored @egdev/tokens, which still differs from the old foundation values', () => {
+    const packageTokens = declarations(read('../../node_modules/@egdev/tokens/dist/tokens.css'));
+    for (const [name, oldValue] of Object.entries(QUORB_SCALE)) {
+      expect(packageTokens.has(name), `${name} is no longer declared by @egdev/tokens`).toBe(true);
+      expect(packageTokens.get(name)).not.toBe(oldValue);
+    }
   });
 });
 
