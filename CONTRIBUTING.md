@@ -43,7 +43,7 @@ These are the scripts declared in `package.json`:
 
 ### Lint and formatting (Biome + Lefthook)
 
-TypeScript and JavaScript under `src/`, `scripts/` and `vite.config.ts` are linted and formatted by [Biome](https://biomejs.dev) (`biome.json`); CSS is linted but not formatted, because tests assert literal CSS text. Excluded: the vendored design-system bundle `src/ds/egdev/` (a copy that must not be edited by hand) and the provider logos in `src/assets/logos/` (raw SVGs checked by security tests). CI runs `npx biome ci` in `ci.yml` and `linux-pr-ci.yml`; any lint error or unformatted file fails the check, warnings do not.
+TypeScript and JavaScript under `src/`, `scripts/` and `vite.config.ts` are linted and formatted by [Biome](https://biomejs.dev) (`biome.json`); CSS is linted but not formatted, because tests assert literal CSS text. Excluded: the provider logos in `src/assets/logos/` (raw SVGs checked by security tests). CI runs `npx biome ci` in `ci.yml` and `linux-pr-ci.yml`; any lint error or unformatted file fails the check, warnings do not.
 
 After `npm install`, run `npm run hooks:install` once per clone to install the [Lefthook](https://lefthook.dev) `pre-push` hook (`lefthook.yml`; it is not automatic because the repository policy allows no npm lifecycle scripts). The hook runs `npx biome ci` and the Rust format check before every push. If it fails, run `npm run check:fix` (and `cargo fmt` for Rust), commit, and push again. Skipping it with `--no-verify` only moves the failure to CI.
 
@@ -203,7 +203,7 @@ Estos son los scripts declarados en `package.json`:
 
 ### Lint y formato (Biome + Lefthook)
 
-El TypeScript y JavaScript de `src/`, `scripts/` y `vite.config.ts` se analizan y formatean con [Biome](https://biomejs.dev) (`biome.json`); el CSS se analiza pero no se formatea, porque hay tests que comprueban su texto literal. Se excluyen el bundle del design system `src/ds/egdev/` (una copia que no se edita a mano) y los logos de `src/assets/logos/` (SVG crudos validados por tests de seguridad). CI ejecuta `npx biome ci` en `ci.yml` y `linux-pr-ci.yml`: cualquier error de lint o archivo sin formatear hace fallar el check; los warnings no.
+El TypeScript y JavaScript de `src/`, `scripts/` y `vite.config.ts` se analizan y formatean con [Biome](https://biomejs.dev) (`biome.json`); el CSS se analiza pero no se formatea, porque hay tests que comprueban su texto literal. Se excluyen los logos de `src/assets/logos/` (SVG crudos validados por tests de seguridad). CI ejecuta `npx biome ci` en `ci.yml` y `linux-pr-ci.yml`: cualquier error de lint o archivo sin formatear hace fallar el check; los warnings no.
 
 Después de `npm install`, ejecutá una vez por clon `npm run hooks:install` para instalar el hook `pre-push` de [Lefthook](https://lefthook.dev) (`lefthook.yml`; no es automático porque la política del repositorio no admite scripts de ciclo de vida de npm). El hook ejecuta `npx biome ci` y la comprobación de formato de Rust antes de cada push. Si falla, ejecutá `npm run check:fix` (y `cargo fmt` para Rust), commiteá y volvé a hacer push. Saltarlo con `--no-verify` solo traslada el fallo a CI.
 
@@ -334,3 +334,12 @@ Ese script genera la clave de firma en `%USERPROFILE%\.tauri\quorb.key` (nunca s
 
 </div>
 <!-- egdev:contact:end -->
+
+<!-- egdev-ds:consumer-requests -->
+## Design system changes
+
+Do not edit vendored tarballs, `egdev-ds.json` or `@egdev/*` lockfile entries.
+Request design system changes with a "Consumer request" issue in `egdev6/egdev-design-system`.
+Optional local mitigations use the guard allowlist tied to the DS issue; the maintainer upgrades the DS in a separate PR.
+See https://github.com/egdev6/egdev-design-system/blob/main/docs/distribution/consumer-requests.md.
+<!-- /egdev-ds:consumer-requests -->

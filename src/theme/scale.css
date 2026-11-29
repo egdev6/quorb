@@ -1,0 +1,46 @@
+/*
+ * Quorb · temporary token override: keeps the scale Quorb was designed against.
+ *
+ * @egdev/tokens 0.7.0 scaled spacing and radii down by 20 % and changed a few layout, effect and
+ * colour tokens. The strip, the detail panel and Settings were laid out against the previous values,
+ * so this file redeclares exactly those 26 tokens with the values of the foundation copy that
+ * src/ds/egdev/ held until #322. Swapping that copy for the packages therefore changes nothing on screen.
+ *
+ * TODO(quorb#323): temporary, remove when #323 adopts the DS scale. Then delete this file and its
+ * import in src/main.tsx. Declare no other token here: Quorb does not add tokens of its own.
+ */
+:root {
+  /* colour */
+  --color-fg-brand-raised: var(--color-primitive-red-300);
+
+  /* spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-14: 56px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+
+  /* radii */
+  --radius-sm: 4px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-2xl: 24px;
+
+  /* effects, icons and layout */
+  --effect-grid-size: 40px;
+  --icon-size: 20px;
+  --content-max: 1280px;
+  --gutter: clamp(16px, 4vw, 40px);
+  --nav-height: 68px;
+  --gradient-hot: radial-gradient(120% 80% at 85% -10%, rgba(255, 0, 54, 0.26), transparent 55%), linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 40%), #0E0709;
+}
