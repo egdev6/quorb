@@ -9,7 +9,6 @@ import { LocalePicker } from './LocalePicker';
 // Paquetes del DS (entran por los @import del principio de styles.css) → estilos propios → capa de tema de Quorb (src/theme/).
 import './styles.css';
 import './theme/theme.css';
-import './theme/scale.css';
 
 // Una sola build de frontend; cada ventana pinta su vista según su label.
 const label = getCurrentWindow().label;

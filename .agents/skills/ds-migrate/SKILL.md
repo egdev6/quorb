@@ -14,7 +14,7 @@ Actívate al cambiar UI de Quorb con el design system de EGDEV (DS). Trabaja con
 ## Hard Rules
 
 - Consulta el DS antes de escribir UI. Usa `@egdev/ui` y `@egdev/tokens`; respeta el contrato de `className` de `AGENTS.md` y no dependas del DOM interno.
-- No edites `vendor/`, `egdev-ds.json` ni las entradas `@egdev/*` de `package-lock.json`. No sobrescribas `.eg-*` fuera de `src/theme/` ni toques `src/theme/scale.css` ([#323](https://github.com/egdev6/quorb/issues/323)). Las decisiones visuales son del mantenedor.
+- No edites `vendor/`, `egdev-ds.json` ni las entradas `@egdev/*` de `package-lock.json`. No sobrescribas `.eg-*` fuera de `src/theme/` ni redeclares tokens del DS (escala, colores, tipografía). Las decisiones visuales son del mantenedor.
 - No publiques issues, comentarios ni PR sin aprobación del mantenedor. No inventes un número de issue ni cierres una excepción pendiente como resuelta.
 
 ## Decision Gates

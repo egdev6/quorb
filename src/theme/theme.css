@@ -4,7 +4,7 @@
  *  1. el color de acento que elige el usuario (anillos y barras),
  *  2. el layout propio de la tira, el panel y Ajustes,
  *  3. overrides de `.eg-*` anteriores a los paquetes: son deuda de migración, no permiso para añadir más.
- * La escala de espaciado y radios que Quorb conserva vive aparte, en scale.css (temporal, #323).
+ * La escala de espaciado y radios es la del DS (@egdev/tokens) desde #323: aquí no se redeclara.
  */
 
 :root {
