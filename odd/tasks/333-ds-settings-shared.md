@@ -58,7 +58,7 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 
 ### R1 evidence (Node 24.15.0)
 
-- Commit: pending
+- Commit: `754e1533ed0dd8e75543bbb64b77b60322fa9589` `fix(settings): restore Section markup and range accent from review` (PR1 review-fix work unit).
 - `npm run ds:doctor -- --fail-on-pending` → exit 0: `0 errors, 0 warnings, 3 skipped` (release-only checks skipped without `--from`).
 - `npm run typecheck` → exit 0 (`tsc --noEmit`).
 - `npm test` → exit 0: 86 test files / 1309 Vitest tests passed, plus 392 `node --test` checks passed; 0 failed.
