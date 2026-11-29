@@ -9,7 +9,7 @@ use std::{
 };
 use tauri::{Manager, WebviewWindow, Window, WindowEvent};
 use windows::{
-    core::{Interface, Result as WinResult, BOOL},
+    core::{Interface, Result as WinResult, BOOL, HRESULT},
     System::{DispatcherQueue, DispatcherQueueController},
     Win32::{
         Foundation::HWND,
@@ -28,8 +28,9 @@ use windows::{
         },
     },
     UI::Composition::{
-        CompositionBackdropBrush, CompositionEffectBrush, CompositionEffectFactory, Compositor,
-        ContainerVisual, Desktop::DesktopWindowTarget, RectangleClip, SpriteVisual, Visual,
+        CompositionBackdropBrush, CompositionClip, CompositionEffectBrush,
+        CompositionEffectFactory, Compositor, ContainerVisual, Desktop::DesktopWindowTarget,
+        SpriteVisual, Visual,
     },
 };
 use windows_numerics::Vector2;
@@ -625,21 +626,133 @@ impl Drop for BrushResources {
     }
 }
 
-fn rectangle(compositor: &Compositor, shape: &Clip) -> WinResult<RectangleClip> {
-    let [tl, tr, br, bl] = shape.radii.map(|r| Vector2 {
-        X: r as f32,
-        Y: r as f32,
-    });
-    compositor.CreateRectangleClipWithSidesAndRadius(
-        0.0,
-        0.0,
-        shape.width as f32,
-        shape.height as f32,
-        tl,
-        tr,
-        br,
-        bl,
-    )
+/// `E_NOINTERFACE`: the compositor does not implement `ICompositor7` (Windows 10 before build 20348).
+const E_NOINTERFACE: HRESULT = HRESULT(0x80004002u32 as i32);
+
+/// Run `primary` unless it is known to be unsupported. Only `E_NOINTERFACE` selects
+/// `fallback`; the answer is cached so the failing call is not repeated on every shape or
+/// DPI change, and one diagnostic line is emitted. Every other error propagates unchanged.
+fn with_clip_fallback<T>(
+    supported: &Cell<Option<bool>>,
+    primary: impl FnOnce() -> WinResult<T>,
+    fallback: impl FnOnce() -> WinResult<T>,
+) -> WinResult<T> {
+    if supported.get() == Some(false) {
+        return fallback();
+    }
+    match primary() {
+        Ok(value) => {
+            supported.set(Some(true));
+            Ok(value)
+        }
+        Err(error) if error.code() == E_NOINTERFACE => {
+            supported.set(Some(false));
+            diagnostic(
+                "per-corner rectangle clip unsupported (Windows 10); using rounded geometry clip",
+            );
+            fallback()
+        }
+        Err(error) => Err(error),
+    }
+}
+
+/// Rounded-rectangle geometry approximating `radii` (TL, TR, BR, BL) with one radius.
+#[derive(Debug, PartialEq)]
+struct FallbackShape {
+    offset: [f32; 2],
+    size: [f32; 2],
+    radius: f32,
+    /// False when the shape cannot be represented exactly with a single radius.
+    exact: bool,
+}
+
+/// `CompositionRoundedRectangleGeometry` has a single corner radius. Uniform radii are exact.
+/// When the two corners of one side are square and the other two share a radius (e.g. the
+/// docked `[r, r, 0, 0]`), the geometry is extended by `r` past that side so its rounded corners
+/// fall outside the clipped visual and the screen-edge corners stay square. Any other mix is
+/// approximated with the largest radius (Windows 10 limitation).
+fn fallback_shape(width: f32, height: f32, radii: [f64; 4]) -> FallbackShape {
+    let r = radii.map(|r| r as f32);
+    let radius = r.iter().copied().fold(0.0_f32, f32::max);
+    let mut shape = FallbackShape {
+        offset: [0.0, 0.0],
+        size: [width, height],
+        radius,
+        exact: r.iter().all(|&v| v == radius),
+    };
+    if shape.exact || radius == 0.0 {
+        shape.exact = true;
+        return shape;
+    }
+    let [tl, tr, br, bl] = r;
+    let rounded = |a: f32, b: f32| a == radius && b == radius;
+    let square = |a: f32, b: f32| a == 0.0 && b == 0.0;
+    if rounded(tl, tr) && square(br, bl) {
+        shape.size[1] += radius; // square bottom
+    } else if square(tl, tr) && rounded(br, bl) {
+        shape.offset[1] = -radius; // square top
+        shape.size[1] += radius;
+    } else if rounded(tl, bl) && square(tr, br) {
+        shape.size[0] += radius; // square right
+    } else if square(tl, bl) && rounded(tr, br) {
+        shape.offset[0] = -radius; // square left
+        shape.size[0] += radius;
+    } else {
+        return shape;
+    }
+    shape.exact = true;
+    shape
+}
+
+thread_local! {
+    // UI-thread cache: `None` until the per-corner clip API has been tried once.
+    static RECTANGLE_CLIP_SUPPORTED: Cell<Option<bool>> = const { Cell::new(None) };
+}
+
+fn rectangle(compositor: &Compositor, shape: &Clip) -> WinResult<CompositionClip> {
+    RECTANGLE_CLIP_SUPPORTED.with(|supported| {
+        with_clip_fallback(
+            supported,
+            || {
+                let [tl, tr, br, bl] = shape.radii.map(|r| Vector2 {
+                    X: r as f32,
+                    Y: r as f32,
+                });
+                compositor
+                    .CreateRectangleClipWithSidesAndRadius(
+                        0.0,
+                        0.0,
+                        shape.width as f32,
+                        shape.height as f32,
+                        tl,
+                        tr,
+                        br,
+                        bl,
+                    )?
+                    .cast()
+            },
+            || {
+                // Windows 10 1809+: `CompositionRoundedRectangleGeometry` + geometric clip.
+                let plan = fallback_shape(shape.width as f32, shape.height as f32, shape.radii);
+                let geometry = compositor.CreateRoundedRectangleGeometry()?;
+                geometry.SetOffset(Vector2 {
+                    X: plan.offset[0],
+                    Y: plan.offset[1],
+                })?;
+                geometry.SetSize(Vector2 {
+                    X: plan.size[0],
+                    Y: plan.size[1],
+                })?;
+                geometry.SetCornerRadius(Vector2 {
+                    X: plan.radius,
+                    Y: plan.radius,
+                })?;
+                compositor
+                    .CreateGeometricClipWithGeometry(&geometry)?
+                    .cast()
+            },
+        )
+    })
 }
 /// The host attribute is optional: older Windows versions may reject it.
 /// Report that rejection, then attempt ordinary visuals and brush creation.
@@ -658,7 +771,7 @@ struct Layer {
     sprite: SpriteVisual,
     root: ContainerVisual,
     brush: BrushResources,
-    clip: Option<RectangleClip>,
+    clip: Option<CompositionClip>,
     shape: Clip,
     scale: f64,
 }
@@ -869,6 +982,114 @@ mod host_attribute_contract_tests {
                 creation_error
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod clip_fallback_contract_tests {
+    use super::*;
+    use windows::core::Error;
+
+    #[test]
+    fn falls_back_on_e_nointerface_and_caches_the_answer() {
+        let supported = Cell::new(None);
+        let primary_calls = Cell::new(0);
+        let result = with_clip_fallback(
+            &supported,
+            || {
+                primary_calls.set(primary_calls.get() + 1);
+                Err::<&str, _>(Error::from_hresult(E_NOINTERFACE))
+            },
+            || Ok("geometric"),
+        );
+        assert_eq!(result.ok(), Some("geometric"));
+        assert_eq!(supported.get(), Some(false));
+        // Cached: the unsupported API is not retried on later shape / DPI changes.
+        let again = with_clip_fallback(
+            &supported,
+            || {
+                primary_calls.set(primary_calls.get() + 1);
+                Ok("rectangle")
+            },
+            || Ok("geometric"),
+        );
+        assert_eq!(again.ok(), Some("geometric"));
+        assert_eq!(primary_calls.get(), 1);
+    }
+
+    #[test]
+    fn supported_api_is_used_and_cached() {
+        let supported = Cell::new(None);
+        let result = with_clip_fallback(&supported, || Ok("rectangle"), || Ok("geometric"));
+        assert_eq!(result.ok(), Some("rectangle"));
+        assert_eq!(supported.get(), Some(true));
+    }
+
+    #[test]
+    fn genuine_clip_errors_propagate_without_fallback() {
+        // E_OUTOFMEMORY, E_INVALIDARG, DXGI_ERROR_DEVICE_REMOVED.
+        for code in [
+            HRESULT(0x8007000Eu32 as i32),
+            HRESULT(0x80070057u32 as i32),
+            HRESULT(0x887A0005u32 as i32),
+        ] {
+            let supported = Cell::new(None);
+            let fallback_called = Cell::new(false);
+            let result = with_clip_fallback::<()>(
+                &supported,
+                || Err(Error::from_hresult(code)),
+                || {
+                    fallback_called.set(true);
+                    Ok(())
+                },
+            );
+            assert_eq!(result.expect_err("must propagate").code(), code);
+            assert!(
+                !fallback_called.get(),
+                "{code:?} must not trigger the fallback"
+            );
+            assert_eq!(supported.get(), None, "{code:?} must not be cached");
+        }
+    }
+
+    #[test]
+    fn uniform_and_square_radii_are_exact() {
+        let uniform = fallback_shape(400.0, 200.0, [24.0; 4]);
+        assert_eq!(uniform.radius, 24.0);
+        assert_eq!((uniform.offset, uniform.size), ([0.0, 0.0], [400.0, 200.0]));
+        assert!(uniform.exact);
+        let square = fallback_shape(400.0, 200.0, [0.0; 4]);
+        assert_eq!(square.radius, 0.0);
+        assert!(square.exact);
+    }
+
+    #[test]
+    fn docked_shape_keeps_screen_edge_corners_square() {
+        let docked = fallback_shape(400.0, 60.0, [18.75, 18.75, 0.0, 0.0]);
+        assert_eq!(
+            docked,
+            FallbackShape {
+                offset: [0.0, 0.0],
+                size: [400.0, 78.75],
+                radius: 18.75,
+                exact: true,
+            }
+        );
+        let top = fallback_shape(400.0, 60.0, [0.0, 0.0, 10.0, 10.0]);
+        assert_eq!((top.offset, top.size), ([0.0, -10.0], [400.0, 70.0]));
+        let right = fallback_shape(400.0, 60.0, [10.0, 0.0, 0.0, 10.0]);
+        assert_eq!((right.offset, right.size), ([0.0, 0.0], [410.0, 60.0]));
+        let left = fallback_shape(400.0, 60.0, [0.0, 10.0, 10.0, 0.0]);
+        assert_eq!((left.offset, left.size), ([-10.0, 0.0], [410.0, 60.0]));
+        assert!(top.exact && right.exact && left.exact);
+    }
+
+    #[test]
+    fn mixed_radii_use_the_largest_and_report_approximation() {
+        let mixed = fallback_shape(400.0, 200.0, [17.5, 0.0, 13.125, 8.75]);
+        assert_eq!(mixed.radius, 17.5);
+        assert_eq!((mixed.offset, mixed.size), ([0.0, 0.0], [400.0, 200.0]));
+        assert!(!mixed.exact);
     }
 }
 
