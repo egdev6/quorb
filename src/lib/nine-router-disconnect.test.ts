@@ -1,7 +1,10 @@
-import settingsSource from '../Settings.tsx?raw';
 import widgetSource from '../Widget.tsx?raw';
 import libSource from '../../src-tauri/src/lib.rs?raw';
 import { describe, expect, it } from 'vitest';
+
+const settingsSource = Object.values(
+  import.meta.glob<string>(['../Settings.tsx', '../settings/**/*.{ts,tsx}'], { eager: true, import: 'default', query: '?raw' }),
+).join('\n');
 
 // Contrato de la desconexión de 9Router (regresión del punto 2 del feedback):
 // «Quitar» debe borrar contraseña **y** cookie de sesión. Antes solo borraba la
