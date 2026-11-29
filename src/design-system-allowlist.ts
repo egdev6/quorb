@@ -135,6 +135,12 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
   },
   {
+    file: 'src/settings/ui.tsx',
+    pattern: "<label className={`eg-field${value != null ? ' eg-field--range' : ''}`}>",
+    issue: 'quorb#333',
+    reason: 'Remove when the DS exposes a public consumer-accent API for ranges.',
+  },
+  {
     file: 'src/settings/providers/connections.tsx',
     pattern:
       "<button type=\"button\" className=\"eg-btn eg-btn--destructive eg-btn--sm\" disabled={busy} onClick={() => run(async () => { await api.setSecret(account ? secretKey('nan_session', account) : 'nan_session', ''); onChange(); }) } >",

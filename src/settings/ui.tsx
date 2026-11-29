@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
-import { Button, Field as DsField, Input, Link as DsLink, ModuleCard, Switch, Text } from '@egdev/ui';
+import { Button, Field as DsField, Input, Link as DsLink, Switch } from '@egdev/ui';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { t } from '../i18n';
 import { api } from '../lib/api';
@@ -20,17 +20,22 @@ export function Section({ title, kicker, id, children }: { title: string; kicker
     );
   }
   return (
-    <ModuleCard variant="banded" title={title} id={id} className="q-section">
-      {kicker && <Text variant="eyebrow">{kicker}</Text>}
-      {children}
-    </ModuleCard>
+    <section className="eg-module-card eg-module-card--banded q-section" id={id} aria-label={title}>
+      <div className="eg-module-card__head">
+        <div className="q-section__titles">
+          {kicker && <p className="eg-eyebrow">{kicker}</p>}
+          <h2>{title}</h2>
+        </div>
+      </div>
+      <div className="eg-module-card__body">{children}</div>
+    </section>
   );
 }
 
 export function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
   return (
     <div className="q-row">
-      <DsField label={label} hint={hint} layout="choice">
+      <DsField label={label} hint={hint} layout="choice-trailing">
         <Switch checked={checked} onCheckedChange={onChange} />
       </DsField>
     </div>
@@ -45,8 +50,21 @@ export function Rows({ children }: { children: ReactNode }) {
 export function Field({ label, hint, value, children }: { label: string; hint?: ReactNode; value?: string; children: ReactElement }) {
   // DS Field types `hint` as text but renders the message children verbatim; the local API keeps
   // ReactNode hints so callers can inline links and buttons inside the description.
+  if (value !== undefined) {
+    return (
+      // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed in as children and stays wrapped by this label.
+      <label className={`eg-field${value != null ? ' eg-field--range' : ''}`}>
+        <span className="eg-field__label">
+          {label}
+          {value != null && <output>{value}</output>}
+        </span>
+        {children}
+        {hint && <small className="eg-field__hint">{hint}</small>}
+      </label>
+    );
+  }
   return (
-    <DsField label={label} hint={hint as string} readout={value}>
+    <DsField label={label} hint={hint as string}>
       {children}
     </DsField>
   );

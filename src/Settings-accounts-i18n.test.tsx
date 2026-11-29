@@ -225,7 +225,7 @@ describe('AccountEditor (SSR, i18n)', () => {
       base,
       [
         '>Cuenta adicional</p>',
-        '>Mi cuenta</h2>',
+        '<h2>Mi cuenta</h2>',
         'Nombre',
         'Se ve en la tira junto al proveedor.',
         'Mostrar en el widget',
@@ -334,7 +334,7 @@ describe('AccountEditor (SSR, i18n)', () => {
       base,
       [
         '>Additional account</p>',
-        '>Mi cuenta</h2>',
+        '<h2>Mi cuenta</h2>',
         'Name',
         'Shown on the strip next to the provider.',
         'Show in the widget',
