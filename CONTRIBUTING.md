@@ -43,13 +43,42 @@ These are the scripts declared in `package.json`:
 
 ### Design system
 
-The [design system allowlist](./src/design-system-allowlist.ts) records existing raw elements under Quorb issues [#326](https://github.com/egdev6/quorb/issues/326)–[#329](https://github.com/egdev6/quorb/issues/329). Delete an entry when you replace its element with an `@egdev/ui` component.
+Read [AGENTS.md](./AGENTS.md) and [ADR 0001](./docs/decisions/0001-adopt-egdev-design-system.md)
+before changing UI. Quorb ships the design system (DS); no DS checkout is needed.
 
-- `npm run ds:doctor` (Node 24) rejects new violations and stale allowlist entries. This check also runs in PR CI.
-- `npm run ds:report` shows global and per-file adoption, including interactive elements. Use `npm run ds:report -- --json` for machine-readable data.
-- After `npm ci`, install the pinned Chromium headless shell with `npx playwright install --only-shell chromium` (add `--with-deps` on Linux if system libraries are missing). Run `npm run ui:screenshots` to rebuild the production UI and capture it in Spanish and English. Find the PNGs in `screenshots/<locale>/<view>.png` and their dimensions and SHA-256 values in `screenshots/manifest.json`. No Tauri build or credentials are needed.
+#### Migrating a surface
 
-For [#326–#329](https://github.com/egdev6/quorb/issues/326), run the capture on the base and on your change using the same browser, OS and fonts. Save the first set outside `screenshots/` before running again, then attach the relevant before/after PNGs for both locales to the PR. You can also download the `ui-screenshots` artifact from the **UI screenshots** workflow on the PR. Do not commit the PNGs; the output directory is ignored.
+1. **Pick a surface.** Confirm scope and assignment for [#326](https://github.com/egdev6/quorb/issues/326),
+   [#327](https://github.com/egdev6/quorb/issues/327), [#328](https://github.com/egdev6/quorb/issues/328)
+   or [#329](https://github.com/egdev6/quorb/issues/329) via the [ODD flow](#contributing-with-odd).
+   Identify its entries in the [allowlist](./src/design-system-allowlist.ts).
+2. **Set up and capture the base.** Use Node 24 for the guard. Run `npm ci` and
+   `npx playwright install --only-shell chromium` (add `--with-deps` on Linux if system
+   libraries are missing). Run `npm run ui:screenshots` on the base to rebuild and capture
+   the UI in Spanish and English, without a Tauri build or credentials. Save the PNGs
+   outside `screenshots/` before capturing again.
+3. **Find the component.** Query `egdev-design-system` in `.mcp.json` or read
+   [design/system.md](./design/system.md). Check the vendored `@egdev/ui` `.d.ts`, including
+   variants and child props; try composing public pieces before declaring a gap.
+4. **Replace the element.** Use `@egdev/ui` and `@egdev/tokens`, preserving behavior and
+   accessibility. Delete that occurrence's allowlist entry in the same commit.
+5. **Handle a gap.** Keep the existing element. Follow the [Consumer request policy](#design-system-changes):
+   search upstream and draft the need, alternatives and acceptance criteria. Publish a request
+   or comment only with maintainer approval. With a real upstream issue, update the entry and
+   source `// TODO(egdev-design-system#N): …` together; record when to remove them. A raw tag
+   still needs its entry without `kind`. Any mitigation must compose DS pieces.
+6. **Capture the change.** Rerun `npm run ui:screenshots` with the same browser, OS and fonts.
+   Generated PNGs are in `screenshots/<locale>/<view>.png`; dimensions and SHA-256 values
+   are in `screenshots/manifest.json`. The PR's **UI screenshots** workflow also provides
+   the `ui-screenshots` artifact. Do not commit PNGs.
+7. **Verify.** Run `npm run ds:report` for global and per-file adoption, including interactive
+   elements (`npm run ds:report -- --json` for JSON), `npm run ds:doctor -- --fail-on-pending`
+   (also run in PR CI), and `npm test`. Check browser-dependent behavior in Tauri's WebView2
+   on Windows; Chromium captures do not replace it.
+8. **Prepare the PR.** In the [PR template](./.github/PULL_REQUEST_TEMPLATE.md), link the surface
+   issue and any upstream issues, describe remaining exceptions and their removal conditions,
+   attach relevant before/after PNGs for both locales, and include the adoption report and
+   check results. Mark WebView2 validation as done, pending or not applicable.
 
 ### Lint and formatting (Biome + Lefthook)
 
@@ -100,6 +129,9 @@ request such as “I want to contribute to an ODD issue in Quorb” can also sel
 Explicit invocation is more reliable; other agents can read the same contract.
 No global skills are required for contributors. Without an assistant, follow the
 steps above; the skill is guidance, not enforcement.
+
+For a UI migration, use [`ds-migrate`](./.agents/skills/ds-migrate/SKILL.md) with the
+[surface migration guide](#migrating-a-surface).
 
 Maintainers can use their global `odd-roadmap-plan` and `odd-roadmap-continue`
 skills to publish/review the roadmap. After publishing, replace the “not yet
@@ -213,13 +245,43 @@ Estos son los scripts declarados en `package.json`:
 
 ### Sistema de diseño
 
-La [lista de excepciones del sistema de diseño](./src/design-system-allowlist.ts) registra los elementos HTML existentes en las issues de Quorb [#326](https://github.com/egdev6/quorb/issues/326)–[#329](https://github.com/egdev6/quorb/issues/329). Borra cada entrada al sustituir su elemento por un componente de `@egdev/ui`.
+Lee [AGENTS.md](./AGENTS.md) y el [ADR 0001](./docs/decisions/0001-adopt-egdev-design-system.md)
+antes de cambiar la interfaz. Quorb incluye el sistema de diseño (DS); no necesitas su checkout.
 
-- `npm run ds:doctor` (Node 24) rechaza infracciones nuevas y entradas obsoletas. También se ejecuta en el CI de las PR.
-- `npm run ds:report` muestra la adopción global y por archivo, incluidos los elementos interactivos. Usa `npm run ds:report -- --json` para obtener datos en JSON.
-- Tras `npm ci`, instala la versión fijada de Chromium sin interfaz con `npx playwright install --only-shell chromium` (añade `--with-deps` en Linux si faltan librerías del sistema). Ejecuta `npm run ui:screenshots` para recompilar la interfaz de producción y capturarla en español e inglés. Los PNG están en `screenshots/<idioma>/<vista>.png` y sus dimensiones y huellas SHA-256 en `screenshots/manifest.json`. No necesitas compilar Tauri ni usar credenciales.
+#### Migrar una superficie
 
-Para [#326–#329](https://github.com/egdev6/quorb/issues/326), ejecuta la captura sobre la base y sobre tu cambio con el mismo navegador, sistema y fuentes. Guarda el primer juego fuera de `screenshots/` antes de volver a ejecutar y adjunta a la PR los PNG relevantes del antes y el después en ambos idiomas. También puedes descargar el artefacto `ui-screenshots` del workflow **UI screenshots** de la PR. No subas los PNG al repositorio: el directorio está ignorado.
+1. **Elige una superficie.** Confirma el alcance y la asignación de [#326](https://github.com/egdev6/quorb/issues/326),
+   [#327](https://github.com/egdev6/quorb/issues/327), [#328](https://github.com/egdev6/quorb/issues/328)
+   o [#329](https://github.com/egdev6/quorb/issues/329) con el [flujo ODD](#contribuir-con-odd).
+   Identifica sus entradas en la [lista de excepciones](./src/design-system-allowlist.ts).
+2. **Prepara el entorno y captura la base.** Usa Node 24 para el guard. Ejecuta `npm ci` y
+   `npx playwright install --only-shell chromium` (añade `--with-deps` en Linux si faltan
+   librerías del sistema). Ejecuta `npm run ui:screenshots` sobre la base para recompilar y
+   capturar la interfaz en español e inglés, sin compilar Tauri ni usar credenciales. Guarda
+   los PNG fuera de `screenshots/` antes de volver a capturar.
+3. **Busca el componente.** Consulta `egdev-design-system` en `.mcp.json` o lee
+   [design/system.md](./design/system.md). Revisa los `.d.ts` vendorizados de `@egdev/ui`, incluidas
+   variantes y props de las piezas hijas; prueba la composición pública antes de declarar un hueco.
+4. **Sustituye el elemento.** Usa `@egdev/ui` y `@egdev/tokens`, preservando comportamiento y
+   accesibilidad. Borra la entrada de esa ocurrencia en el mismo commit.
+5. **Gestiona un hueco.** Conserva el elemento existente. Sigue la [política Consumer request](#design-system-changes):
+   busca upstream y redacta la necesidad, alternativas y criterios de aceptación. Publica una
+   solicitud o comentario solo con aprobación del mantenedor. Con la issue upstream real,
+   actualiza la entrada y el `// TODO(egdev-design-system#N): …` del código juntos; indica cuándo
+   retirarlos. Un tag crudo mantiene su entrada sin `kind`. Mitiga solo componiendo piezas del DS.
+6. **Captura el cambio.** Repite `npm run ui:screenshots` con el mismo navegador, sistema y fuentes.
+   Los PNG generados están en `screenshots/<idioma>/<vista>.png`; sus dimensiones y huellas SHA-256
+   están en `screenshots/manifest.json`. El workflow **UI screenshots** de la PR también ofrece
+   el artefacto `ui-screenshots`. No subas los PNG al repositorio.
+7. **Verifica.** Ejecuta `npm run ds:report` para ver la adopción global y por archivo, incluidos
+   los elementos interactivos (`npm run ds:report -- --json` para JSON),
+   `npm run ds:doctor -- --fail-on-pending` (también en el CI de las PR) y `npm test`.
+   Comprueba en WebView2 de Tauri en Windows lo que dependa del navegador; las capturas en
+   Chromium no lo sustituyen.
+8. **Prepara la PR.** En la [plantilla de PR](./.github/PULL_REQUEST_TEMPLATE.md), enlaza la issue
+   de la superficie y las de upstream, describe las excepciones que quedan y cuándo retirarlas,
+   adjunta los PNG relevantes del antes/después en ambos idiomas e incluye el informe de
+   adopción y los resultados de los checks. Indica si WebView2 está comprobado, pendiente o no aplica.
 
 ### Lint y formato (Biome + Lefthook)
 
@@ -268,6 +330,9 @@ activarse con «quiero contribuir a una issue ODD en Quorb».
 El comando explícito es más fiable; otros agentes pueden leer el mismo contrato.
 Los colaboradores no necesitan skills globales. Sin asistente, sigue los pasos
 anteriores; la skill orienta, no garantiza cumplimiento.
+
+Para migrar la interfaz, usa [`ds-migrate`](./.agents/skills/ds-migrate/SKILL.md) con la
+[guía de migración de una superficie](#migrar-una-superficie).
 
 El mantenedor puede usar sus globales `odd-roadmap-plan` y `odd-roadmap-continue`
 para publicar/revisar el roadmap. Después de publicarlo, sustituye el estado
