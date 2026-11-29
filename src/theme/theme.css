@@ -1,10 +1,10 @@
 /*
- * Quorb · capa de la app sobre EGDEV Foundation (rediseño «en crudo», oct 2026).
- *
- * src/ds/egdev/ es una copia del DS tal y como sale de Claude Design. Cuando exista el paquete
- * de egdev-design-system se cambian esas dos importaciones por las del paquete y aquí solo queda:
+ * Quorb · capa de la app sobre los paquetes del design system de EGDEV (@egdev/tokens y @egdev/ui,
+ * vendorizados en vendor/egdev/; ver docs/decisions/0001-adopt-egdev-design-system.md). Aquí va:
  *  1. el color de acento que elige el usuario (anillos y barras),
- *  2. el layout propio de la tira, el panel y Ajustes.
+ *  2. el layout propio de la tira, el panel y Ajustes,
+ *  3. overrides de `.eg-*` anteriores a los paquetes: son deuda de migración, no permiso para añadir más.
+ * La escala de espaciado y radios que Quorb conserva vive aparte, en scale.css (temporal, #323).
  */
 
 :root {
@@ -240,10 +240,12 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 .q-brand__logo { width: 36px; height: 36px; flex: none; object-fit: contain; }
 .q-brand__name { display: block; font: 800 24px/1 var(--font-display); text-transform: uppercase; }
 .q-brand__ver { display: block; margin-top: 2px; font-size: 12px; color: var(--color-fg-muted); }
-.q-settings__nav .eg-menu__item { width: 100%; border: 0; background: none; text-align: left; }
+.q-settings__nav .eg-menu__item { width: 100%; border: 0; text-align: left; }
+/* La página actual (aria-current) la pinta el DS con más especificidad que esta regla: no se la tapa. */
+.q-settings__nav .eg-menu__item:not([aria-current]) { background: none; }
 /* El icono activo conserva el mismo rojo que el hover del menú. */
 .q-settings__nav .eg-menu--nav .eg-menu__item[aria-current] > .eg-icon { color: var(--color-fg-brand-default); }
-.q-settings__nav .eg-menu__count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-full); display: inline-grid; place-items: center; background: color-mix(in srgb, var(--color-status-warning) 18%, transparent); color: var(--color-status-warning); }
+.q-settings__nav .eg-menu__count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-full); display: inline-grid; place-items: center; background: color-mix(in srgb, var(--color-status-warning) 18%, transparent); }
 
 .q-settings__main { display: flex; flex-direction: column; min-width: 0; overflow-y: auto; }
 .q-settings__content { display: flex; flex-direction: column; gap: 24px; padding: 32px 40px 32px; }
@@ -501,8 +503,12 @@ button.q-provider { display: flex; flex-direction: column; width: 100%; font: in
 .q-settings[data-nav-collapsed] .q-settings__nav .eg-menu__label { opacity: 0; pointer-events: none; transition-delay: 0ms; transition-duration: 140ms; }
 /* con el menú contraído, los contadores pasan a ser un punto sobre el icono */
 .q-settings__nav .eg-menu__count { transition: all 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+/* En la página actual el contador conserva el color del DS (blanco): su regla tiene más especificidad que .eg-menu__count. */
+.q-settings__nav .eg-menu__item:not([aria-current]) .eg-menu__count { color: var(--color-status-warning); }
 .q-settings[data-nav-collapsed] .q-settings__nav .eg-menu__count { position: absolute; top: 7px; left: 26px; min-width: 0; width: 8px; height: 8px; padding: 0; font-size: 0; background: var(--color-status-warning); box-shadow: 0 0 0 2px var(--color-surface-1); }
-.q-nav-toggle { margin-top: auto; color: var(--color-fg-muted); }
+.q-nav-toggle { margin-top: auto; }
+/* El color de hover y foco del DS (.eg-menu__item:hover) tiene más especificidad que el color en reposo. */
+.q-nav-toggle:not(:hover, :focus-visible, .is-hover) { color: var(--color-fg-muted); }
 @media (prefers-reduced-motion: reduce) { .q-settings, .q-brand__text, .q-settings__nav .eg-menu__label, .q-settings__nav .eg-menu__count { transition: none; } }
 @media (max-width: 760px) {
   .q-settings, .q-settings[data-nav-collapsed] { --nav-w: 0px; }
@@ -534,7 +540,7 @@ button.q-provider { display: flex; flex-direction: column; width: 100%; font: in
 
 /* #72 · Tratamiento de los secundarios hasta migrar al paquete del DS.
  * La capa de fondo cambia de opacidad, no el texto, los iconos ni el foco.
- * Mantener la copia de src/ds/egdev intacta y retirar este override cuando el DS lo cubra.
+ * Retirar este override cuando el DS lo cubra.
  */
 .eg-btn--ghost {
   --q-secondary-fill: var(--gradient-sheen), var(--color-surface-2);

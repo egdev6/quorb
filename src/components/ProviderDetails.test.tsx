@@ -7,7 +7,7 @@ import { MeterBar } from './MeterBar';
 import type { Meter, Sample, UsageReport } from '../lib/types';
 
 const { readFileSync } = await vi.importActual<{ readFileSync(path: URL, encoding: string): string }>('node:fs');
-const theme = readFileSync(new URL('../theme.css', import.meta.url), 'utf8');
+const theme = readFileSync(new URL('../theme/theme.css', import.meta.url), 'utf8');
 
 const report: UsageReport = {
   id: 'claude:extra',

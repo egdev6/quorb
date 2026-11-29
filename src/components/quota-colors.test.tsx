@@ -5,7 +5,7 @@ import { ProviderGauge } from './ProviderGauge';
 import { ProviderCard } from './ProviderCard';
 import { ProviderDetails } from './ProviderDetails';
 const { readFileSync } = await vi.importActual<{ readFileSync(path: URL, encoding: string): string }>('node:fs');
-const theme = readFileSync(new URL('../theme.css', import.meta.url), 'utf8');
+const theme = readFileSync(new URL('../theme/theme.css', import.meta.url), 'utf8');
 
 // SSR does not run effects: seed the history state without a DOM or Tauri calls.
 const history = vi.hoisted(() => ({ samples: null as Sample[] | null }));
