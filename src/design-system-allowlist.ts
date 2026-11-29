@@ -135,50 +135,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
   },
   {
-    file: 'src/settings/ui.tsx',
-    pattern: '<label className="q-row">',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern: '<input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern: "<label className={`eg-field${value != null ? ' eg-field--range' : ''}`}>",
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern: '<a href={href} onClick={(e) => { e.preventDefault(); openUrl(href).catch(console.error); }} >',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern:
-      '<input type="password" autoComplete="off" spellCheck={false} placeholder={configured ? t(locale, \'settings.common.secretConfigured\') : t(locale, \'settings.common.secretPlaceholder\')} value={value} onChange={(e) => setValue(e.target.value)} />',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--primary" disabled={busy || !value.trim()} onClick={() => save(value)}>',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern:
-      '<button type="button" className="eg-btn eg-btn--destructive" disabled={busy} onClick={() => save(\'\')} title={t(locale, \'settings.common.deleteKeyTitle\')} >',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
     file: 'src/settings/providers/connections.tsx',
     pattern:
       "<button type=\"button\" className=\"eg-btn eg-btn--destructive eg-btn--sm\" disabled={busy} onClick={() => run(async () => { await api.setSecret(account ? secretKey('nan_session', account) : 'nan_session', ''); onChange(); }) } >",

@@ -37,16 +37,26 @@ function buttonClasses(text: string): Map<string, string[]> {
   const source = ts.createSourceFile('buttons.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const buttons = new Map<string, string[]>();
   const visit = (node: ts.Node) => {
-    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(source) === 'button') {
-      const label = node.children
-        .map((child) => (ts.isJsxText(child) ? child.text.trim() : (jsxText(source, child) ?? '').trim()))
-        .join(' ')
-        .trim();
-      const attr = node.openingElement.attributes.properties.find((prop) => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'className');
-      if (attr && ts.isJsxAttribute(attr) && attr.initializer && ts.isStringLiteral(attr.initializer)) {
-        const title = node.openingElement.attributes.properties.find((prop) => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'title');
-        const key = (title && ts.isJsxAttribute(title) ? jsxText(source, title.initializer) : undefined) ?? label;
-        buttons.set(key, [...(buttons.get(key) ?? []), attr.initializer.text]);
+    if (ts.isJsxElement(node)) {
+      const tag = node.openingElement.tagName.getText(source);
+      if (tag === 'button' || tag === 'Button') {
+        const label = node.children
+          .map((child) => (ts.isJsxText(child) ? child.text.trim() : (jsxText(source, child) ?? '').trim()))
+          .join(' ')
+          .trim();
+        const props = node.openingElement.attributes.properties;
+        const attr = props.find((prop) => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'className');
+        const variant = props.find((prop) => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'variant');
+        const variantClass =
+          variant && ts.isJsxAttribute(variant) && variant.initializer && ts.isStringLiteral(variant.initializer)
+            ? `eg-btn--${variant.initializer.text}`
+            : undefined;
+        const classes = attr && ts.isJsxAttribute(attr) && attr.initializer && ts.isStringLiteral(attr.initializer) ? attr.initializer.text : variantClass;
+        if (classes) {
+          const title = props.find((prop) => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'title');
+          const key = (title && ts.isJsxAttribute(title) ? jsxText(source, title.initializer) : undefined) ?? label;
+          buttons.set(key, [...(buttons.get(key) ?? []), classes]);
+        }
       }
     }
     ts.forEachChild(node, visit);
@@ -59,10 +69,18 @@ const settings = buttonClasses(settingsSource);
 const detail = buttonClasses(detailSource);
 
 describe('destructive button variants', () => {
-  it.each(['Eliminar key', 'Desconectar', 'Eliminar esta cuenta'])('marks %s as destructive', (label) => {
+  it.each(['Desconectar', 'Eliminar esta cuenta'])('marks %s as destructive', (label) => {
     const matches = settings.get(label);
     expect(matches).toHaveLength(1);
     expect(matches?.[0].split(/\s+/)).toContain('eg-btn--destructive');
+    expect(matches?.[0].split(/\s+/)).not.toContain('eg-btn--ghost');
+  });
+
+  // DS Button has no destructive variant; the migrated secret removal uses the quiet neutral treatment.
+  it('uses the DS neutral variant for the migrated key removal', () => {
+    const matches = settings.get('Eliminar key');
+    expect(matches).toHaveLength(1);
+    expect(matches?.[0].split(/\s+/)).toContain('eg-btn--neutral');
     expect(matches?.[0].split(/\s+/)).not.toContain('eg-btn--ghost');
   });
 

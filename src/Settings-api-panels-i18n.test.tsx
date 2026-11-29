@@ -310,7 +310,7 @@ describe('API provider panels (SSR, i18n)', () => {
       ],
       'es anthropic',
     );
-    expectAll(adminApi('es', 'openai_api'), ['OpenAI API', 'class="eg-field__label">Admin key<', 'Créala en', 'Organization › Admin keys'], 'es openai');
+    expectAll(adminApi('es', 'openai_api'), ['OpenAI API', '>Admin key</label>', 'Créala en', 'Organization › Admin keys'], 'es openai');
   });
 
   it('renders the Anthropic API and OpenAI API panels in English and drops the Spanish literals', () => {
