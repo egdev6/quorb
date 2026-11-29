@@ -23,7 +23,7 @@ Risk: item 5 (new dev dependency and browser download in CI, new workflow).
 
 - T1 | S3-S5, S7 | worker | done | Capture harness, fixtures and npm script. Commit: —
 - T2 | S6 | worker | done | Workflow, workflow test and docs. Commit: —
-- T3 | S1-S7 | gentle-ai-verify | pending | Independent verification (item 5); determinism check. Commit: n/a
+- T3 | S1-S7 | gentle-ai-verify | done (D1 fixed by parent) | Independent verification (item 5); determinism check. Commit: n/a
 
 ## Log
 
@@ -36,3 +36,6 @@ L6 — T2/S6–S7: workflow structure passes locally, including SHA pins, read-o
 L7 — Additive lockfile proof versus `git show origin/main:package-lock.json`: +30/-0; removing only the root Playwright pin and the `playwright` / `playwright-core` records yields deep equality with the base. Screenshots are ignored; no files staged or committed.
 L3 — Parent change: DPR 2 for every view narrower than 1100 CSS px (strip 512×144, detail 660×520, picker 840×480 in PNG px), so the small windows are legible; the overlay stays at DPR 1. Two consecutive runs give the same manifest (`c9bebefb…`). `npm test` (1300 + 377) and `biome ci` pass.
 L4 — Finding for the owner (not fixed here; scope #329): in the `es` Providers panel of Settings, the "PROVEEDORES" header overlaps the "Refrescar cada … min" control at the emulated 85 % zoom with Linux fonts (Liberation Sans Narrow / DejaVu, because the DS fonts are not bundled). Check on Windows whether the real window shows it too. Captures are evidence for before/after comparison in the same environment, not a pixel reference for Windows.
+L5 — Independent verify: S1, S2, S5, S6 and S7 met; D1 blocker: the DPR 2 change (L3) left the fixture's `plugin:window|scale_factor` and `detail.scaleFactor` at 1, so `useTextScale` read it as 200 % Windows text and shrank the detail card to a quarter of the image. Fix: `captureDpr(view)` in `views.mjs` feeds both the browser DPR and the fixture scale factors, pinned by a unit test. The test was written after the fix and was not observed failing first; the verifier reproduced the defect and confirmed the same fix in its scratch. After the fix the detail card fills the full height (301×520 of 660×520). Two runs give the same manifest (`052c1b1f…`). `npm test` (1300 + 378), `biome ci` and typecheck pass. ADR table updated (D2). D3 (npm reordering the `@egdev/*` keys in package.json) is left as npm writes it. Not verified: `npm audit` against origin/main, which needs network.
+
+Slice boundary: one PR (about 1,000 authored lines: harness, fixtures, workflow and tests).

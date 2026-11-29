@@ -1,5 +1,5 @@
 import { CAPTURE_TIME } from '../determinism.mjs';
-import { MONITOR } from '../views.mjs';
+import { captureDpr, MONITOR } from '../views.mjs';
 
 const HOUR = 3600;
 const accent = '#ff0036';
@@ -142,15 +142,17 @@ function history(report) {
 }
 
 const position = { x: 0, y: 0 };
-const monitor = {
+const monitorFor = (scaleFactor) => ({
   name: 'Capture monitor',
   position,
   size: MONITOR,
   workArea: { position, size: { width: MONITOR.width, height: MONITOR.height - 40 } },
-  scaleFactor: 1,
-};
+  scaleFactor,
+});
 
 export function makeFixture(locale, view, version) {
+  const scaleFactor = captureDpr(view);
+  const monitor = monitorFor(scaleFactor);
   const cfg = config(locale, view.label);
   const reports = usageReports(locale);
   const claude = reports[0];
@@ -190,7 +192,7 @@ export function makeFixture(locale, view, version) {
       'plugin:window|inner_size': view.viewport,
       'plugin:window|outer_size': view.viewport,
       'plugin:window|outer_position': position,
-      'plugin:window|scale_factor': 1,
+      'plugin:window|scale_factor': scaleFactor,
       'plugin:window|set_size': null,
       'plugin:window|is_minimized': false,
       'plugin:window|is_visible': true,
@@ -207,7 +209,7 @@ export function makeFixture(locale, view, version) {
       anchor: MONITOR.width / 2,
       width: view.viewport.width,
       maxHeight: view.viewport.height,
-      scaleFactor: 1,
+      scaleFactor,
       orbSize,
       opacity,
       // The backend event carries the already resolved palette.

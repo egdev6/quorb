@@ -60,7 +60,7 @@ npm run ds:doctor
 
 Use `npm run ui:screenshots` to rebuild the production UI and capture the same fixture in `es` and `en`. It runs headless Chromium with mocked Tauri IPC, a fixed clock, seeded randomness and no external requests. The workflow publishes the PNGs and SHA-256 manifest as the `ui-screenshots` artifact on PRs and pushes to `main`.
 
-| Capture | Viewport (DPR 1) |
+| Capture | Viewport (CSS px; DPR 2, overlay DPR 1) |
 | --- | --- |
 | `main` | 256 × 72, a representative open strip with three providers |
 | `detail` | 330 × 260, the Rust builder size; the open card fits this height with history expanded |

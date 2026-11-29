@@ -5,7 +5,7 @@ import { CAPTURE_TIME, installDeterminism, RANDOM_SEED } from './determinism.mjs
 import { makeFixture } from './fixtures/app.mjs';
 import { serveDist } from './static-server.mjs';
 import { installTauriMock } from './tauri-mock.mjs';
-import { LOCALES, MONITOR, SETTINGS_PANELS, VIEWS } from './views.mjs';
+import { captureDpr, LOCALES, MONITOR, SETTINGS_PANELS, VIEWS } from './views.mjs';
 
 const dist = new URL('../../dist/', import.meta.url);
 const output = new URL('../../screenshots/', import.meta.url);
@@ -102,8 +102,7 @@ async function capture(browser, url, locale, view, version) {
   const context = await browser.newContext({
     viewport: view.viewport,
     screen: MONITOR,
-    // DPR 2 keeps the small windows (strip, detail, picker) legible for review; the full-screen overlay stays at 1.
-    deviceScaleFactor: view.viewport.width > 1100 ? 1 : 2,
+    deviceScaleFactor: captureDpr(view),
     locale: labels.browser,
     timezoneId: 'UTC',
     colorScheme: 'dark',

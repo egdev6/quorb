@@ -146,3 +146,16 @@ test('canvas animation advances only on request, with timestamps and cancellatio
   assert.equal(window.performance.now(), 2000 / 60);
   assert.equal(window.__quorbScreenshotFrames.hasPending(), false);
 });
+
+test('the fixture scale factor matches the capture DPR so text-scale compensation stays at 1', async () => {
+  const { makeFixture } = await import('./ui-screenshots/fixtures/app.mjs');
+  const { captureDpr, VIEWS } = await import('./ui-screenshots/views.mjs');
+  for (const view of VIEWS) {
+    const dpr = captureDpr(view);
+    assert.equal(dpr, view.viewport.width > 1100 ? 1 : 2, view.name);
+    const fixture = makeFixture('en', view, '0.0.0');
+    assert.equal(fixture.responses['plugin:window|scale_factor'], dpr, view.name);
+    assert.equal(fixture.responses['plugin:window|current_monitor'].scaleFactor, dpr, view.name);
+    assert.equal(fixture.detail.scaleFactor, dpr, view.name);
+  }
+});

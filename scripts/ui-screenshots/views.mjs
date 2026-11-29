@@ -42,6 +42,10 @@ export const SETTINGS_PANELS = ['providers', 'look', 'alerts', 'shortcuts', 'upd
 // for three orbs; overlay fills the mock monitor and detail/locale use their
 // native builder sizes. Settings uses its 920px cap on this monitor.
 export const MONITOR = { width: 1920, height: 1080 };
+// DPR 2 keeps the small windows (strip, detail, picker) legible for review; the full-screen
+// overlay stays at 1. The fixture reports the same value as the window scale factor, so the
+// app's text-scale compensation sees no Windows text scaling (scale factor == DPR).
+export const captureDpr = (view) => (view.viewport.width > 1100 ? 1 : 2);
 const SETTINGS = { width: 1040, height: 920 };
 export const VIEWS = [
   { name: 'main', label: 'widget', viewport: { width: 256, height: 72 } },
