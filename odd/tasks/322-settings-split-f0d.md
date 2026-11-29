@@ -16,7 +16,7 @@ Risk: item 6 (a large move-only refactor of the Settings UI; regressions are cau
 ## Tasks
 
 - T1 | S2-S8 | worker | done | Split, re-exports, allowlist re-pointing, screenshot and doctor proof. Commit: —
-- T2 | S1-S8 | gentle-ai-verify | pending | Independent verification (item 6), including a move-only diff check. Commit: n/a
+- T2 | S1-S8 | gentle-ai-verify | done | Independent verification (item 6), including a move-only diff check. Commit: n/a
 
 ## Log
 
@@ -32,3 +32,6 @@ L6 — S6: `npm run ui:screenshots` exited 0 (18 images). `diff -qr --no-derefer
 L7 — S7: Map all 92 Settings occurrences using `npx egdev-ds doctor . --json` before re-pointing (92 pending occurrences, 89 distinct stale patterns, exit 1). After re-pointing, all 111 entries are byte-identical except the 92 `file` fields. `npm run ds:doctor -- --fail-on-pending` exited 0 (0 errors, 0 warnings, 3 release checks skipped). Both contributor guides now point to `src/settings/providers/panels.tsx`; ADR 0001 did not name the old file.
 
 L8 — S8: `npm run typecheck`, `npm test` (1,300 Vitest + 378 Node tests), `npx biome ci` (225 warnings and 33 infos on both base and split; both Settings diagnostic lines unchanged), and `npm run build` all exited 0. Vite reports its chunk-size advisory (500.39 kB). The i18n inventory is untouched per L4.
+L5 — Independent verify: S1-S8 met. Own move-only check: 0 lines added or missing (3649 = 3649). `Settings()` byte-identical. 18 screenshots byte-identical (`052c1b1f…`). Allowlist: only `file` changed. No import cycles (16 modules, 33 edges). Merging `pr-303` leaves `src/Settings.tsx` clean; `package.json` and the inventory conflict only because #303 is based on the older `1ca0dd0`.
+
+Slice boundary: one PR, move-only (+/- about 3,300 lines each way, verified line by line); it is reviewed by the move-only proof and the screenshot identity, not line by line.
