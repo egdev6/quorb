@@ -47,6 +47,9 @@ The [design system allowlist](./src/design-system-allowlist.ts) records existing
 
 - `npm run ds:doctor` (Node 24) rejects new violations and stale allowlist entries. This check also runs in PR CI.
 - `npm run ds:report` shows global and per-file adoption, including interactive elements. Use `npm run ds:report -- --json` for machine-readable data.
+- After `npm ci`, install the pinned Chromium headless shell with `npx playwright install --only-shell chromium` (add `--with-deps` on Linux if system libraries are missing). Run `npm run ui:screenshots` to rebuild the production UI and capture it in Spanish and English. Find the PNGs in `screenshots/<locale>/<view>.png` and their dimensions and SHA-256 values in `screenshots/manifest.json`. No Tauri build or credentials are needed.
+
+For [#326–#329](https://github.com/egdev6/quorb/issues/326), run the capture on the base and on your change using the same browser, OS and fonts. Save the first set outside `screenshots/` before running again, then attach the relevant before/after PNGs for both locales to the PR. You can also download the `ui-screenshots` artifact from the **UI screenshots** workflow on the PR. Do not commit the PNGs; the output directory is ignored.
 
 ### Lint and formatting (Biome + Lefthook)
 
@@ -214,6 +217,9 @@ La [lista de excepciones del sistema de diseño](./src/design-system-allowlist.t
 
 - `npm run ds:doctor` (Node 24) rechaza infracciones nuevas y entradas obsoletas. También se ejecuta en el CI de las PR.
 - `npm run ds:report` muestra la adopción global y por archivo, incluidos los elementos interactivos. Usa `npm run ds:report -- --json` para obtener datos en JSON.
+- Tras `npm ci`, instala la versión fijada de Chromium sin interfaz con `npx playwright install --only-shell chromium` (añade `--with-deps` en Linux si faltan librerías del sistema). Ejecuta `npm run ui:screenshots` para recompilar la interfaz de producción y capturarla en español e inglés. Los PNG están en `screenshots/<idioma>/<vista>.png` y sus dimensiones y huellas SHA-256 en `screenshots/manifest.json`. No necesitas compilar Tauri ni usar credenciales.
+
+Para [#326–#329](https://github.com/egdev6/quorb/issues/326), ejecuta la captura sobre la base y sobre tu cambio con el mismo navegador, sistema y fuentes. Guarda el primer juego fuera de `screenshots/` antes de volver a ejecutar y adjunta a la PR los PNG relevantes del antes y el después en ambos idiomas. También puedes descargar el artefacto `ui-screenshots` del workflow **UI screenshots** de la PR. No subas los PNG al repositorio: el directorio está ignorado.
 
 ### Lint y formato (Biome + Lefthook)
 
