@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "egdev-design-system": {
+      "command": "node",
+      "args": [
+        "node_modules/@egdev/mcp/dist/index.js"
+      ]
+    }
+  }
+}

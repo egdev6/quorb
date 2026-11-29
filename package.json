@@ -21,7 +21,8 @@
     "app:build:mac": "tauri build --config src-tauri/tauri.macos.conf.json",
     "app:release": "tauri build --config src-tauri/tauri.release.conf.json",
     "setup:signing": "node scripts/setup-signing.mjs",
-    "bump": "node scripts/bump.mjs"
+    "bump": "node scripts/bump.mjs",
+    "ds:doctor": "egdev-ds doctor ."
   },
   "dependencies": {
     "@tauri-apps/api": "^2.8.0",
@@ -32,7 +33,9 @@
     "@tauri-apps/plugin-process": "^2.3.0",
     "@tauri-apps/plugin-updater": "^2.9.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "@egdev/tokens": "file:./vendor/egdev/egdev-tokens-0.7.0-22d8c04.tgz",
+    "@egdev/ui": "file:./vendor/egdev/egdev-ui-0.12.2-22d8c04.tgz"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
@@ -43,6 +46,12 @@
     "lefthook": "2.2.2",
     "typescript": "^5.9.0",
     "vite": "^7.1.0",
-    "vitest": "4.1.11"
+    "vitest": "4.1.11",
+    "@egdev/system": "file:./vendor/egdev/egdev-system-0.15.2-22d8c04.tgz",
+    "@egdev/mcp": "file:./vendor/egdev/egdev-mcp-0.4.17-22d8c04.tgz",
+    "@egdev/cli": "file:./vendor/egdev/egdev-cli-0.7.0-22d8c04.tgz"
+  },
+  "overrides": {
+    "@egdev/system": "$@egdev/system"
   }
 }
