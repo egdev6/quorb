@@ -17,7 +17,7 @@
 //   NEXO_TRANSCRIPT  fichero donde volcar la transcripción (opcional)
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { evaluate, parseTranscript, summarize } from './transcript.mjs';
+import { evaluate, isQuitTimeout, parseTranscript, summarize } from './transcript.mjs';
 import { createWatcher } from './watcher.mjs';
 
 const HUB = process.env.NEXO_SIM_HUB;
@@ -115,10 +115,15 @@ try {
 
   // La decisión del «Salir» se despacha al hilo de UI. Ese hilo está creando la
   // ventana del selector justo después de registrarse, así que preguntar de
-  // inmediato llega antes de que pueda atender: el plugin rechaza a los 9 s por
+  // inmediato llega antes de que pueda atender y el plugin rechaza a los 9 s por
   // su propio plazo. Se espera a que el arranque se asiente y, si aun así
-  // rechaza por plazo, se reintenta una vez (el hub incrementa el id en cada
+  // rechaza **por plazo**, se reintenta una vez (el hub incrementa el id en cada
   // petición, así que el reintento es un «Salir» nuevo).
+  //
+  // Cualquier otro rechazo es una decisión del host y no se reintenta: en este
+  // job Ajustes nunca se abre, así que el host debería aceptar siempre. Un
+  // rechazo con otro motivo apunta a un fallo real (hilo de UI bloqueado,
+  // `quit_plan` incorrecto) y reintentarlo lo escondería.
   const settle = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const quitFrame = () => {
     const line = transcript.lines.filter((l) => /^<- .*"type":"quit_result"/.test(l)).at(-1);
@@ -140,13 +145,15 @@ try {
     await transcript.waitFor(/^<- .*"type":"quit_result"/, 'el resultado del «Salir»', { from, timeout: 60_000 });
     const result = quitFrame();
     if (result?.accepted === true) break;
-    // `false` aquí es el plazo del plugin, no una decisión del host: se reintenta.
+    if (!isQuitTimeout(result)) {
+      throw new Error(`el host rechazó el «Salir», y no es el plazo del plugin: ${result?.reason ?? 'sin motivo'}`);
+    }
     if (attempts < 2) {
-      console.log(`· el hub rechazó por plazo (${result?.reason ?? 'sin motivo'}); reintento`);
+      console.log(`· el plugin rechazó por plazo (${result.reason}); reintento tras asentarse`);
       await settle(6_000);
       continue;
     }
-    throw new Error(`el «Salir» no se aceptó tras ${attempts} intentos: ${result?.reason ?? 'sin motivo'}`);
+    throw new Error(`el «Salir» no se aceptó tras ${attempts} intentos: ${result.reason}`);
   }
   await transcript.waitFor(/^<- .*"type":"bye"/, 'la despedida de la app', { from, timeout: 30_000 });
   console.log(`· «Salir» aceptado y app despedida (intento ${attempts})`);

@@ -84,6 +84,15 @@ jobs:
       - name: Drive the hub and collect the evidence
         run: node scripts/nexo-evidence/run.mjs
 
+      # Observación, no puerta: responde a la pregunta de la revisión sobre un
+      # «Salir» pedido nada más registrarse, cuando el hilo de UI aún está
+      # creando la ventana del selector. No rompe el job.
+      - name: Quit immediately after registration (observation)
+        continue-on-error: true
+        env:
+          NEXO_TRANSCRIPT: nexo-evidence-immediate-quit.txt
+        run: node scripts/nexo-evidence/immediate-quit.mjs
+
       - name: Upload the transcript
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

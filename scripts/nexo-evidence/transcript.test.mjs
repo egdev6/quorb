@@ -2,7 +2,7 @@
 // so the cases can be checked without Windows, Docker or the hub.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluate, framesOf, parseTranscript, summarize } from './transcript.mjs';
+import { PLUGIN_TIMEOUT_REASON, evaluate, framesOf, isQuitTimeout, parseTranscript, summarize } from './transcript.mjs';
 
 const REGISTER = {
   v: 1,
@@ -96,4 +96,32 @@ test('an empty transcript fails every case instead of passing silently', () => {
   const cases = evaluate(parseTranscript(''));
   assert.equal(cases.length, 5);
   for (const entry of cases) assert.equal(entry.ok, false, entry.id);
+});
+
+test('isQuitTimeout only accepts the plugin deadline, never a host decision', () => {
+  assert.equal(PLUGIN_TIMEOUT_REASON, 'Quit decision timed out');
+  assert.equal(isQuitTimeout({ accepted: false, reason: PLUGIN_TIMEOUT_REASON }), true);
+  // Un rechazo del host no se reintenta: aquí Ajustes nunca está abierto.
+  assert.equal(isQuitTimeout({ accepted: false, reason: 'Hay cambios sin guardar en Ajustes.' }), false);
+  assert.equal(isQuitTimeout({ accepted: false }), false);
+  assert.equal(isQuitTimeout({ accepted: true }), false);
+  assert.equal(isQuitTimeout(null), false);
+  assert.equal(isQuitTimeout(undefined), false);
+});
+
+test('the quit detail discloses attempts and the first rejection', () => {
+  const timeout = JSON.stringify({ v: 1, type: 'quit_result', id: 1, accepted: false, reason: PLUGIN_TIMEOUT_REASON });
+  const accepted = JSON.stringify({ v: 1, type: 'quit_result', id: 2, accepted: true });
+  // El primer intento rechazado por plazo y el segundo aceptado: el caso pasa,
+  // pero el detalle no puede ocultar el primer intento.
+  const retried = transcript().replace(`<- ${JSON.stringify({ v: 1, type: 'quit_result', id: 1, accepted: true })}`, `<- ${timeout}\n<- ${accepted}`);
+  const quit = evaluate(parseTranscript(retried)).find((entry) => entry.id === 'quit');
+  assert.equal(quit.ok, true);
+  assert.match(quit.detail, /intentos: 2/);
+  assert.match(quit.detail, /primer rechazo: Quit decision timed out/);
+
+  // Un solo intento aceptado no inventa un «primer rechazo».
+  const single = evaluate(parseTranscript(transcript())).find((entry) => entry.id === 'quit');
+  assert.match(single.detail, /intentos: 1/);
+  assert.doesNotMatch(single.detail, /primer rechazo/);
 });

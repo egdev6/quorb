@@ -20,6 +20,21 @@ const MENU = /^Menu replacement: (.*)$/;
 export const HUB_MENU_IDS = ['toggle', 'refresh', 'settings'];
 
 /**
+ * Motivo exacto con el que el plugin rechaza un «Salir» que no llegó a decidirse
+ * a tiempo (`QuitDecision::Refuse("Quit decision timed out")` en el cliente).
+ *
+ * Es el único rechazo que no dice nada del host: su decisión no llegó a
+ * ejecutarse. Cualquier otro motivo sí es una decisión del host y no se
+ * reintenta.
+ */
+export const PLUGIN_TIMEOUT_REASON = 'Quit decision timed out';
+
+/** ¿El rechazo es el plazo del plugin (entorno) y no una decisión del host? */
+export function isQuitTimeout(result) {
+  return result?.accepted === false && result?.reason === PLUGIN_TIMEOUT_REASON;
+}
+
+/**
  * Parsea la transcripción de `sim_hub` en eventos estructurados.
  *
  * @param {string} text salida completa del fixture
@@ -112,13 +127,30 @@ export function evaluate(transcript) {
     detail: `caídas: ${transcript.drops} · registros: ${transcript.registrations.length}`,
   });
 
-  const quit = framesOf(transcript, 'quit_result').at(-1)?.data ?? null;
+  // El caso mira **todos** los `quit_result`, no solo el último: si hubo un
+  // rechazo previo (el plazo del plugin) el detalle lo dice, en vez de mostrar
+  // un ✅ limpio que esconda el primer intento.
+  const quitResults = framesOf(transcript, 'quit_result')
+    .map((frame) => frame.data)
+    .filter(Boolean);
+  const quit = quitResults.at(-1) ?? null;
+  const firstReject = quitResults.find((entry) => entry.accepted === false) ?? null;
   const bye = framesOf(transcript, 'bye').length > 0;
+  const quitDetail = quit
+    ? [
+        `quit_result accepted=${quit.accepted}${quit.reason ? ` · motivo: ${quit.reason}` : ''}`,
+        `intentos: ${quitResults.length}`,
+        firstReject && quitResults.length > 1 ? `primer rechazo: ${firstReject.reason ?? 'sin motivo'}` : null,
+        `bye=${bye}`,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : 'no se vio ningún quit_result';
   cases.push({
     id: 'quit',
     title: '«Salir» del hub se acepta y la app se despide',
     ok: quit?.accepted === true && bye,
-    detail: quit ? `quit_result accepted=${quit.accepted}${quit.reason ? ` · motivo: ${quit.reason}` : ''} · bye=${bye}` : 'no se vio ningún quit_result',
+    detail: quitDetail,
   });
 
   return cases;
