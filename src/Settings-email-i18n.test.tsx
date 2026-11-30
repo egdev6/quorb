@@ -26,22 +26,22 @@ const STATUSES: EmailStatus[] = [
   'acceptanceUnknown',
 ];
 
-// Tono del patrón eg-notice por estado: éxito verde, avisos de requisito o
-// incertidumbre en amarillo y fallos del envío en rojo; neutros sin tono.
-const TONES: Record<EmailStatus, '' | 'eg-notice--success' | 'eg-notice--warning' | 'eg-notice--danger'> = {
-  idle: '',
-  disabled: '',
-  accepted: 'eg-notice--success',
-  consentRequired: 'eg-notice--warning',
-  configurationMissing: 'eg-notice--warning',
-  keyMissing: 'eg-notice--warning',
-  keyringError: 'eg-notice--danger',
-  authenticationError: 'eg-notice--danger',
-  senderRejected: 'eg-notice--danger',
-  requestRejected: 'eg-notice--danger',
-  rateLimited: 'eg-notice--danger',
-  serviceError: 'eg-notice--danger',
-  acceptanceUnknown: 'eg-notice--warning',
+// Tono del Notice del DS por estado: éxito verde, avisos de requisito o
+// incertidumbre en amarillo, fallos del envío en rojo y neutros sin aviso.
+const TONES: Record<EmailStatus, 'neutral' | 'success' | 'warning' | 'danger'> = {
+  idle: 'neutral',
+  disabled: 'neutral',
+  accepted: 'success',
+  consentRequired: 'warning',
+  configurationMissing: 'warning',
+  keyMissing: 'warning',
+  keyringError: 'danger',
+  authenticationError: 'danger',
+  senderRejected: 'danger',
+  requestRejected: 'danger',
+  rateLimited: 'danger',
+  serviceError: 'danger',
+  acceptanceUnknown: 'warning',
 };
 
 const noop = () => {};
@@ -56,10 +56,7 @@ describe('EmailStatusLine (SSR, i18n)', () => {
       for (const locale of ['es', 'en'] as const) {
         const html = line(locale, status);
         expect(html, `rol de estado para ${status}/${locale}`).toContain('role="status"');
-        const tone = TONES[status];
-        expect(html, `tono para ${status}/${locale}`).toContain(
-          tone === '' ? 'eg-notice eg-notice--sm"' : `eg-notice eg-notice--sm eg-notice--${tone.replace('eg-notice--', '')}"`,
-        );
+        expect(html, `tono para ${status}/${locale}`).toContain(`data-tone="${TONES[status]}"`);
         expect(html, `texto traducido para ${status}/${locale}`).toContain(statusText(locale, status));
         // Sin clave en el catálogo, t() devuelve la clave: nunca debe verse.
         expect(html, `clave sin traducir para ${status}/${locale}`).not.toContain('settings.alerts.email.status');
@@ -74,7 +71,9 @@ describe('EmailStatusLine (SSR, i18n)', () => {
     ['en', 'senderRejected', 'Resend rejected the sender, recipient or domain. Check testing restrictions.'],
   ] as const)('renders %s/%s without a fixed HTTP code', (locale, status, text) => {
     const html = line(locale, status);
-    expect(html).toBe(`<p class="eg-notice eg-notice--sm eg-notice--danger" role="status">${text}</p>`);
+    expect(html).toContain('role="status"');
+    expect(html).toContain('data-tone="danger"');
+    expect(html).toContain(text);
     expect(html).not.toMatch(/\b[1-5]\d{2}\b/);
   });
 
@@ -117,7 +116,10 @@ describe('AlertsSection email feedback (SSR, S22)', () => {
           ? 'Sin dominio propio, usa onboarding@resend.dev para pruebas hacia el correo de tu cuenta de Resend. Para otros destinatarios, usa un remitente de tu dominio verificado.'
           : 'Without your own domain, use onboarding@resend.dev for tests to your Resend account email. For other recipients, use a sender from your verified domain.',
       );
-      expect(html).toMatch(/type="email" autoComplete="off"[^>]*value=""/);
+      // DS Input reordena atributos respecto al <input> crudo: cada uno por separado.
+      expect(html).toContain('type="email"');
+      expect(html).toContain('autoComplete="off"');
+      expect(html).toContain('value=""');
     }
   });
 
