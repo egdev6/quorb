@@ -123,7 +123,8 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 - `node scripts/i18n-inventory.mjs --ref HEAD --check` → exit 1 on the first post-commit run: `docs/i18n-inventory.md is out of date in its header tree hashes only (the listed texts still match); refresh them with: node scripts/i18n-inventory.mjs --out docs/i18n-inventory.md`.
 - `node scripts/i18n-inventory.mjs --ref HEAD --out docs/i18n-inventory.md` → exit 0; only the `src/` tree hash changed (`d6e9827` → `224b59c`), and the regenerated file is included in the amended work-unit commit.
 - `node scripts/i18n-inventory.mjs --ref HEAD --check` → exit 0 after regeneration.
-- Commit: pending (parent records final hash after commit)
+- Commit: `68b6334e67eb3978f43abeca270f75c264a312c1` `fix(settings): restore autostart switch size and layout` (work unit on rebased `feat/333-chrome`; this hash is recorded in the following docs-only evidence commit).
+- DOM verification (built app, Playwright, es, 1040x920, native-settings zoom 0.85): the `.eg-label` for "Arrancar al iniciar sesión" computed `font-size: 15px`; field width `761.2px`, label left `244.8px`, switch left/right `981.53px/1006px`, field right `1006px`, right gap `0px`, grid `853.952px 28.7868px`. Exit 0: label is before the switch, the switch is flush with the field's right edge, and the row is full width.
 
 ### T2 evidence (Node 24.15.0)
 
