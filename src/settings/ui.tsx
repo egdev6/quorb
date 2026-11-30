@@ -20,6 +20,8 @@ export function Section({ title, kicker, id, children }: { title: string; kicker
     );
   }
   return (
+    // TODO(egdev-design-system#624): ModuleCard always renders a status badge.
+    // This markup is the registered mitigation until the DS supports a status-free panel.
     <section className="eg-module-card eg-module-card--banded q-section" id={id} aria-label={title}>
       <div className="eg-module-card__head">
         <div className="q-section__titles">
@@ -35,7 +37,7 @@ export function Section({ title, kicker, id, children }: { title: string; kicker
 export function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
   return (
     <div className="q-row">
-      <DsField label={label} hint={hint} layout="choice-trailing">
+      <DsField label={label} hint={hint} layout="choice-trailing" className="q-choice-row w-full">
         <Switch checked={checked} onCheckedChange={onChange} />
       </DsField>
     </div>

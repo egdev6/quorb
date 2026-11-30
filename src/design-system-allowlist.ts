@@ -141,6 +141,14 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     reason: 'Remove when the DS exposes a public consumer-accent API for ranges.',
   },
   {
+    file: 'src/settings/ui.tsx',
+    pattern: '<section className="eg-module-card eg-module-card--banded q-section" id={id} aria-label={title}>',
+    issue: 'egdev6/egdev-design-system#624',
+    reason: 'Remove when the DS exposes a status-free panel and Section can drop the raw markup.',
+    kind: 'component-gap',
+    comment: '// TODO(egdev-design-system#624): ModuleCard always renders a status badge.',
+  },
+  {
     file: 'src/settings/providers/connections.tsx',
     pattern:
       "<button type=\"button\" className=\"eg-btn eg-btn--destructive eg-btn--sm\" disabled={busy} onClick={() => run(async () => { await api.setSecret(account ? secretKey('nan_session', account) : 'nan_session', ''); onChange(); }) } >",
