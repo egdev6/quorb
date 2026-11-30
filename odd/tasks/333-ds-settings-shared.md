@@ -26,7 +26,7 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 - [ ] T4 | Capture before/after screenshots es/en, ds:report, WebView2 check note, PR evidence. Verify: ui:screenshots artifacts, check outputs.
 - [x] R1 | Address the PR #343 maintainer review: restore the original `Section` markup (`ModuleCard` always renders a "Ready" badge and exposes no public prop to omit it), restore the `eg-field--range` readout label so the user accent still paints sliders, switch `Toggle` to `Field layout="choice-trailing"` with the switch on the right, and record the `hint` typing gap here instead of expanding the cast. The badge gap was escalated and published as [egdev-design-system#624](https://github.com/egdev6/egdev-design-system/issues/624). Verify: ds:doctor, typecheck, tests, biome, screenshots es/en, i18n inventory.
 - [x] R2 (PR #343) | Address the second PR #343 maintainer review: make the `choice-trailing` Field full width so the switch sits at the row end, restore Quorb's 15px/13px type sizes through a theme-scoped rule, register the `ModuleCard` badge gap with a TODO and issue-backed allowlist entry, and refresh this evidence. Verify: ds:doctor --fail-on-pending, typecheck, tests, biome, i18n inventory, screenshots es/en.
-- [ ] R2 (PR #344) | Address PR #344 maintainer review on `chrome.tsx`: restore baseline `SettingsHeadTitles` markup because `SectionHeader` cannot reproduce Quorb spacing under its public className contract; keep DS `Switch` but restore baseline autostart typography/click target with `eg-check` + `useId()` + `<label htmlFor>`; make `AutostartNotice` show `summary={error}` with unread detail in children; convert `DesktopSessionNotice` children to inline content inside `Notice` and add explicit `role="status"`; add focused SSR regressions. Verify: ds:doctor, typecheck, tests, biome, ds:report, ui:screenshots vs `/tmp/opencode/333-before`, DOM checks, i18n inventory.
+- [x] R2 (PR #344) | Address PR #344 maintainer review on `chrome.tsx`: restore baseline `SettingsHeadTitles` markup because `SectionHeader` cannot reproduce Quorb spacing under its public className contract; keep DS `Switch` but restore baseline autostart typography/click target with `eg-check` + `useId()` + `<label htmlFor>`; make `AutostartNotice` show `summary={error}` with unread detail in children; convert `DesktopSessionNotice` children to inline content inside `Notice` and add explicit `role="status"`; add focused SSR regressions. Verify: ds:doctor, typecheck, tests, biome, ds:report, ui:screenshots vs `/tmp/opencode/333-before`, DOM checks, i18n inventory.
 
 ## Review feedback
 
@@ -111,6 +111,19 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 - `node scripts/i18n-inventory.mjs --check`: exit 0 (pre-commit, not final proof).
 - Post-commit inventory proof (required by task): generated against the R2 source commit with `--ref HEAD --out docs/i18n-inventory.md`, which changed only the `src/` tree hash; committed separately as `docs(i18n): regenerate inventory after PR #344 review fix`. After rebasing onto PR #343 head `07ec8a5`, `node scripts/i18n-inventory.mjs --ref HEAD --check` → exit 0 against final HEAD `3c092f5`.
 - Commit: `150a2ac` `fix(settings): restore PR 344 review chrome regressions` (rebase of `0224906` onto PR #343 head `07ec8a5`); inventory commit `3c092f5` `docs(i18n): regenerate inventory after PR #344 review fix`.
+
+### R2 follow-up evidence (PR #344, autostart switch)
+
+- Applied fix: `AutostartSwitch` now uses the accepted PR #343 pattern `DsField label={t(locale, 'settings.shell.autostart')} layout="choice-trailing" className="q-choice-row w-full"` around the DS `Switch`; removed `useId`/`Label`. `theme.css` and `ui.tsx` were untouched. The Spanish SSR regression checks `q-choice-row w-full`, the `eg-field` DS class, label-before-`role="switch"` order, and `aria-checked="true"`.
+- `npm run ds:doctor -- --fail-on-pending` → exit 0: `0 errors, 0 warnings, 3 skipped`.
+- `npm run typecheck` → exit 0 (`tsc --noEmit`).
+- `npx biome ci` → exit 0: `Checked 267 files in 369ms. No fixes applied. Found 227 warnings. Found 33 infos.`
+- `npm test` → exit 0: Vitest `Test Files 86 passed (86)`, `Tests 1309 passed (1309)`; `node --test` `tests 392`, `pass 392`, `fail 0`.
+- `npm run ui:screenshots` → exit 0: build passed (`✓ built in 3.55s`) and `Captured 18 screenshots in screenshots/ (manifest.json).`
+- `node scripts/i18n-inventory.mjs --ref HEAD --check` → exit 1 on the first post-commit run: `docs/i18n-inventory.md is out of date in its header tree hashes only (the listed texts still match); refresh them with: node scripts/i18n-inventory.mjs --out docs/i18n-inventory.md`.
+- `node scripts/i18n-inventory.mjs --ref HEAD --out docs/i18n-inventory.md` → exit 0; only the `src/` tree hash changed (`d6e9827` → `224b59c`), and the regenerated file is included in the amended work-unit commit.
+- `node scripts/i18n-inventory.mjs --ref HEAD --check` → exit 0 after regeneration.
+- Commit: pending (parent records final hash after commit)
 
 ### T2 evidence (Node 24.15.0)
 

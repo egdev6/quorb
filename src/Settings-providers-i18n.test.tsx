@@ -335,7 +335,11 @@ describe('Save bar, unsaved changes and global notices (SSR, i18n)', () => {
     expect(foot('es', 'drawer')).not.toContain('Cerrar');
     expect(foot('es', 'window')).not.toContain('Listo');
 
-    expect(renderToStaticMarkup(<AutostartSwitch locale="es" checked disabled={false} onChange={noop} />)).toContain('Arrancar al iniciar sesión');
+    const autostartHtml = renderToStaticMarkup(<AutostartSwitch locale="es" checked disabled={false} onChange={noop} />);
+    expect(autostartHtml).toContain('q-choice-row w-full');
+    expect(autostartHtml).toMatch(/class="eg-field\b/);
+    expect(autostartHtml.indexOf('Arrancar al iniciar sesión')).toBeLessThan(autostartHtml.indexOf('role="switch"'));
+    expect(autostartHtml).toContain('aria-checked="true"');
     const unread = renderToStaticMarkup(<AutostartNotice locale="es" error="fallo" unread busy={false} onRetry={noop} />);
     expectAll(unread, ['No se pudo leer «Arrancar al iniciar sesión»: ', 'fallo', 'Reintentar'], 'es');
     expect(unread.indexOf('fallo')).toBeLessThan(unread.indexOf('No se pudo leer'));
