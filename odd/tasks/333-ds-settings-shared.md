@@ -145,6 +145,17 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 
 - Three PR slices approved by the maintainer, in order: PR1 = T1 (`3b19a48`, PR #343), PR2 = T2 (PR #344), PR3 = T3 (PR #345). All three are open; none merged. PR #343 head is `74f6020` with its R2 fixes published; `feat/333-chrome` is rebased onto that head so PR #344 carries every PR #343 change.
 
+### R3 (PR #344) header autostart switch position
+
+- Maintainer review 2026-11-30 17:03 (`CHANGES_REQUESTED`): the "Arrancar al iniciar sesión" switch must return to the top-right of the Settings header, next to the title, as on `main`; keep Quorb header layout/spacing; no custom CSS overrides; if `Field`/`Switch` cannot do it, keep Quorb markup with the DS `Switch` or register a DS gap.
+- Applied fix: `AutostartSwitch` drops `Field layout="choice-trailing" className="q-choice-row w-full"` (the full-width row under the description that pushed the cards down). It renders `<span className="eg-check">` with `useId()`, a plain `<label htmlFor>` (inherits Quorb's `.eg-check` 15px/500 type; the DS `Label` choice variant renders 11.2px and was rejected) and the DS `Switch` with `id`. Label is before the switch. No theme rule, no DS internals selected.
+- Regression: `Settings-providers-i18n.test.tsx` asserts no `eg-field`/`w-full`, `eg-check` wrapper, label `for` matching the switch `id`, and label before `role="switch"`. RED observed on the previous `Field` markup, GREEN after the change.
+- Local checks: `tsc --noEmit` OK; `vitest run --dir src` 86 files / 1309 tests pass; `biome check` on touched files OK; `ui:screenshots` (run.mjs) rebuilt `dist` and captured 18 screenshots.
+- Visual (es, settings-alerts, local screenshots vs local `main` build): label width 281px in both (same 15px type); switch on the title row at top-right; cards start at the same height as `main`.
+- Residual, not fixed: the DS `Switch` renders smaller (~24px wide) than the native 36px input on `main`. The DS exposes no size prop and selecting `.eg-switch` would hit DS internals (DS041/DS047). Needs a DS decision or an accepted residual.
+- `ds:doctor` in this worktree reports DS015 because `node_modules` is a symlink to the main checkout (packages resolve outside the project). Not a code finding; the main checkout passes with 0 errors. Re-run from a real install before publishing.
+- Commit: see the work-unit commit that carries this entry.
+
 ## Notes
 
 - DS Consumer Request for NavList actions published: https://github.com/egdev6/egdev-design-system/issues/605

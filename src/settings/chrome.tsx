@@ -68,13 +68,14 @@ export function AutostartSwitch({
   disabled: boolean;
   onChange: (v: boolean) => void;
 }) {
+  // Markup de Quorb (cabecera `q-head`): arriba a la derecha, junto al título. Sin `Field`,
+  // que ocupa una fila propia a todo el ancho y empuja las tarjetas hacia abajo. La etiqueta
+  // hereda la tipografía de `.eg-check` (15px); el `Label` del DS la reduce.
   const id = useId();
   return (
     <span className="eg-check">
+      <label htmlFor={id}>{t(locale, 'settings.shell.autostart')}</label>
       <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
-      <Label htmlFor={id} variant="choice">
-        {t(locale, 'settings.shell.autostart')}
-      </Label>
     </span>
   );
 }

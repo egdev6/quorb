@@ -336,8 +336,13 @@ describe('Save bar, unsaved changes and global notices (SSR, i18n)', () => {
     expect(foot('es', 'window')).not.toContain('Listo');
 
     const autostartHtml = renderToStaticMarkup(<AutostartSwitch locale="es" checked disabled={false} onChange={noop} />);
-    expect(autostartHtml).toContain('q-choice-row w-full');
-    expect(autostartHtml).toMatch(/class="eg-field\b/);
+    // Header switch: Quorb markup with the DS Switch (no Field, no full-width row).
+    expect(autostartHtml).not.toContain('eg-field');
+    expect(autostartHtml).not.toContain('w-full');
+    expect(autostartHtml).toMatch(/class="eg-check"/);
+    const labelFor = /<label[^>]*for="([^"]+)"/.exec(autostartHtml)?.[1];
+    expect(labelFor).toBeTruthy();
+    expect(autostartHtml).toContain(`id="${labelFor}"`);
     expect(autostartHtml.indexOf('Arrancar al iniciar sesión')).toBeLessThan(autostartHtml.indexOf('role="switch"'));
     expect(autostartHtml).toContain('aria-checked="true"');
     const unread = renderToStaticMarkup(<AutostartNotice locale="es" error="fallo" unread busy={false} onRetry={noop} />);
