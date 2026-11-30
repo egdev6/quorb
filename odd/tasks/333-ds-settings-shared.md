@@ -73,7 +73,7 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 
 ### R2 evidence (Node 24.15.0)
 
-- Commit: `4fc74b3e50e716949913ab9c645bb3dda3742f4b` `fix(settings): right-align switch rows and register ModuleCard badge gap` (PR1 second review-fix work unit, unpushed).
+- Commit: `baa8aad1efd5bece5a9ea9234d900256e9e33b8f` `fix(settings): right-align switch rows and register ModuleCard badge gap` (PR1 second review-fix work unit, unpushed).
 - `npm ci` → exit 0: `added 276 packages, and audited 277 packages in 5s`, 2 moderate vulnerabilities reported by `npm audit`.
 - `npm run ds:doctor -- --fail-on-pending` → exit 0: `0 errors, 0 warnings, 3 skipped` (release-only checks skipped without `--from`); no DS040/DS042 error or stale allowlist entry.
 - `npm run typecheck` → exit 0 (`tsc --noEmit`).
@@ -87,7 +87,7 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 
 ## Delivery
 
-- Three PR slices approved by the maintainer, in order: PR1 = T1 (`3b19a48`, PR #343), PR2 = T2 (PR #344), PR3 = T3 (PR #345). All three are open; none merged. The R2 work unit `4fc74b3` is local on `feat/333-ui` and unpushed; push is the user's decision.
+- Three PR slices approved by the maintainer, in order: PR1 = T1 (`3b19a48`, PR #343), PR2 = T2 (PR #344), PR3 = T3 (PR #345). All three are open; none merged. The R2 work unit `baa8aad` is local on `feat/333-ui` and unpushed; push is the user's decision.
 
 ## Notes
 
