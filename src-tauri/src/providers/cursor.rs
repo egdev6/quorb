@@ -337,6 +337,48 @@ mod tests {
         assert_eq!(user_id_from_jwt("nope"), None);
     }
 
+    /// La base real de Cursor guarda el token como texto (entre comillas) o como
+    /// BLOB según la versión: los dos se leen por la ruta de producción
+    /// (URI `immutable=1`, solo lectura) con la SQLite incluida en rusqlite.
+    #[test]
+    fn cursor_reads_text_and_blob_tokens_from_a_real_db() {
+        let dir = std::env::temp_dir().join(format!("quorb-cursor-token-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("state.vscdb");
+        let explicit = path.to_string_lossy().into_owned();
+        {
+            let conn = rusqlite::Connection::open(&path).unwrap();
+            conn.execute(
+                "CREATE TABLE ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO ItemTable (key, value) VALUES ('cursorAuth/accessToken', '\"tok-text\"')",
+                [],
+            )
+            .unwrap();
+        }
+        assert_eq!(
+            read_app_token(Locale::En, Some(&explicit)),
+            Ok("tok-text".to_string())
+        );
+        {
+            let conn = rusqlite::Connection::open(&path).unwrap();
+            conn.execute(
+                "INSERT INTO ItemTable (key, value) VALUES ('cursorAuth/accessToken', X'746F6B2D626C6F62')",
+                [],
+            )
+            .unwrap();
+        }
+        assert_eq!(
+            read_app_token(Locale::En, Some(&explicit)),
+            Ok("tok-blob".to_string())
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// S5.1 (review #272): la base de Cursor existe pero no guarda sesión (ni
     /// fila, ni valor de texto/BLOB): el mensaje sigue la locale de la app.
     #[test]
