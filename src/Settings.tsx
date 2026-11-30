@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Notice, Select } from '@egdev/ui';
 import { persistEmailTestAlerts } from './lib/email';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart';
@@ -680,17 +681,20 @@ export function Settings() {
 
               <Section title={t(locale, 'settings.language.title')}>
                 <Field label={t(locale, 'settings.language.label')} hint={t(locale, 'settings.language.hint')}>
-                  <select value={locale} onChange={(e) => changeLocale(e.target.value as Locale)}>
-                    {/* Las opciones se etiquetan siempre en su propia lengua. */}
-                    <option value="es">Español</option>
-                    <option value="en">English</option>
-                  </select>
+                  <Select
+                    value={locale}
+                    onValueChange={(value) => changeLocale(value as Locale)}
+                    // Options are always labelled in their own language.
+                    options={[
+                      { value: 'es', label: 'Español' },
+                      { value: 'en', label: 'English' },
+                    ]}
+                  />
                 </Field>
                 {localeError && (
-                  <div className="eg-field" role="alert">
-                    <span className="eg-field__label">{t(locale, 'settings.language.error')}</span>
-                    <small className="eg-field__hint">{localeError}</small>
-                  </div>
+                  <Notice tone="danger" size="sm" summary={t(locale, 'settings.language.error')}>
+                    {localeError}
+                  </Notice>
                 )}
               </Section>
             </div>
