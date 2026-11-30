@@ -10,11 +10,18 @@ import { osFromUA } from '../lib/os-detect';
 import type { AlertMoment, AlertsConfig, AppConfig, Effect, EmailStatus, Locale, MediaSize, SecretStatus } from '../lib/types';
 import { Rows, SecretInput, Section, Toggle } from './ui';
 
-const EFFECT_OPTIONS: { value: Effect; key: MessageKey }[] = [
+export const EFFECT_OPTIONS: { value: Effect; key: MessageKey }[] = [
   { value: 'confetti', key: 'settings.alerts.effectConfetti' },
   { value: 'glow', key: 'settings.alerts.effectGlow' },
   { value: 'custom', key: 'settings.alerts.effectCustom' },
   { value: 'none', key: 'settings.alerts.effectNone' },
+];
+
+/** Opciones del tamaño del efecto propio; las etiquetas se traducen por clave. */
+export const MEDIA_SIZE_OPTIONS: { value: MediaSize; key: MessageKey }[] = [
+  { value: 'small', key: 'settings.alerts.custom.sizeSmall' },
+  { value: 'medium', key: 'settings.alerts.custom.sizeMedium' },
+  { value: 'full', key: 'settings.alerts.custom.sizeFull' },
 ];
 
 async function testEffect(kind: Effect, moment: AlertMoment, alerts: AppConfig['alerts'], persist: (alerts: AppConfig['alerts']) => Promise<void>) {
@@ -296,11 +303,7 @@ export function AlertsSection({
         <p className="q-note">{t(locale, 'settings.alerts.custom.note')}</p>
         <Field label={t(locale, 'settings.alerts.custom.size')}>
           <Select
-            options={[
-              { value: 'small', label: t(locale, 'settings.alerts.custom.sizeSmall') },
-              { value: 'medium', label: t(locale, 'settings.alerts.custom.sizeMedium') },
-              { value: 'full', label: t(locale, 'settings.alerts.custom.sizeFull') },
-            ]}
+            options={MEDIA_SIZE_OPTIONS.map((o) => ({ value: o.value, label: t(locale, o.key) }))}
             value={alerts.mediaSize}
             onValueChange={(v) => onAlerts({ mediaSize: v as MediaSize })}
           />
