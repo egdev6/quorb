@@ -79,15 +79,24 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 - `npm run typecheck` → exit 0 (`tsc --noEmit`).
 - `npm test` → exit 0: 86 test files / 1309 Vitest tests passed, plus 392 `node --test` checks passed; 0 failed.
 - `npx biome ci` → exit 0: 0 errors, 227 warnings, 33 infos.
-- `npm run ui:screenshots` → exit 0: build passed and `Captured 18 screenshots in screenshots/ (manifest.json).` No pixel baseline exists here: `/tmp/opencode/333-before` is absent, and the PNGs were not visually inspected by this agent.
+- `npm run ui:screenshots` → exit 0: build passed and `Captured 18 screenshots in screenshots/ (manifest.json).` The earlier `/tmp/opencode/333-before` baseline is gone; see the local pre-push validation below for the replacement comparison. The PNGs were not visually inspected by this agent.
 - DOM verification of the freshly built app (Playwright, `alerts` panel in en and es): `.q-choice-row .eg-label` computes to `15px`, `.q-choice-row .eg-field-message` to `13px` where a hint is present, and the switch's right edge coincides with the Field root's right edge (`switchRightInset: 0` px) on every measured row.
-- `node scripts/i18n-inventory.mjs --check` → exit 0 before final regeneration. `node scripts/i18n-inventory.mjs` (unconditional, last mutation before the commit) → exit 0, no diff. Final `node scripts/i18n-inventory.mjs --check` → exit 0.
+- `node scripts/i18n-inventory.mjs --check` → exit 0 before regeneration. `node scripts/i18n-inventory.mjs` (unconditional, last mutation before the work-unit commit) → exit 0 and the agent reported no diff; the parent's later re-run did produce a diff from the new `#624` TODO, raw `<section>` tag and allowlist reason (React texts 1263 → 1266, sites 1473 → 1476). The regenerated `docs/i18n-inventory.md` is included in the evidence commit. Final `node scripts/i18n-inventory.mjs --check` → exit 0.
 - Scope: `Toggle` keeps `Field layout="choice-trailing"` with `className="q-choice-row w-full"`; the theme-scoped rule sets only font sizes; `Section` markup is unchanged apart from the `egdev-design-system#624` TODO; the matching `component-gap` allowlist entry replaces no existing exception.
 - WebView2: pending — native Windows WebView2 visual acceptance cannot be exercised on Linux; Playwright screenshots do not substitute for it.
 
+### R2 local pre-push screenshot validation
+
+- CI artifacts were downloaded for `main` (`668d379`, run `46297937828`, artifact `15324193836`) and the previous PR head (`07ec8a5`, run `46317896388`, artifact `15332278961`). Direct local-vs-CI pixel comparison showed environment noise in views untouched by this PR, so both baselines were regenerated locally with the same Node 24.15.0 / Chromium headless shell 1255 toolchain as R2.
+- Local baselines: `/tmp/opencode/333-local-main` (`main` at `668d379`) and `/tmp/opencode/333-local-pr` (`07ec8a5`); R2 captures are in `screenshots/`. With the same environment, `detail`, `locale`, `main`, `overlay` and `settings-providers` are pixel-identical across all three states in both locales. R2 changes only `settings-alerts`, `settings-look`, `settings-shortcuts` and `settings-updates` relative to `07ec8a5`.
+- DOM geometry probe on the freshly built `alerts` and `look` panels (en): `main` and R2 match exactly — label `15px`, hint `13px`, row widths `672`/`638`, `switchRightInset: 0` on every real toggle row. The previous PR head measured `11.2px`/`11.2px` with row widths between `104` and `585`. Both reviewer blockers are therefore resolved locally.
+- Pixel difference against local `main`: `settings-look` improved from `11.336%` (previous PR head) to `8.607%` (R2); `settings-alerts` from `15.381%` to `14.911%`. The residual diff is the already-reviewed DS migration styling (including the DS `Switch` itself), not the two blockers. No global pixel shift was found (best alignment stays at `dy=0, dx=0`).
+- Limitation: this agent cannot view PNG input, so the conclusion rests on deterministic capture hashes, pixel statistics and DOM geometry, not human visual inspection. WebView2 remains pending.
+- Before this evidence commit, `node scripts/i18n-inventory.mjs` was rerun unconditionally after all source edits: it changed `docs/i18n-inventory.md` (`src/` hash `182dbd9` → `cd7760d`, React texts 1263 → 1266, sites 1473 → 1476), and that generated file is part of the commit. `node scripts/i18n-inventory.mjs --check` exits 0 afterwards.
+
 ## Delivery
 
-- Three PR slices approved by the maintainer, in order: PR1 = T1 (`3b19a48`, PR #343), PR2 = T2 (PR #344), PR3 = T3 (PR #345). All three are open; none merged. The R2 work unit `baa8aad` is local on `feat/333-ui` and unpushed; push is the user's decision.
+- Three PR slices approved by the maintainer, in order: PR1 = T1 (`3b19a48`, PR #343), PR2 = T2 (PR #344), PR3 = T3 (PR #345). All three are open; none merged. The R2 commits `baa8aad` (work unit), `eb14b86` (evidence) and the pre-push validation evidence commit are local on `feat/333-ui` and unpushed; push is the user's decision.
 
 ## Notes
 
