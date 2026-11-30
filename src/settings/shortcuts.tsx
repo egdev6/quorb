@@ -1,70 +1,69 @@
 import { useRef, useState } from 'react';
+import { Button, FieldMessage, Kbd, Notice, Table, type TableColumn, type TableRow } from '@egdev/ui';
 import { t } from '../i18n';
 import { comboFromEvent, prettyCombo } from '../lib/shortcuts';
 import type { Locale, ShortcutsConfig } from '../lib/types';
 import { Rows, Section, Toggle } from './ui';
 
-/** Fila de la tabla de atajos: pulsa el atajo (o «Cambiar») y teclea la combinación nueva. */
-export function ShortcutRow({ label, value, onChange, locale = 'es' }: { label: string; value: string; onChange: (v: string) => void; locale?: Locale }) {
-  const [rec, setRec] = useState(false);
+type ShortcutEntry = TableRow & {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+};
+
+/** Celda de atajo: pulsa el botón (o «Cambiar») y teclea la combinación nueva. */
+export function ShortcutRow({
+  id,
+  label,
+  value,
+  rec,
+  onRecord,
+  onChange,
+  locale = 'es',
+}: {
+  id: string;
+  label: string;
+  value: string;
+  rec: boolean;
+  onRecord: (id: string) => void;
+  onChange: (v: string) => void;
+  locale?: Locale;
+}) {
   const btn = useRef<HTMLButtonElement>(null);
   return (
-    <tr>
-      <th scope="row">{label}</th>
-      <td>
-        <button
-          ref={btn}
-          type="button"
-          className="q-kbd-btn"
-          data-recording={rec || undefined}
-          aria-label={t(locale, 'settings.shortcuts.rowAria', { label, value: value ? prettyCombo(value) : t(locale, 'settings.shortcuts.missing') })}
-          onClick={() => setRec(true)}
-          onBlur={() => setRec(false)}
-          onKeyDown={(e) => {
-            if (!rec) return;
-            e.preventDefault();
-            if (e.key === 'Escape') {
-              setRec(false);
-              return;
-            }
-            const combo = comboFromEvent(e);
-            if (combo) {
-              onChange(combo);
-              setRec(false);
-            }
-          }}
-        >
-          {rec
-            ? t(locale, 'settings.shortcuts.recording')
-            : value
-              ? prettyCombo(value)
-                  .split(' + ')
-                  .map((k) => (
-                    <kbd key={k} className="eg-kbd">
-                      {k}
-                    </kbd>
-                  ))
-              : t(locale, 'settings.shortcuts.none')}
-        </button>
-      </td>
-      <td className="eg-table__acts">
-        <button
-          type="button"
-          className="eg-btn eg-btn--ghost eg-btn--sm"
-          onClick={() => {
-            setRec(true);
-            btn.current?.focus();
-          }}
-        >
-          {t(locale, 'settings.shortcuts.change')}
-        </button>
-        {value && (
-          <button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => onChange('')}>
-            {t(locale, 'settings.common.remove')}
-          </button>
-        )}
-      </td>
-    </tr>
+    <Button asChild variant="neutral" size="sm">
+      <button
+        ref={btn}
+        id={`q-kbd-btn-${id}`}
+        type="button"
+        className="q-kbd-btn"
+        data-recording={rec || undefined}
+        aria-label={t(locale, 'settings.shortcuts.rowAria', { label, value: value ? prettyCombo(value) : t(locale, 'settings.shortcuts.missing') })}
+        onClick={() => onRecord(id)}
+        onBlur={() => onRecord('')}
+        onKeyDown={(e) => {
+          if (!rec) return;
+          e.preventDefault();
+          if (e.key === 'Escape') {
+            onRecord('');
+            return;
+          }
+          const combo = comboFromEvent(e);
+          if (combo) {
+            onChange(combo);
+            onRecord('');
+          }
+        }}
+      >
+        {rec
+          ? t(locale, 'settings.shortcuts.recording')
+          : value
+            ? prettyCombo(value)
+                .split(' + ')
+                .map((k) => <Kbd key={k}>{k}</Kbd>)
+            : t(locale, 'settings.shortcuts.none')}
+      </button>
+    </Button>
   );
 }
 
@@ -77,14 +76,10 @@ export function ShortcutNotices({ errors, warnings }: { errors: string[]; warnin
   return (
     <>
       {errors.map((e) => (
-        <div key={e} className="eg-notice eg-notice--danger eg-notice--sm" role="alert">
-          <span className="eg-notice__text">{e}</span>
-        </div>
+        <Notice key={e} tone="danger" size="sm" role="alert" summary={e} />
       ))}
       {warnings.map((w) => (
-        <div key={w} className="eg-notice eg-notice--warning eg-notice--sm" role="status">
-          <span className="eg-notice__text">{w}</span>
-        </div>
+        <Notice key={w} tone="warning" size="sm" role="status" summary={w} />
       ))}
     </>
   );
@@ -105,6 +100,45 @@ export function ShortcutsSection({
   errors: string[];
   warnings: string[];
 }) {
+  const [recId, setRecId] = useState('');
+  const rows: ShortcutEntry[] = [
+    { id: 'toggle', label: t(locale, 'settings.shortcuts.toggleStrip'), value: shortcuts.toggle, onChange: (v) => onShortcuts({ toggle: v }) },
+    { id: 'openPeak', label: t(locale, 'settings.shortcuts.openPeak'), value: shortcuts.openPeak, onChange: (v) => onShortcuts({ openPeak: v }) },
+    { id: 'refresh', label: t(locale, 'settings.shortcuts.refreshNow'), value: shortcuts.refresh, onChange: (v) => onShortcuts({ refresh: v }) },
+  ];
+  const columns: TableColumn<ShortcutEntry>[] = [
+    { id: 'action', header: t(locale, 'settings.shortcuts.colAction'), rowHeader: true, cell: (r) => r.label },
+    {
+      id: 'shortcut',
+      header: t(locale, 'settings.shortcuts.colShortcut'),
+      cell: (r) => <ShortcutRow id={r.id} label={r.label} value={r.value} rec={recId === r.id} onRecord={setRecId} onChange={r.onChange} locale={locale} />,
+    },
+    {
+      id: 'actions',
+      header: t(locale, 'settings.shortcuts.colActions'),
+      hideHeader: true,
+      format: 'actions',
+      cell: (r) => (
+        <>
+          <Button
+            variant="neutral"
+            size="sm"
+            onClick={() => {
+              setRecId(r.id);
+              document.getElementById(`q-kbd-btn-${r.id}`)?.focus();
+            }}
+          >
+            {t(locale, 'settings.shortcuts.change')}
+          </Button>
+          {r.value && (
+            <Button variant="neutral" size="sm" onClick={() => r.onChange('')}>
+              {t(locale, 'settings.common.remove')}
+            </Button>
+          )}
+        </>
+      ),
+    },
+  ];
   return (
     <Section title={t(locale, 'settings.shortcuts.title')}>
       <Rows>
@@ -117,42 +151,9 @@ export function ShortcutsSection({
       </Rows>
       {shortcuts.enabled && (
         <>
-          <div className="eg-table-wrap">
-            <table className="eg-table eg-table--compact">
-              <caption className="q-sr">{t(locale, 'settings.shortcuts.tableCaption')}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t(locale, 'settings.shortcuts.colAction')}</th>
-                  <th scope="col">{t(locale, 'settings.shortcuts.colShortcut')}</th>
-                  <th scope="col" className="eg-table__acts">
-                    <span className="q-sr">{t(locale, 'settings.shortcuts.colActions')}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <ShortcutRow
-                  locale={locale}
-                  label={t(locale, 'settings.shortcuts.toggleStrip')}
-                  value={shortcuts.toggle}
-                  onChange={(v) => onShortcuts({ toggle: v })}
-                />
-                <ShortcutRow
-                  locale={locale}
-                  label={t(locale, 'settings.shortcuts.openPeak')}
-                  value={shortcuts.openPeak}
-                  onChange={(v) => onShortcuts({ openPeak: v })}
-                />
-                <ShortcutRow
-                  locale={locale}
-                  label={t(locale, 'settings.shortcuts.refreshNow')}
-                  value={shortcuts.refresh}
-                  onChange={(v) => onShortcuts({ refresh: v })}
-                />
-              </tbody>
-            </table>
-          </div>
+          <Table size="sm" label={t(locale, 'settings.shortcuts.tableCaption')} hideLabel columns={columns} rows={rows} />
           <ShortcutNotices errors={errors} warnings={warnings} />
-          <small className="eg-field__hint">{t(locale, 'settings.shortcuts.hint')}</small>
+          <FieldMessage>{t(locale, 'settings.shortcuts.hint')}</FieldMessage>
         </>
       )}
     </Section>
