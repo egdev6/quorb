@@ -32,10 +32,9 @@ export function NanConnect({ locale = 'es', connected, onChange, account }: { lo
           {t(locale, 'settings.providers.nanConnect.connectedAccount')}
           {msg ? ` · ${msg}` : ''}
         </Badge>
-        {/* TODO(egdev-design-system): el DS no tiene variant destructive en Button; consumer request pendiente del mantenedor. */}
-        <button
-          type="button"
-          className="eg-btn eg-btn--destructive eg-btn--sm"
+        <Button
+          variant="neutral"
+          size="sm"
           disabled={busy}
           onClick={() =>
             run(async () => {
@@ -45,7 +44,7 @@ export function NanConnect({ locale = 'es', connected, onChange, account }: { lo
           }
         >
           {t(locale, 'settings.providers.nanConnect.disconnect')}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -194,16 +193,9 @@ export function NineRouterConnect({
           {t(locale, 'settings.providers.nineRouterConnect.saveAndTest')}
         </Button>
         {connected && (
-          // TODO(egdev-design-system): el DS no tiene variant destructive en Button; consumer request pendiente del mantenedor.
-          <button
-            type="button"
-            className="eg-btn eg-btn--destructive"
-            disabled={busy}
-            onClick={() => save('')}
-            title={t(locale, 'settings.providers.nineRouterConnect.removeTitle')}
-          >
+          <Button variant="neutral" disabled={busy} onClick={() => save('')} title={t(locale, 'settings.providers.nineRouterConnect.removeTitle')}>
             {t(locale, 'settings.providers.nineRouterConnect.remove')}
-          </button>
+          </Button>
         )}
       </div>
       <FieldMessage>{msg ?? t(locale, 'settings.providers.nineRouterConnect.hint')}</FieldMessage>

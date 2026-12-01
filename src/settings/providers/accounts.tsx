@@ -344,10 +344,9 @@ export function AccountEditor({
       )}
 
       <div className="q-inline">
-        {/* TODO(egdev-design-system): el DS no tiene variant destructive en Button; consumer request pendiente del mantenedor. */}
-        <button type="button" className="eg-btn eg-btn--destructive eg-btn--sm" onClick={onRemove}>
+        <Button variant="neutral" size="sm" onClick={onRemove}>
           {t(locale, 'settings.providers.accountEditor.remove')}
-        </button>
+        </Button>
         <FieldMessage>{t(locale, 'settings.providers.accountEditor.removeHint')}</FieldMessage>
       </div>
     </Section>

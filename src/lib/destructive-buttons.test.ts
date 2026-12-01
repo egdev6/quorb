@@ -47,6 +47,7 @@ function buttonClasses(text: string): Map<string, string[]> {
         const props = node.openingElement.attributes.properties;
         const attr = props.find((prop) => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'className');
         const variant = props.find((prop) => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'variant');
+        // DS Button renders `eg-btn eg-btn--<variant>`; map the variant prop to that class.
         const variantClass =
           variant && ts.isJsxAttribute(variant) && variant.initializer && ts.isStringLiteral(variant.initializer)
             ? `eg-btn--${variant.initializer.text}`
@@ -69,12 +70,17 @@ const settings = buttonClasses(settingsSource);
 const detail = buttonClasses(detailSource);
 
 describe('destructive button variants', () => {
-  // "Desconectar" and "Eliminar esta cuenta" still use raw destructive markup; their
-  // assertions return with the PR that migrates those buttons (quorb#352).
-
   // DS Button has no destructive variant; the migrated secret removal uses the quiet neutral treatment.
   it('uses the DS neutral variant for the migrated key removal', () => {
     const matches = settings.get('Eliminar key');
+    expect(matches).toHaveLength(1);
+    expect(matches?.[0].split(/\s+/)).toContain('eg-btn--neutral');
+    expect(matches?.[0].split(/\s+/)).not.toContain('eg-btn--ghost');
+  });
+
+  // DS Button has no destructive variant; the migrated removals use the quiet neutral treatment (precedent: #343).
+  it.each(['Desconectar', 'Eliminar esta cuenta'])('uses the DS neutral variant for %s', (label) => {
+    const matches = settings.get(label);
     expect(matches).toHaveLength(1);
     expect(matches?.[0].split(/\s+/)).toContain('eg-btn--neutral');
     expect(matches?.[0].split(/\s+/)).not.toContain('eg-btn--ghost');

@@ -104,19 +104,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     issue: 'quorb#338',
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
   },
-  {
-    file: 'src/settings/providers/connections.tsx',
-    pattern:
-      "<button type=\"button\" className=\"eg-btn eg-btn--destructive eg-btn--sm\" disabled={busy} onClick={() => run(async () => { await api.setSecret(account ? secretKey('nan_session', account) : 'nan_session', ''); onChange(); }) } >",
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/connections.tsx',
-    pattern:
-      '<button type="button" className="eg-btn eg-btn--destructive" disabled={busy} onClick={() => save(\'\')} title={t(locale, \'settings.providers.nineRouterConnect.removeTitle\')} >',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
   },
   {
     file: 'src/settings/alerts.tsx',
@@ -168,12 +155,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => onChange(\'\')}>',
     issue: 'quorb#338',
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/providers/accounts.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--destructive eg-btn--sm" onClick={onRemove}>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
   },
   {
     file: 'src/settings/providers/cards.tsx',
