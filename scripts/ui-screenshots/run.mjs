@@ -32,7 +32,7 @@ async function prepareView(page, view, labels, data) {
     const [title, heading] = labels.panels[view.panel];
     const item = nav.getByRole('button', { name: title, exact: true });
     await item.click();
-    await item.and(page.locator('[aria-current="page"]')).waitFor();
+    await item.and(page.locator('[aria-current="true"]')).waitFor();
     await page.getByRole('heading', { level: 1, name: heading, exact: true }).waitFor();
     if (view.panel === 'alerts') await page.getByText(labels.emailStatus, { exact: true }).waitFor();
     if (view.panel === 'updates') {

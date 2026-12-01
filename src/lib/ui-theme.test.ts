@@ -20,8 +20,9 @@ const rule = (selector: string) => {
 };
 
 describe('settings sidebar icons', () => {
-  it('uses the same brand red for the current icon as the foundation hover', () => {
-    expect(rule('.q-settings__nav .eg-menu--nav .eg-menu__item[aria-current] > .eg-icon').trim()).toBe('color: var(--color-fg-brand-default);');
+  it('leaves the current icon colour to NavList, so Quorb does not paint the old menu markup', () => {
+    // Settings uses @egdev/ui NavList (#605): the DS paints the active item and its icon.
+    expect(theme).not.toContain('.eg-menu--nav .eg-menu__item[aria-current]');
   });
 });
 
@@ -284,11 +285,9 @@ describe('cascade against the layered DS (#322)', () => {
     }
   });
 
-  it('leaves the current sidebar item to the DS, which styles it with more specificity than Quorb', () => {
-    expect(rule('.q-settings__nav .eg-menu__item')).not.toContain('background');
-    expect(rule('.q-settings__nav .eg-menu__item:not([aria-current])').trim()).toBe('background: none;');
-    expect(rule('.q-settings__nav .eg-menu__count')).not.toMatch(/(?:^|[;\s])color\s*:/);
-    expect(rule('.q-settings__nav .eg-menu__item:not([aria-current]) .eg-menu__count').trim()).toBe('color: var(--color-status-warning);');
+  it('leaves the sidebar items and their counts to NavList, which styles them with the DS', () => {
+    expect(theme).not.toContain('.q-settings__nav .eg-menu__count');
+    expect(theme).not.toContain('.q-settings__nav .eg-menu__item');
   });
 
   it('keeps the DS hover and focus colour on the sidebar toggle, which out-specifies its muted resting colour', () => {

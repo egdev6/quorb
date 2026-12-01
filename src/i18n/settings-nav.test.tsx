@@ -37,10 +37,9 @@ describe('SettingsNav (SSR)', () => {
     expect(html).not.toContain('Apariencia');
   });
 
-  it('uses the localized label as aria-label and title when the nav is collapsed', () => {
+  it('keeps the localized label in the nav when collapsed', () => {
     const html = renderToStaticMarkup(<SettingsNav {...navProps('en', true)} />);
-    expect(html).toContain('aria-label="Providers"');
-    expect(html).toContain('title="Providers"');
+    expect(html).toContain('>Providers<');
   });
 
   // #181 (punto 1): los avisos de Wayland también cuentan en el badge de
@@ -52,18 +51,18 @@ describe('SettingsNav (SSR)', () => {
         {...{ shortcutErrors: ['Ctrl+Alt+U: no se pudo registrar'], shortcutWarnings: ['Mostrar / ocultar (Ctrl+Alt+H): vía X11/XWayland'] }}
       />,
     );
-    expect(html).toContain('eg-menu__count">2</span>');
-    expect(html).not.toContain('eg-menu__count">1</span>');
+    expect(html).toMatch(/>2<\/span>/);
+    expect(html).not.toMatch(/>1<\/span>/);
   });
 
   it('shows a badge for warnings alone when there are no errors', () => {
     const html = renderToStaticMarkup(<SettingsNav {...navProps('es')} {...{ shortcutErrors: [], shortcutWarnings: ['a', 'b', 'c'] }} />);
-    expect(html).toContain('eg-menu__count">3</span>');
+    expect(html).toMatch(/>3<\/span>/);
   });
 
   it('hides the shortcuts badge when there are neither errors nor warnings', () => {
     const html = renderToStaticMarkup(<SettingsNav {...navProps('es')} />);
-    expect(html).not.toContain('eg-menu__count');
+    expect(html).not.toMatch(/>\d+<\/span>/);
   });
 });
 
@@ -111,13 +110,13 @@ describe('SettingsNav: aria-current and aria-expanded follow the state (SSR)', (
 
   it('marks only the selected section as the current page', () => {
     const look = nav({ section: 'look' });
-    expect(count(look, 'aria-current="page"')).toBe(1);
-    expect(look.slice(look.indexOf('aria-current="page"'))).toMatch(/^[^<]*>[\s\S]*?Apariencia/);
-    expect(look.slice(0, look.indexOf('aria-current="page"'))).not.toContain('Apariencia');
+    expect(count(look, 'aria-current="true"')).toBe(1);
+    expect(look.slice(look.indexOf('aria-current="true"'))).toMatch(/^[^<]*>[\s\S]*?Apariencia/);
+    expect(look.slice(0, look.indexOf('aria-current="true"'))).not.toContain('Apariencia');
     const providers = nav({ section: 'providers' });
-    expect(count(providers, 'aria-current="page"')).toBe(1);
-    expect(providers.slice(providers.indexOf('aria-current="page"'))).toMatch(/^[^<]*>[\s\S]*?Proveedores/);
-    expect(providers.slice(0, providers.indexOf('aria-current="page"'))).not.toContain('Alertas');
+    expect(count(providers, 'aria-current="true"')).toBe(1);
+    expect(providers.slice(providers.indexOf('aria-current="true"'))).toMatch(/^[^<]*>[\s\S]*?Proveedores/);
+    expect(providers.slice(0, providers.indexOf('aria-current="true"'))).not.toContain('Alertas');
   });
 
   it('sets aria-expanded on the toggle from the collapsed state', () => {

@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
-import { Button, Field as DsField, Input, Link as DsLink, Switch } from '@egdev/ui';
+import { createContext, useContext, useState, type ReactElement, type ReactNode } from 'react';
+import { Button, Field as DsField, Input, Link as DsLink, SectionPanel, Switch } from '@egdev/ui';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { t } from '../i18n';
 import { api } from '../lib/api';
@@ -20,17 +20,9 @@ export function Section({ title, kicker, id, children }: { title: string; kicker
     );
   }
   return (
-    // TODO(egdev-design-system#624): ModuleCard always renders a status badge.
-    // This markup is the registered mitigation until the DS supports a status-free panel.
-    <section className="eg-module-card eg-module-card--banded q-section" id={id} aria-label={title}>
-      <div className="eg-module-card__head">
-        <div className="q-section__titles">
-          {kicker && <p className="eg-eyebrow">{kicker}</p>}
-          <h2>{title}</h2>
-        </div>
-      </div>
-      <div className="eg-module-card__body">{children}</div>
-    </section>
+    <SectionPanel id={id} className="q-section" title={title} eyebrow={kicker} variant="banded">
+      {children}
+    </SectionPanel>
   );
 }
 
@@ -49,31 +41,36 @@ export function Rows({ children }: { children: ReactNode }) {
   return <div className="q-rows">{children}</div>;
 }
 
-export function Field({ label, hint, value, children }: { label: string; hint?: ReactNode; value?: string; children: ReactElement }) {
-  // DS Field types `hint` as text but renders the message children verbatim; the local API keeps
-  // ReactNode hints so callers can inline links and buttons inside the description.
-  if (value !== undefined) {
-    return (
-      // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed in as children and stays wrapped by this label.
-      <label className={`eg-field${value != null ? ' eg-field--range' : ''}`}>
-        <span className="eg-field__label">
-          {label}
-          {value != null && <output>{value}</output>}
-        </span>
-        {children}
-        {hint && <small className="eg-field__hint">{hint}</small>}
-      </label>
-    );
-  }
-  return (
-    <DsField label={label} hint={hint as string}>
+/** `hint` is plain text, the DS contract. Rich content (code spans, buttons) goes in `aside`,
+ *  rendered next to the field instead of inside its description. */
+export function Field({
+  label,
+  hint,
+  value,
+  aside,
+  className,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  value?: string;
+  aside?: ReactNode;
+  className?: string;
+  children: ReactElement;
+}) {
+  const field = (
+    <DsField label={label} hint={hint} readout={value} className={className}>
       {children}
     </DsField>
   );
+  if (!aside) return field;
+  return (
+    <div className="q-field-stack">
+      {field}
+      <small className="eg-field__hint">{aside}</small>
+    </div>
+  );
 }
-
-/** Estilo de la pista de un range del DS (--v = parte rellena). */
-export const rangeFill = (v: number, min: number, max: number) => ({ '--v': `${((v - min) / (max - min)) * 100}%` }) as CSSProperties;
 
 export function Link({ href, children }: { href: string; children: ReactNode }) {
   return (
@@ -97,13 +94,15 @@ export function SecretInput({
   configured,
   onSaved,
   hint,
+  aside,
   locale = 'es',
 }: {
   id: ScopedSecretKey;
   label: string;
   configured: boolean;
   onSaved: () => void;
-  hint?: ReactNode;
+  hint?: string;
+  aside?: ReactNode;
   locale?: Locale;
 }) {
   const [value, setValue] = useState('');
@@ -129,7 +128,7 @@ export function SecretInput({
 
   return (
     <div className="q-inline">
-      <Field label={label} hint={msg ?? hint}>
+      <Field label={label} hint={msg ?? hint} aside={aside}>
         <Input
           type="password"
           autoComplete="off"
