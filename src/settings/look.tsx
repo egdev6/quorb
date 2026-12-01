@@ -1,9 +1,9 @@
-import type { CSSProperties } from 'react';
+import { Button, ColorSwatchGroup, Field, FieldMessage, Gauge, Notice, RadioGroup, Slider } from '@egdev/ui';
 import { ProviderLogo } from '../components/ProviderLogo';
 import { t, type MessageKey } from '../i18n';
 import { ACCENT_PRESETS, DEFAULT_ACCENT, derivePalette, normalizeHex } from '../lib/palette';
 import { ORB_SIZE, type AppConfig, type Locale } from '../lib/types';
-import { Field, Rows, Section, Toggle, rangeFill } from './ui';
+import { Rows, Section, Toggle } from './ui';
 
 const EDGES: { id: AppConfig['dockEdge']; key: MessageKey }[] = [
   { id: 'left', key: 'settings.look.edgeLeft' },
@@ -37,83 +37,51 @@ export function LookSection({
     <>
       <Section title={t(locale, 'settings.look.rings')}>
         <div className="q-preview">
-          <span
-            className="eg-gauge"
-            role="img"
-            aria-label={t(locale, 'settings.look.previewAria', { size: cfg.orbSize })}
-            style={{ '--size': `${cfg.orbSize}px` } as CSSProperties}
-          >
-            <span className="eg-gauge__ring" style={{ '--p': 0.82 } as CSSProperties} />
-            {!cfg.compact && <span className="eg-gauge__ring" style={{ '--p': 0.46 } as CSSProperties} />}
-            {!cfg.compact && cfg.orbSize >= 40 && <span className="eg-gauge__ring" style={{ '--p': 0.31 } as CSSProperties} />}
-            <span className="eg-gauge__logo logo">
-              <ProviderLogo id="claude" name="Claude" />
-            </span>
-          </span>
-          <Field
-            label={t(locale, 'settings.look.ringSize')}
-            value={`${cfg.orbSize} px`}
-            aside={
-              <button type="button" className="q-link" onClick={() => onOrbSize(ORB_SIZE.default)}>
-                {t(locale, 'settings.look.resetSize', { size: ORB_SIZE.default })}
-              </button>
-            }
-          >
-            <input
-              type="range"
-              min={ORB_SIZE.min}
-              max={ORB_SIZE.max}
-              step={2}
-              value={cfg.orbSize}
-              style={rangeFill(cfg.orbSize, ORB_SIZE.min, ORB_SIZE.max)}
-              onChange={(e) => onOrbSize(Number(e.target.value))}
-            />
-          </Field>
-        </div>
-        <div className="eg-field">
-          <span className="eg-field__label">{t(locale, 'settings.look.accent')}</span>
-          <div className="q-swatches">
-            {ACCENT_PRESETS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                className="q-swatch"
-                style={{ background: c }}
-                aria-label={t(locale, 'settings.look.useSwatch', { color: c })}
-                aria-pressed={normalizeHex(cfg.accentColor) === c}
-                onClick={() => onAccent(c)}
-              />
-            ))}
-            <label className="q-swatch q-swatch--picker" title={t(locale, 'settings.look.pickAnyColor')}>
-              <input type="color" value={normalizeHex(cfg.accentColor)} onChange={(e) => onAccent(e.target.value)} />
-              <span aria-hidden="true">+</span>
-            </label>
-          </div>
-          <span className="q-palette" role="img" aria-label={t(locale, 'settings.look.palette')}>
-            {palette.map((c, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: positional list with a fixed order that is never reordered or filtered; the index is its identity.
-              <span key={i}>
-                <i style={{ background: c }} />
-                {c}
+          <Gauge
+            label={t(locale, 'settings.look.previewAria', { size: cfg.orbSize })}
+            value={82}
+            size={cfg.orbSize}
+            center={
+              <span className="logo">
+                <ProviderLogo id="claude" name="Claude" />
               </span>
-            ))}
-          </span>
-          <small className="eg-field__hint">
-            {t(locale, 'settings.look.accentHint')}{' '}
-            <button type="button" className="q-link" onClick={() => onAccent(DEFAULT_ACCENT)}>
-              {t(locale, 'settings.look.resetEgdevRed')}
-            </button>
-          </small>
+            }
+          />
+          <Field label={t(locale, 'settings.look.ringSize')} readout={`${cfg.orbSize} px`}>
+            <Slider label={t(locale, 'settings.look.ringSize')} min={ORB_SIZE.min} max={ORB_SIZE.max} step={2} value={cfg.orbSize} onValueChange={onOrbSize} />
+          </Field>
+          <Button variant="neutral" size="sm" onClick={() => onOrbSize(ORB_SIZE.default)}>
+            {t(locale, 'settings.look.resetSize', { size: ORB_SIZE.default })}
+          </Button>
         </div>
-        <Field label={t(locale, 'settings.look.stripOpacity')} value={`${Math.round(cfg.opacity * 100)} %`}>
-          <input
-            type="range"
+        <ColorSwatchGroup
+          label={t(locale, 'settings.look.accent')}
+          options={ACCENT_PRESETS.map((c) => ({ value: c, label: t(locale, 'settings.look.useSwatch', { color: c }) }))}
+          value={normalizeHex(cfg.accentColor)}
+          onValueChange={onAccent}
+          customLabel={t(locale, 'settings.look.pickAnyColor')}
+        />
+        <span className="q-palette" role="img" aria-label={t(locale, 'settings.look.palette')}>
+          {palette.map((c, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: positional list with a fixed order that is never reordered or filtered; the index is its identity.
+            <span key={i}>
+              <i style={{ background: c }} />
+              {c}
+            </span>
+          ))}
+        </span>
+        <FieldMessage>{t(locale, 'settings.look.accentHint')}</FieldMessage>
+        <Button variant="neutral" size="sm" onClick={() => onAccent(DEFAULT_ACCENT)}>
+          {t(locale, 'settings.look.resetEgdevRed')}
+        </Button>
+        <Field label={t(locale, 'settings.look.stripOpacity')} readout={`${Math.round(cfg.opacity * 100)} %`}>
+          <Slider
+            label={t(locale, 'settings.look.stripOpacity')}
             min={0.3}
             max={1}
             step={0.02}
             value={cfg.opacity}
-            style={rangeFill(cfg.opacity, 0.3, 1)}
-            onChange={(e) => onLiveChange({ opacity: Number(e.target.value) })}
+            onValueChange={(v) => onLiveChange({ opacity: v })}
           />
         </Field>
         <Rows>
@@ -133,36 +101,22 @@ export function LookSection({
       </Section>
 
       <Section title={t(locale, 'settings.look.strip')}>
-        <div className="eg-field">
-          <span className="eg-field__label" id="lb-edge">
-            {t(locale, 'settings.look.edge')}
-          </span>
-          <div className="q-chips" role="radiogroup" aria-labelledby="lb-edge">
-            {EDGES.map((e) => (
-              // biome-ignore lint/a11y/useSemanticElements: segmented chip control styled as buttons inside a radiogroup; a native radio input would change its structure and styling.
-              <button
-                key={e.id}
-                type="button"
-                role="radio"
-                aria-checked={cfg.dockEdge === e.id}
-                className={`eg-chip${cfg.dockEdge === e.id ? ' is-active' : ''}`}
-                onClick={() => onLiveChange({ dockEdge: e.id })}
-              >
-                {t(locale, e.key)}
-              </button>
-            ))}
-          </div>
-          <small className="eg-field__hint">{t(locale, 'settings.look.dragHint')}</small>
-        </div>
-        <Field label={t(locale, 'settings.look.dockPosition')} value={`${Math.round(cfg.dockOffset * 100)} %`}>
-          <input
-            type="range"
+        <RadioGroup
+          label={t(locale, 'settings.look.edge')}
+          orientation="horizontal"
+          options={EDGES.map((e) => ({ value: e.id, label: t(locale, e.key) }))}
+          value={cfg.dockEdge}
+          onValueChange={(v) => onLiveChange({ dockEdge: v as AppConfig['dockEdge'] })}
+        />
+        <FieldMessage>{t(locale, 'settings.look.dragHint')}</FieldMessage>
+        <Field label={t(locale, 'settings.look.dockPosition')} readout={`${Math.round(cfg.dockOffset * 100)} %`}>
+          <Slider
+            label={t(locale, 'settings.look.dockPosition')}
             min={0}
             max={1}
             step={0.01}
             value={cfg.dockOffset}
-            style={rangeFill(cfg.dockOffset, 0, 1)}
-            onChange={(e) => onLiveChange({ dockOffset: Number(e.target.value) })}
+            onValueChange={(v) => onLiveChange({ dockOffset: v })}
           />
         </Field>
         <Rows>
@@ -180,13 +134,18 @@ export function LookSection({
           />
         </Rows>
         {liveError && (
-          <div className="eg-field" role="alert">
-            <span className="eg-field__label">{t(locale, 'settings.look.liveError')}</span>
-            <small className="eg-field__hint">{liveError}</small>
-            <button type="button" className="q-link" onClick={onRetry}>
-              {t(locale, 'settings.common.retry')}
-            </button>
-          </div>
+          <Notice
+            tone="danger"
+            size="sm"
+            summary={t(locale, 'settings.look.liveError')}
+            actions={
+              <Button variant="neutral" size="sm" onClick={onRetry}>
+                {t(locale, 'settings.common.retry')}
+              </Button>
+            }
+          >
+            {liveError}
+          </Notice>
         )}
       </Section>
     </>
