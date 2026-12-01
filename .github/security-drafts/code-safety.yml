@@ -1,5 +1,5 @@
 # PREPARED SOURCE: materialization still requires the exact bootstrap plan approval.
-# Trusted baseline: reviewed PR #324, integrated in main at a689d2e1292a7745789f05e6620124a8f60e3c91; never follow a moving ref.
+# Trusted baseline: reviewed PR #353, integrated in main at 5c4f4537dbba2ef521c2e09c350bd52b810a1194; never follow a moving ref.
 name: Code safety
 on:
   pull_request:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 env:
   # Never use a PR input, branch, tag or repository variable as the trust anchor.
-  TRUSTED_BASELINE: a689d2e1292a7745789f05e6620124a8f60e3c91
+  TRUSTED_BASELINE: 5c4f4537dbba2ef521c2e09c350bd52b810a1194
   TARGET_COMMIT: ${{ github.sha }}
 jobs:
   static-review:
