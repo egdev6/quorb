@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button, Notice } from '@egdev/ui';
 import { CodexInstall } from '../../components/CodexInstall';
 import { t } from '../../i18n';
 import { createPresencePoller, effectivePersisted } from '../../lib/account-health';
@@ -23,19 +24,18 @@ export function CliMissing({ provider, locale = 'es' }: { provider: AccountProvi
       })
       .catch(() => {});
   return (
-    <div className="eg-notice eg-notice--sm eg-notice--warning q-cli" role="status">
-      <span className="eg-notice__text">
-        <b>{t(locale, 'settings.providers.cliMissing.title', { name: how.name })}</b>{' '}
+    <div className="q-cli">
+      <Notice tone="warning" size="sm" role="status" summary={t(locale, 'settings.providers.cliMissing.title', { name: how.name })}>
         {t(locale, 'settings.providers.cliMissing.body', {
           where: how.whereKey ? t(locale, how.whereKey) : how.where,
           needs: how.needs ? t(locale, 'settings.providers.cliMissing.needs', { needs: how.needs }) : '',
         })}
-      </span>
+      </Notice>
       <span className="q-cli__cmd">
         <code>{how.cmd}</code>
-        <button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={copy}>
+        <Button variant="neutral" size="sm" onClick={copy}>
           {copied ? t(locale, 'settings.providers.cliMissing.copied') : t(locale, 'settings.providers.cliMissing.copy')}
-        </button>
+        </Button>
       </span>
     </div>
   );
@@ -57,11 +57,10 @@ export function CliMissingWsl({ provider, locale = 'es', wslDistro }: { provider
   };
   const cmd = perProvider[provider] ?? '';
   return (
-    <div className="eg-notice eg-notice--sm eg-notice--warning q-cli" role="status">
-      <span className="eg-notice__text">
-        <b>{t(locale, 'settings.providers.cliMissingWsl.title', { name: how.name, distro: namedDistro })}</b>{' '}
+    <div className="q-cli">
+      <Notice tone="warning" size="sm" role="status" summary={t(locale, 'settings.providers.cliMissingWsl.title', { name: how.name, distro: namedDistro })}>
         {t(locale, 'settings.providers.cliMissingWsl.body')}
-      </span>
+      </Notice>
       {cmd && (
         <span className="q-cli__cmd">
           <code>{cmd}</code>
@@ -84,9 +83,9 @@ function CliCopyButton({ text, locale }: { text: string; locale: Locale }) {
       })
       .catch(() => {});
   return (
-    <button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={copy}>
+    <Button variant="neutral" size="sm" onClick={copy}>
       {copied ? t(locale, 'settings.providers.cliMissing.copied') : t(locale, 'settings.providers.cliMissing.copy')}
-    </button>
+    </Button>
   );
 }
 
@@ -300,22 +299,17 @@ export function CliConnectView({
           {extra && t(locale, 'settings.providers.cliConnect.extraNote')}
         </span>
         <span className="q-steps__actions">
-          <button
-            type="button"
-            className={`eg-btn ${connected ? 'eg-btn--secondary' : 'eg-btn--primary'}`}
-            disabled={busy || cliMissing || health.saving}
-            onClick={onConnect}
-          >
+          <Button variant={connected ? 'secondary' : 'primary'} disabled={busy || cliMissing || health.saving} onClick={onConnect}>
             {connected
               ? t(locale, 'settings.providers.cliConnect.reopenLogin')
               : effectivePersisted(persisted, health.dirty)
                 ? t(locale, 'settings.providers.cliConnect.signIn')
                 : t(locale, 'settings.providers.cliConnect.saveAndSignIn')}
-          </button>
+          </Button>
         </span>
         {loginError && (
-          <span className="eg-notice eg-notice--sm eg-notice--warning q-steps__notice" role="alert">
-            <span className="eg-notice__text">{loginError}</span>
+          <span className="q-steps__notice">
+            <Notice tone="warning" size="sm" role="alert" summary={loginError} />
           </span>
         )}
       </li>

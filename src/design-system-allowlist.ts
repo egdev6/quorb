@@ -170,43 +170,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
   },
   {
-    file: 'src/settings/providers/cli-connect.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={copy}>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/cli-connect.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={copy}>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/health.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" disabled={busy || saving} onClick={onSave}>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/health.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" disabled={state === \'checking\'} onClick={onRun}>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/health.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--primary eg-btn--sm" disabled={busy || saving || loginBusy} onClick={onLogin}>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/cli-connect.tsx',
-    pattern:
-      "<button type=\"button\" className={`eg-btn ${connected ? 'eg-btn--secondary' : 'eg-btn--primary'}`} disabled={busy || cliMissing || health.saving} onClick={onConnect} >",
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
     file: 'src/settings/providers/accounts.tsx',
     pattern: '<button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" disabled={health.saving} onClick={() => void health.onSave()}>',
     issue: 'quorb#335',
