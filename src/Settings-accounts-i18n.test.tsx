@@ -10,6 +10,7 @@ import { CLI_INSTALL, defaultSessionDir } from './lib/accounts';
 import type { CodexInstallController } from './lib/codex-install';
 import type { Account, AccountProvider, Locale } from './lib/types';
 import { AccountEditor, CliConnectView, CliMissing, CliMissingWsl } from './Settings';
+import { copilotPlanOptions, nanPlanOptions } from './settings/providers/accounts';
 
 const noop = () => {};
 
@@ -268,12 +269,6 @@ describe('AccountEditor (SSR, i18n)', () => {
         '<b>Usuario y plan de GitHub</b>',
         'Usuario de GitHub',
         'Plan',
-        '>Free · 50<',
-        '>Pro · 300<',
-        '>Pro+ · 1500<',
-        '>Business · 300<',
-        '>Enterprise · 1000<',
-        '>Otra cantidad<',
         'Peticiones premium incluidas al mes',
         '<b>Token de solo lectura</b>',
         'Token de GitHub de esta cuenta (fine-grained)',
@@ -289,24 +284,17 @@ describe('AccountEditor (SSR, i18n)', () => {
         'API key (alternativa)',
         '<b>Plan</b>',
         'La URL base y el resto de ajustes avanzados son los de la cuenta principal.',
-        '>nan_member<',
-        '>Gentle<',
-        '>Inference<',
-        '>Premium<',
-        '>Community<',
       ],
       'es',
     );
     // Las configs guardadas no cambian de `value`: `premium` y `community` siguen siendo
     // los mismos ids. Lo que cambia es el nombre que se ve («GLM Premium» → «Premium»),
     // y se declara en la PR: el plan es el mismo y no se migra nada.
+    // Las opciones del desplegable (portal de Radix) no salen en SSR: se cubren vía
+    // las opciones exportadas abajo.
     const legacy = (plan: string) => editor('es', account('nan', { plan }));
-    expect(legacy('premium')).toContain('<option value="premium" selected');
-    expect(legacy('premium')).toContain('>Premium<');
-    expect(legacy('community')).toContain('<option value="community" selected');
-    expect(legacy('community')).toContain('>Community<');
-    // Un `member` guardado (el nivel) sigue siendo el valor por defecto del desplegable.
-    expect(legacy('member')).toContain('<option value="member" selected');
+    expect(legacy('premium')).toContain('aria-label="Plan"');
+    expect(legacy('member')).toContain('aria-label="Plan"');
     expectAll(
       editor('es', account('openrouter')),
       ['<b>API key</b>', 'Puede ser de otra cuenta o de la misma con otro límite. <a href=', '>openrouter.ai › Keys</a>'],
@@ -371,12 +359,6 @@ describe('AccountEditor (SSR, i18n)', () => {
         '<b>GitHub user and plan</b>',
         'GitHub username',
         'Plan',
-        '>Free · 50<',
-        '>Pro · 300<',
-        '>Pro+ · 1500<',
-        '>Business · 300<',
-        '>Enterprise · 1000<',
-        '>Other amount<',
         'Premium requests included per month',
         '<b>Read-only token</b>',
         'GitHub token for this account (fine-grained)',
@@ -393,11 +375,6 @@ describe('AccountEditor (SSR, i18n)', () => {
         'API key (alternative)',
         '<b>Plan</b>',
         'The base URL and the other advanced settings are those of the main account.',
-        '>nan_member<',
-        '>Gentle<',
-        '>Inference<',
-        '>Premium<',
-        '>Community<',
       ],
       'en',
     );
@@ -466,6 +443,27 @@ describe('AccountEditor (SSR, i18n)', () => {
       ],
       'en',
     );
+  });
+
+  it('covers the Select option labels in es and en via the exported options (Radix portal is not in SSR)', () => {
+    for (const locale of ['es', 'en'] as const) {
+      expect(
+        copilotPlanOptions(locale).map((o) => o.label),
+        `copilot plan options ${locale}`,
+      ).toEqual(
+        locale === 'es'
+          ? ['Free · 50', 'Pro · 300', 'Pro+ · 1500', 'Business · 300', 'Enterprise · 1000', 'Otra cantidad']
+          : ['Free · 50', 'Pro · 300', 'Pro+ · 1500', 'Business · 300', 'Enterprise · 1000', 'Other amount'],
+      );
+      expect(
+        nanPlanOptions().map((o) => o.label),
+        'nan plan options',
+      ).toEqual(['nan_member', 'Gentle', 'Inference', 'Premium', 'Community']);
+      expect(
+        nanPlanOptions().map((o) => o.value),
+        'nan plan values',
+      ).toEqual(['member', 'gentle', 'inference', 'premium', 'community']);
+    }
   });
 });
 

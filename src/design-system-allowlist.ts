@@ -171,44 +171,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
   },
   {
     file: 'src/settings/providers/accounts.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" disabled={health.saving} onClick={() => void health.onSave()}>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/accounts.tsx',
-    pattern: '<input type="text" value={a.label} onChange={(e) => onChange({ label: e.target.value })} />',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/accounts.tsx',
-    pattern: '<input type="text" spellCheck={false} value={a.username} onChange={(e) => onChange({ username: e.target.value })} />',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/accounts.tsx',
-    pattern: '<input type="number" min={1} value={a.customAllowance ?? \'\'} onChange={(e) => onChange({ customAllowance: numOrNull(e.target.value) })} />',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/accounts.tsx',
-    pattern:
-      '<input type="number" min={0} step="any" value={a.monthlyBudgetUsd ?? \'\'} onChange={(e) => onChange({ monthlyBudgetUsd: numOrNull(e.target.value) })} />',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/accounts.tsx',
-    pattern:
-      '<input type="text" spellCheck={false} value={a.configDir ?? \'\'} placeholder={defaultSessionDir(a, appName)} onChange={(e) => onChange({ configDir: strOrNull(e.target.value) })} />',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/accounts.tsx',
     pattern: '<button type="button" className="eg-btn eg-btn--destructive eg-btn--sm" onClick={onRemove}>',
     issue: 'quorb#335',
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
@@ -261,11 +223,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     issue: 'quorb#335',
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
   },
-  {
-    file: 'src/settings/providers/accounts.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={onAdd}>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
   },
   {
     file: 'src/settings/look.tsx',
