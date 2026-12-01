@@ -28,9 +28,14 @@
   ],
   "approvedVendorArchives": [
     { "path": "vendor/egdev/egdev-cli-0.7.0-22d8c04.tgz", "sha256": "6dbf2e07929029e255d42b34177b811793c289d246a3906a4e11205ac5f68e15" },
+    { "path": "vendor/egdev/egdev-cli-0.8.0-a115bba.tgz", "sha256": "96deeff9fd449737d125c5d878554fd1db1f2abcd4dd36c53017699def100ef7" },
     { "path": "vendor/egdev/egdev-mcp-0.4.17-22d8c04.tgz", "sha256": "7d4f9f7d3112417d0d1b1ec994c3c9126f1eed85506be510e2e828a0119409bb" },
+    { "path": "vendor/egdev/egdev-mcp-0.4.20-a115bba.tgz", "sha256": "e1619285682604f6bdcf471e19a88b5e8e196cae0f8225b5d981de583b5668ee" },
     { "path": "vendor/egdev/egdev-system-0.15.2-22d8c04.tgz", "sha256": "de43d6e6b42dcdf3c5244db07380cf36a0bb9feeac89e89a332d8745d856b558" },
+    { "path": "vendor/egdev/egdev-system-0.17.0-a115bba.tgz", "sha256": "827d3db952163ca4f9fb964c5c677ee11bcd1cc5d49e7c399746a7b3f47a6468" },
     { "path": "vendor/egdev/egdev-tokens-0.7.0-22d8c04.tgz", "sha256": "b42d01a7b2efd0a07980cd8c56ade3e54e60ee87439e2a495c1c3cdb9ead0bfd" },
-    { "path": "vendor/egdev/egdev-ui-0.12.2-22d8c04.tgz", "sha256": "12bd02aa1566c19e4abb6c46e4b3f3374cbbe97f2823bc9a2c77109c2396ff5a" }
+    { "path": "vendor/egdev/egdev-tokens-0.9.0-a115bba.tgz", "sha256": "91e082baa3a65bfa4317e4b773283787c3e2cb2884cfd7e628ce56ea499db82d" },
+    { "path": "vendor/egdev/egdev-ui-0.12.2-22d8c04.tgz", "sha256": "12bd02aa1566c19e4abb6c46e4b3f3374cbbe97f2823bc9a2c77109c2396ff5a" },
+    { "path": "vendor/egdev/egdev-ui-0.15.0-a115bba.tgz", "sha256": "85d954428c9ef7e0c606a78b3b0d678fc2ffe172b62b5dc4871e681e9385aa89" }
   ]
 }
