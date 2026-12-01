@@ -33,6 +33,10 @@ export function LookSection({
   onRetry: () => void;
 }) {
   const palette = derivePalette(cfg.accentColor);
+  // El DS exige label tanto en Field como en Slider: se calcula una vez.
+  const ringSizeLabel = t(locale, 'settings.look.ringSize');
+  const opacityLabel = t(locale, 'settings.look.stripOpacity');
+  const dockPositionLabel = t(locale, 'settings.look.dockPosition');
   return (
     <>
       <Section title={t(locale, 'settings.look.rings')}>
@@ -47,8 +51,8 @@ export function LookSection({
               </span>
             }
           />
-          <Field label={t(locale, 'settings.look.ringSize')} readout={`${cfg.orbSize} px`}>
-            <Slider label={t(locale, 'settings.look.ringSize')} min={ORB_SIZE.min} max={ORB_SIZE.max} step={2} value={cfg.orbSize} onValueChange={onOrbSize} />
+          <Field label={ringSizeLabel} readout={`${cfg.orbSize} px`}>
+            <Slider label={ringSizeLabel} min={ORB_SIZE.min} max={ORB_SIZE.max} step={2} value={cfg.orbSize} onValueChange={onOrbSize} />
           </Field>
           <Button variant="neutral" size="sm" onClick={() => onOrbSize(ORB_SIZE.default)}>
             {t(locale, 'settings.look.resetSize', { size: ORB_SIZE.default })}
@@ -74,9 +78,9 @@ export function LookSection({
         <Button variant="neutral" size="sm" onClick={() => onAccent(DEFAULT_ACCENT)}>
           {t(locale, 'settings.look.resetEgdevRed')}
         </Button>
-        <Field label={t(locale, 'settings.look.stripOpacity')} readout={`${Math.round(cfg.opacity * 100)} %`}>
+        <Field label={opacityLabel} readout={`${Math.round(cfg.opacity * 100)} %`}>
           <Slider
-            label={t(locale, 'settings.look.stripOpacity')}
+            label={opacityLabel}
             min={0.3}
             max={1}
             step={0.02}
@@ -109,9 +113,9 @@ export function LookSection({
           onValueChange={(v) => onLiveChange({ dockEdge: v as AppConfig['dockEdge'] })}
         />
         <FieldMessage>{t(locale, 'settings.look.dragHint')}</FieldMessage>
-        <Field label={t(locale, 'settings.look.dockPosition')} readout={`${Math.round(cfg.dockOffset * 100)} %`}>
+        <Field label={dockPositionLabel} readout={`${Math.round(cfg.dockOffset * 100)} %`}>
           <Slider
-            label={t(locale, 'settings.look.dockPosition')}
+            label={dockPositionLabel}
             min={0}
             max={1}
             step={0.01}
