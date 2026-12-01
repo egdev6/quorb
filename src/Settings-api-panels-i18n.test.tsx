@@ -391,12 +391,12 @@ const accountEditor = (locale: Locale, secrets: Record<string, boolean> = {}) =>
 describe('Locale propagation to nested components (SSR, i18n)', () => {
   it('CliConnectView passes the locale to CodexInstall in Spanish', () => {
     const html = cliConnect('es', codexState({ status: codexStatus({}) }));
-    expectAll(html, ['<b>Instala Codex CLI</b>', '<b>Falta Codex CLI en este equipo.</b>', 'Instalar Codex', 'Qué instala exactamente'], 'es cli→codex');
+    expectAll(html, ['<b>Instala Codex CLI</b>', '<strong>Falta Codex CLI en este equipo.</strong>', 'Instalar Codex', 'Qué instala exactamente'], 'es cli→codex');
   });
 
   it('CliConnectView passes the locale to CodexInstall in English with no Spanish left', () => {
     const html = cliConnect('en', codexState({ status: codexStatus({}) }));
-    expectAll(html, ['<b>Install Codex CLI</b>', '<b>Codex CLI is missing on this machine.</b>', 'Install Codex', 'What exactly it installs'], 'en cli→codex');
+    expectAll(html, ['<b>Install Codex CLI</b>', '<strong>Codex CLI is missing on this machine.</strong>', 'Install Codex', 'What exactly it installs'], 'en cli→codex');
     expectNone(html, ['Falta Codex CLI', 'Instalar Codex', 'Qué instala exactamente', 'Instala Codex'], 'en cli→codex');
   });
 
@@ -426,42 +426,42 @@ describe('Locale propagation to nested components (SSR, i18n)', () => {
 
 describe('CodexInstall notice (SSR, i18n)', () => {
   it('renders every Spanish view copied verbatim from the current code', () => {
-    expectAll(codex('es', codexState({})), ['<b>Comprobando Codex CLI…</b>', 'Quorb solo consulta el estado del equipo.'], 'es loading');
+    expectAll(codex('es', codexState({})), ['<strong>Comprobando Codex CLI…</strong>', 'Quorb solo consulta el estado del equipo.'], 'es loading');
     expectAll(
       codex('es', codexState({ status: codexStatus({}) })),
       [
-        '<b>Falta Codex CLI en este equipo.</b>',
+        '<strong>Falta Codex CLI en este equipo.</strong>',
         'Quorb puede instalarlo desde aquí: Windows pedirá confirmación antes de instalar nada.',
         'Instalar Codex',
         'Qué instala exactamente',
       ],
       'es ready',
     );
-    expectAll(codex('es', codexState({ installing: true })), ['<b>Instalando Codex CLI…</b>', 'Instalando…'], 'es installing');
+    expectAll(codex('es', codexState({ installing: true })), ['<strong>Instalando Codex CLI…</strong>', 'Instalando…'], 'es installing');
     expectAll(
       codex('es', codexState({ outcome: 'installed' })),
-      ['<b>Codex CLI instalado.</b>', 'La instalación no crea la sesión: usa «Iniciar sesión» cuando quieras.'],
+      ['<strong>Codex CLI instalado.</strong>', 'La instalación no crea la sesión: usa «Iniciar sesión» cuando quieras.'],
       'es installed fresh',
     );
     expectAll(
       codex('es', codexState({ status: codexStatus({ installed: true }) })),
-      ['<b>Codex está instalado; revisa tu comando de login.</b>', 'Quorb ya detecta el CLI en este equipo.'],
+      ['<strong>Codex está instalado; revisa tu comando de login.</strong>', 'Quorb ya detecta el CLI en este equipo.'],
       'es installed stale',
     );
     expectAll(
       codex('es', codexState({ outcome: 'cancelled' })),
-      ['<b>Instalación cancelada.</b>', 'No se cambió nada. Puedes intentarlo de nuevo.', 'Reintentar'],
+      ['<strong>Instalación cancelada.</strong>', 'No se cambió nada. Puedes intentarlo de nuevo.', 'Reintentar'],
       'es cancelled',
     );
     expectAll(
       codex('es', codexState({ status: codexStatus({ busy: true }) })),
-      ['<b>El instalador está trabajando en otra ventana.</b>', 'Espera a que termine; Quorb lo detecta solo.'],
+      ['<strong>El instalador está trabajando en otra ventana.</strong>', 'Espera a que termine; Quorb lo detecta solo.'],
       'es busy',
     );
     expectAll(
       codex('es', codexState({ status: codexStatus({ supported: false }) })),
       [
-        '<b>Este sistema no permite la instalación asistida.</b>',
+        '<strong>Este sistema no permite la instalación asistida.</strong>',
         'Está pensada para Windows; puedes instalarlo a mano y Quorb lo detectará.',
         'Volver a comprobar',
         'Copiar orden',
@@ -471,19 +471,19 @@ describe('CodexInstall notice (SSR, i18n)', () => {
     expectAll(
       codex('es', codexState({ status: codexStatus({ nodeAvailable: false }) })),
       [
-        '<b>No se detecta Node.js y npm.</b>',
+        '<strong>No se detecta Node.js y npm.</strong>',
         'Quorb solo comprueba que existan; la versión (Node.js 22 o superior) la valida el instalador al confirmar. Instálalos y vuelve a comprobar.',
       ],
       'es no-node',
     );
     expectAll(
       codex('es', codexState({ error: 'boom', errorFrom: 'read' })),
-      ['<b>No se pudo consultar el instalador.</b>', 'boom', 'Vuelve a comprobar el estado.'],
+      ['<strong>No se pudo consultar el instalador.</strong>', 'boom', 'Vuelve a comprobar el estado.'],
       'es error read',
     );
     expectAll(
       codex('es', codexState({ error: 'boom', errorFrom: 'install' })),
-      ['<b>No se pudo instalar Codex CLI.</b>', 'Puedes reintentarlo.'],
+      ['<strong>No se pudo instalar Codex CLI.</strong>', 'Puedes reintentarlo.'],
       'es error install',
     );
     expectAll(
@@ -499,40 +499,40 @@ describe('CodexInstall notice (SSR, i18n)', () => {
 
   it('renders every view in English and drops the Spanish literals', () => {
     const loading = codex('en', codexState({}));
-    expectAll(loading, ['<b>Checking Codex CLI…</b>', 'Quorb only checks the state of this machine.'], 'en loading');
+    expectAll(loading, ['<strong>Checking Codex CLI…</strong>', 'Quorb only checks the state of this machine.'], 'en loading');
     expectNone(loading, ['Comprobando Codex CLI', 'consulta el estado'], 'en loading');
     const ready = codex('en', codexState({ status: codexStatus({}) }));
-    expectAll(ready, ['<b>Codex CLI is missing on this machine.</b>', 'Install Codex', 'What exactly it installs'], 'en ready');
+    expectAll(ready, ['<strong>Codex CLI is missing on this machine.</strong>', 'Install Codex', 'What exactly it installs'], 'en ready');
     expectNone(ready, ['Falta Codex CLI', 'Instalar Codex<'], 'en ready');
-    expectAll(codex('en', codexState({ installing: true })), ['<b>Installing Codex CLI…</b>', 'Installing…'], 'en installing');
+    expectAll(codex('en', codexState({ installing: true })), ['<strong>Installing Codex CLI…</strong>', 'Installing…'], 'en installing');
     const fresh = codex('en', codexState({ outcome: 'installed' }));
-    expectAll(fresh, ['<b>Codex CLI installed.</b>', 'The installation does not create the session: use «Sign in» whenever you want.'], 'en installed fresh');
+    expectAll(fresh, ['<strong>Codex CLI installed.</strong>', 'The installation does not create the session: use «Sign in» whenever you want.'], 'en installed fresh');
     expectNone(fresh, ['Codex CLI instalado', 'La instalación no crea la sesión'], 'en installed fresh');
     const stale = codex('en', codexState({ status: codexStatus({ installed: true }) }));
-    expectAll(stale, ['<b>Codex is installed; check your login command.</b>', 'Quorb already detects the CLI on this machine.'], 'en installed stale');
+    expectAll(stale, ['<strong>Codex is installed; check your login command.</strong>', 'Quorb already detects the CLI on this machine.'], 'en installed stale');
     expectNone(stale, ['Codex está instalado', 'Quorb ya detecta el CLI'], 'en installed stale');
     const busy = codex('en', codexState({ status: codexStatus({ busy: true }) }));
-    expectAll(busy, ['<b>The installer is working in another window.</b>', 'Wait for it to finish; Quorb detects it on its own.'], 'en busy');
+    expectAll(busy, ['<strong>The installer is working in another window.</strong>', 'Wait for it to finish; Quorb detects it on its own.'], 'en busy');
     expectNone(busy, ['El instalador está trabajando', 'Espera a que termine'], 'en busy');
     expectAll(
       codex('en', codexState({ outcome: 'cancelled' })),
-      ['<b>Installation cancelled.</b>', 'Nothing was changed. You can try again.', 'Retry'],
+      ['<strong>Installation cancelled.</strong>', 'Nothing was changed. You can try again.', 'Retry'],
       'en cancelled',
     );
     expectAll(
       codex('en', codexState({ status: codexStatus({ supported: false }) })),
-      ['<b>This system does not support assisted installation.</b>', 'Check again', 'Copy command'],
+      ['<strong>This system does not support assisted installation.</strong>', 'Check again', 'Copy command'],
       'en unsupported',
     );
-    expectAll(codex('en', codexState({ status: codexStatus({ nodeAvailable: false }) })), ['<b>Node.js and npm are not detected.</b>'], 'en no-node');
+    expectAll(codex('en', codexState({ status: codexStatus({ nodeAvailable: false }) })), ['<strong>Node.js and npm are not detected.</strong>'], 'en no-node');
     expectAll(
       codex('en', codexState({ error: 'boom', errorFrom: 'read' })),
-      ['<b>The installer could not be queried.</b>', 'boom', 'Check the state again.'],
+      ['<strong>The installer could not be queried.</strong>', 'boom', 'Check the state again.'],
       'en error read',
     );
     expectAll(
       codex('en', codexState({ error: 'boom', errorFrom: 'install' })),
-      ['<b>Codex CLI could not be installed.</b>', 'You can retry.'],
+      ['<strong>Codex CLI could not be installed.</strong>', 'You can retry.'],
       'en error install',
     );
   });

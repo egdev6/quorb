@@ -4,36 +4,6 @@ import type { GuardAllowlistEntry } from '@egdev/cli';
 // Migration debt: keep one entry per occurrence, even when opening tags match.
 export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
   {
-    file: 'src/components/CodexInstall.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--primary eg-btn--sm" onClick={() => void controller.requestInstall()}>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/components/CodexInstall.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" disabled>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/components/CodexInstall.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" onClick={() => void controller.requestInstall()}>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/components/CodexInstall.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" onClick={recheck}>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/components/CodexInstall.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={copyCommand}>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
     file: 'src/components/ProviderCard.tsx',
     pattern:
       '<button type="button" className="eg-btn eg-btn--primary eg-btn--sm" title={report.stale ? t(locale, \'details.action.renewHint\') : undefined} onClick={() => { setError(null); api.openLogin(report.id).catch((e) => setError(String(e))); }} >',
@@ -138,59 +108,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     file: 'src/settings/providers/connections.tsx',
     pattern:
       "<button type=\"button\" className=\"eg-btn eg-btn--destructive eg-btn--sm\" disabled={busy} onClick={() => run(async () => { await api.setSecret(account ? secretKey('nan_session', account) : 'nan_session', ''); onChange(); }) } >",
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/connections.tsx',
-    pattern:
-      '<input type="email" placeholder={t(locale, \'settings.providers.nanConnect.emailPlaceholder\')} value={email} onChange={(e) => setEmail(e.target.value)} />',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/connections.tsx',
-    pattern:
-      "<button type=\"button\" className=\"eg-btn eg-btn--primary\" disabled={busy || !email.includes('@')} onClick={() => run(async () => { await api.nanLoginRequest(email); setStep('link'); setMsg(t(locale, 'settings.providers.nanConnect.linkSent')); }) } >",
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/connections.tsx',
-    pattern: '<input type="text" spellCheck={false} placeholder="https://…nan.builders/…" value={link} onChange={(e) => setLink(e.target.value)} />',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/connections.tsx',
-    pattern:
-      '<button type="button" className="eg-btn eg-btn--primary" disabled={busy || !link.trim()} onClick={() => run(async () => { const who = await api.nanLoginComplete(link, account); setMsg(t(locale, \'settings.providers.nanConnect.connectedAs\', { who })); setLink(\'\'); onChange(); }) } >',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/connections.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost" disabled={busy} onClick={() => setStep(\'email\')}>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/connections.tsx',
-    pattern:
-      '<button type="button" className="eg-btn eg-btn--ghost" disabled={busy} onClick={async () => { setBusy(true); try { setOut(await api.nanProbe()); } catch (e) { setOut(String(e)); } finally { setBusy(false); } }} >',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/connections.tsx',
-    pattern:
-      '<input type="password" autoComplete="off" spellCheck={false} placeholder={ connected ? t(locale, \'settings.providers.nineRouterConnect.placeholderConfigured\') : t(locale, \'settings.providers.nineRouterConnect.placeholderPassword\') } value={password} onChange={(e) => setPassword(e.target.value)} />',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
-  },
-  {
-    file: 'src/settings/providers/connections.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--primary" disabled={busy || !password.trim()} onClick={() => save(password)}>',
     issue: 'quorb#335',
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
   },
