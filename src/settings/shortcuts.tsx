@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button, FieldMessage, Kbd, Notice, Table, type TableColumn, type TableRow } from '@egdev/ui';
 import { t } from '../i18n';
 import { comboFromEvent, prettyCombo } from '../lib/shortcuts';
@@ -29,11 +29,9 @@ export function ShortcutRow({
   onChange: (v: string) => void;
   locale?: Locale;
 }) {
-  const btn = useRef<HTMLButtonElement>(null);
   return (
     <Button asChild variant="neutral" size="sm">
       <button
-        ref={btn}
         id={`q-kbd-btn-${id}`}
         type="button"
         className="q-kbd-btn"
