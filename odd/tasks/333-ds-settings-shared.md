@@ -2,7 +2,7 @@
 
 Branch: `feat/333-ds-settings-shared` from `main`.
 Issue: [egdev6/quorb#333](https://github.com/egdev6/quorb/issues/333)
-DS gaps: [egdev6/egdev-design-system#605](https://github.com/egdev6/egdev-design-system/issues/605) (NavList action entries), [egdev6/egdev-design-system#624](https://github.com/egdev6/egdev-design-system/issues/624) (status-free `ModuleCard` panel)
+DS gaps: [egdev6/egdev-design-system#605](https://github.com/egdev6/egdev-design-system/issues/605) (NavList action entries) and [egdev6/egdev-design-system#624](https://github.com/egdev6/egdev-design-system/issues/624) (status-free panel) were resolved by the DS 0.15.0 release (`a115bba`) and adopted here (`Section` uses the DS `SectionPanel`, the nav uses `NavList` action entries). Open: [egdev6/egdev-design-system#676](https://github.com/egdev6/egdev-design-system/issues/676) (collapsed rail; retire the internal rules when the DS ships it). Pending decision: rich secondary text, local marker `TODO(egdev-design-system#TBD-rich-field-hint)`.
 
 ## Objective
 
@@ -21,7 +21,7 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 ## Tasks
 
 - [x] T1 | Migrate `src/settings/ui.tsx` to DS components where covered; remove corresponding allowlist entries in same commit; keep `InDrawer` branch behavior/markup as out-of-scope. Verify: ds:doctor, typecheck, tests, biome. Evidence below.
-- [ ] T2 | Migrate `src/settings/chrome.tsx` to DS components where covered; keep `SettingsNav` custom buttons with DS gap exception/TODO #605; remove migrated allowlist entries. Verify: ds:doctor, typecheck, tests, biome.
+- [ ] T2 | Migrate `src/settings/chrome.tsx` to DS components where covered; keep `SettingsNav` custom buttons with DS gap exception/TODO #605; remove migrated allowlist entries. Verify: ds:doctor, typecheck, tests, biome. *(Superseded: R3 migrated the nav to `NavList` action entries — #605 resolved — and re-pointed the collapse-toggle exception to #676; the remaining chrome.tsx scope is tracked with PR #344.)*
 - [ ] T3 | Migrate `src/Settings.tsx` remaining locale `<select>` and error block (`Notice tone="danger"`); verify no `eg-*`/raw select remain in scope. Verify: ds:doctor, typecheck, tests, biome.
 - [ ] T4 | Capture before/after screenshots es/en, ds:report, WebView2 check note, PR evidence. Verify: ui:screenshots artifacts, check outputs.
 - [x] R1 | Address the PR #343 maintainer review: restore the original `Section` markup (`ModuleCard` always renders a "Ready" badge and exposes no public prop to omit it), restore the `eg-field--range` readout label so the user accent still paints sliders, switch `Toggle` to `Field layout="choice-trailing"` with the switch on the right, and record the `hint` typing gap here instead of expanding the cast. The badge gap was escalated and published as [egdev-design-system#624](https://github.com/egdev6/egdev-design-system/issues/624). Verify: ds:doctor, typecheck, tests, biome, screenshots es/en, i18n inventory.
@@ -31,9 +31,9 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 ## Review feedback
 
 - PR #343 `CHANGES_REQUESTED` (2026-11-29T21:44:14Z). Accepted: `neutral` for "Eliminar key".
-- Badge gap: `ModuleCard` unconditionally renders a `Badge` with the default text "Ready"; the public API has no omit prop. The maintainer approved the Consumer request in PR #343 review and it is published as [egdev-design-system#624](https://github.com/egdev6/egdev-design-system/issues/624). `Section` keeps its original markup with a `TODO(egdev-design-system#624)` and an issue-backed `component-gap` allowlist entry; remove both when the DS supports a status-free panel.
-- Range gap: the DS `Slider` uses a token-owned brand fill and `Field` root `className` is layout-only, so a consumer accent cannot be passed through the published DS contract. Keep the original readout `<label className="eg-field eg-field--range">` for those fields with its existing `quorb#333` allowlist entry.
-- `hint` gap: DS `Field.hint` is typed `string`, not `ReactNode`. The local wrapper keeps its documented cast because `FieldMessage` renders children verbatim; record the limitation here rather than adding a new cast.
+- Badge gap: `ModuleCard` unconditionally renders a `Badge` with the default text "Ready"; the public API has no omit prop. The maintainer approved the Consumer request in PR #343 review and it is published as [egdev-design-system#624](https://github.com/egdev6/egdev-design-system/issues/624). `Section` keeps its original markup with a `TODO(egdev-design-system#624)` and an issue-backed `component-gap` allowlist entry; remove both when the DS supports a status-free panel. *(Superseded: DS 0.15.0 resolved #624 with the status-free panel; `Section` now uses the DS `SectionPanel` directly, so no TODO or allowlist entry remains.)*
+- Range gap: the DS `Slider` uses a token-owned brand fill and `Field` root `className` is layout-only, so a consumer accent cannot be passed through the published DS contract. Keep the original readout `<label className="eg-field eg-field--range">` for those fields with its existing `quorb#333` allowlist entry. *(Out of #343 since R3: the sliders reverted to `main`'s markup and the consumer-accent gap is owned by #336/#337 via PRs #351/#347.)*
+- `hint` gap: DS `Field.hint` is typed `string`, not `ReactNode`. The local wrapper keeps its documented cast because `FieldMessage` renders children verbatim; record the limitation here rather than adding a new cast. *(Resolved by the maintainer's 2026-12-01 decision: the JSX hints were restructured into the `aside` branch, no Consumer request; the remaining rich-text gap carries `TODO(egdev-design-system#TBD-rich-field-hint)`.)*
 
 ## Checks / Evidence
 
@@ -109,11 +109,22 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 - `npm test` → exit 0: 87 test files / 1309 Vitest tests passed, plus 392 `node --test` checks passed; 0 failed.
 - `node scripts/i18n-inventory.mjs --check` → exit 0 after all source edits. Regeneration of `docs/i18n-inventory.md` stays deferred to the last pre-push commit, per the plan's rule 2.
 - Uncommitted worktree state on `feat/333-ui-stack` (commits await the user): `git status` shows only `src/settings/look.tsx`, `src/settings/alerts.tsx`, `src/settings/ui.tsx`, `src/settings/ui-aside-a11y.test.tsx`, `src/lib/destructive-buttons.test.ts`, `src/design-system-allowlist.ts`, `src/theme/theme.css` and this document.
-- Pending before push: PR #343 description + Chain Context update (user-gated publishing), the B request decision with the maintainer, screenshots comparison vs `main`, and the final inventory regeneration.
+- Pending after the `a4211bc` push: the B request decision with the maintainer (question posted 2026-12-02 15:02, unanswered), the `.eg-menu__label` deviation notice for the 08:16 point 2, and the maintainer's re-review of #343 (reviewDecision still `CHANGES_REQUESTED`). The PR description + Chain Context update, the screenshots comparison vs `main` and the final inventory regeneration happened with the `a4211bc` push.
+
+### R4 evidence (PR #343 correction round, Node 24.15.0)
+
+- Commit: `6e38231` `fix(settings): remove dead row rules, restore range accent and mark rich-aside gap`. Small follow-up slice on top of the pushed `a4211bc` R3 unit; the branch's main slices remain T1 and R1–R3.
+- Scope: post-push corrections from an internal audit of the `a4211bc` head. (1) `src/theme/theme.css`: removed the stale `choice-trailing Field: keep Quorb's row type sizes` comment (superseded by the `#668` token rule comment) and the unused `.q-row__text/.q-row__label/.q-row__hint` rules; only `.q-row`/`.q-rows` remain in use (`ui.tsx` `Toggle`/`Rows`). (2) `src/styles.css`: restored `.s-field input[type='range'] { accent-color: var(--red); }` — R3 had removed it although `.s-field` is unused in the migrated settings tree and the sliders belong to #336/#337 (PRs #351/#347), so the line stays out of #343's diff. (3) `src/settings/ui.tsx`: the deferred rich-aside marker promised in the R3 evidence now exists in code: `TODO(egdev-design-system#TBD-rich-field-hint)` next to the hand-written `<small className="eg-field__hint">`. (4) `.eg-menu__label` rules stay per the user's decision: the collapse toggle at `chrome.tsx` still renders the span, so the maintainer's 08:16 point 2 premise does not hold; the deviation is communicated in the follow-up PR comment instead of deleting the rules. (5) This document's stale sections updated: header DS gaps (#605/#624 resolved in DS 0.15.0), T2 supersession note, Review feedback bullets (#624, range, hint), the pending list, and the Delivery push state.
+- `npm run ds:doctor -- --fail-on-pending` → exit 0: `0 errors, 0 warnings, 3 skipped` (the `TBD` marker passes; `eg-field__hint` has no guard finding, DS040 covers raw controls only).
+- `npm run typecheck` → exit 0 (`tsc --noEmit`).
+- `npm test` → exit 0: 87 test files / 1309 Vitest tests passed, plus 392 `node --test` checks passed; 0 failed.
+- `npx biome ci` → exit 0: `Checked 268 files`, `No fixes applied`, `227 warnings, 33 infos` (pre-existing).
+- `npm run ui:screenshots` → exit 0: build passed, `Captured 18 screenshots in screenshots/ (manifest.json)`. The changes are visually inert (dead rules, a comment, an unused-rule restore), so the captures match the R3 state.
+- `node scripts/i18n-inventory.mjs --check` → exit 0 after all source edits; the unconditional regeneration produced no diff (no React text changed), so no inventory commit follows this round.
 
 ## Delivery
 
-- Three PR slices approved by the maintainer, in order: PR1 = T1 (`3b19a48`, PR #343), PR2 = T2 (PR #344), PR3 = T3 (PR #345). All three are open; none merged. The R2 commits `baa8aad` (work unit), `eb14b86` (evidence) and the pre-push validation evidence commit are local on `feat/333-ui` and unpushed; push is the user's decision.
+- Three PR slices approved by the maintainer, in order: PR1 = T1 (`3b19a48`, PR #343), PR2 = T2 (PR #344), PR3 = T3 (PR #345). All three are open; none merged. The chain's `a4211bc` head was pushed to `feat/333-ui` (fast-forward over `dcb3e00`, CI green on the three platforms); re-review of #343 is pending.
 
 ## Notes
 
