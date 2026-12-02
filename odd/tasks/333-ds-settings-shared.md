@@ -120,7 +120,7 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 - `npm test` → exit 0: 87 test files / 1309 Vitest tests passed, plus 392 `node --test` checks passed; 0 failed.
 - `npx biome ci` → exit 0: `Checked 268 files`, `No fixes applied`, `227 warnings, 33 infos` (pre-existing).
 - `npm run ui:screenshots` → exit 0: build passed, `Captured 18 screenshots in screenshots/ (manifest.json)`. The changes are visually inert (dead rules, a comment, an unused-rule restore), so the captures match the R3 state.
-- `node scripts/i18n-inventory.mjs --check` → exit 0 after all source edits; the unconditional regeneration produced no diff (no React text changed), so no inventory commit follows this round.
+- `node scripts/i18n-inventory.mjs --check` → exit 0 while the R4 edits were still uncommitted — misleading: the script is working-tree-unaware and hashed the pre-R4 `src/` tree, and the unconditional regeneration therefore showed no diff. The Windows CI leg caught it on the committed state (`docs/i18n-inventory.md is out of date in its header tree hashes only`) because the new `ui.tsx` comment changed the `src/` tree hash while the listed texts stayed identical. Fixed post-commit with `node scripts/i18n-inventory.mjs --ref HEAD --out docs/i18n-inventory.md`: one header line (`src/` `ca32d85b…` → `da35a6b1…`), commit `3399ede` `docs(i18n): refresh inventory header tree hashes after R4 comment`. Lesson (already noted in R2/R3 evidence, now enforced): the inventory proof is only valid against the committed ref, after the work-unit commit.
 
 ## Delivery
 
