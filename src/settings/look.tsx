@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Button, ColorSwatchGroup, Field, FieldMessage, Gauge, Notice, RadioGroup, Slider } from '@egdev/ui';
 import { ProviderLogo } from '../components/ProviderLogo';
 import { t, type MessageKey } from '../i18n';
@@ -45,13 +46,14 @@ export function LookSection({
             label={t(locale, 'settings.look.previewAria', { size: cfg.orbSize })}
             value={82}
             size={cfg.orbSize}
+            style={{ '--q-gauge-size': `${cfg.orbSize}px` } as CSSProperties}
             center={
-              <span className="logo">
+              <span className="logo q-gauge-logo">
                 <ProviderLogo id="claude" name="Claude" />
               </span>
             }
           />
-          <Field label={ringSizeLabel} readout={`${cfg.orbSize} px`}>
+          <Field className="q-choice-row" label={ringSizeLabel} readout={`${cfg.orbSize} px`}>
             <Slider label={ringSizeLabel} min={ORB_SIZE.min} max={ORB_SIZE.max} step={2} value={cfg.orbSize} onValueChange={onOrbSize} />
           </Field>
           <Button variant="neutral" size="sm" onClick={() => onOrbSize(ORB_SIZE.default)}>
@@ -78,15 +80,8 @@ export function LookSection({
         <Button variant="neutral" size="sm" onClick={() => onAccent(DEFAULT_ACCENT)}>
           {t(locale, 'settings.look.resetEgdevRed')}
         </Button>
-        <Field label={opacityLabel} readout={`${Math.round(cfg.opacity * 100)} %`}>
-          <Slider
-            label={opacityLabel}
-            min={0.3}
-            max={1}
-            step={0.02}
-            value={cfg.opacity}
-            onValueChange={(v) => onLiveChange({ opacity: v })}
-          />
+        <Field className="q-choice-row" label={opacityLabel} readout={`${Math.round(cfg.opacity * 100)} %`}>
+          <Slider label={opacityLabel} min={0.3} max={1} step={0.02} value={cfg.opacity} onValueChange={(v) => onLiveChange({ opacity: v })} />
         </Field>
         <Rows>
           <Toggle
@@ -113,15 +108,8 @@ export function LookSection({
           onValueChange={(v) => onLiveChange({ dockEdge: v as AppConfig['dockEdge'] })}
         />
         <FieldMessage>{t(locale, 'settings.look.dragHint')}</FieldMessage>
-        <Field label={dockPositionLabel} readout={`${Math.round(cfg.dockOffset * 100)} %`}>
-          <Slider
-            label={dockPositionLabel}
-            min={0}
-            max={1}
-            step={0.01}
-            value={cfg.dockOffset}
-            onValueChange={(v) => onLiveChange({ dockOffset: v })}
-          />
+        <Field className="q-choice-row" label={dockPositionLabel} readout={`${Math.round(cfg.dockOffset * 100)} %`}>
+          <Slider label={dockPositionLabel} min={0} max={1} step={0.01} value={cfg.dockOffset} onValueChange={(v) => onLiveChange({ dockOffset: v })} />
         </Field>
         <Rows>
           <Toggle

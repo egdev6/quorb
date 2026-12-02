@@ -70,6 +70,11 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
 .eg-gauge__logo .logo__svg svg { height: 100%; }
 .eg-gauge__logo .logo__art:has(.logo__tag) .logo__svg { height: 72%; }
 .eg-gauge__logo .logo__mono { font-size: calc(var(--size) * 0.26); }
+/* Vista previa de Ajustes con el Gauge del DS: el centro llega envuelto en eg-gauge-center
+   (inset 30%, igual que eg-gauge__logo); el tamaño sale de nuestra propia var --q-gauge-size. */
+.q-gauge-logo .logo__svg svg { height: 100%; }
+.q-gauge-logo .logo__art:has(.logo__tag) .logo__svg { height: 72%; }
+.q-gauge-logo .logo__mono { font-size: calc(var(--q-gauge-size, 56px) * 0.26); }
 
 .strip .icon-btn { border-radius: var(--radius-full); color: var(--color-fg-muted); }
 .strip .icon-btn:hover { color: var(--color-fg-default); background: var(--color-action-primary-bg-default); }
@@ -272,6 +277,11 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 .q-section__aside input:focus { outline: none; border-color: var(--color-border-brand-strong); box-shadow: var(--shadow-well), var(--shadow-ring-brand); }
 .q-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 24px; align-items: start; }
 .q-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; }
+
+/* egdev-design-system#668 (resuelto en DS 0.15.0): escala de fila token-backed sobre el
+   root-scoping class de Field, válida para cualquier layout; solo tipografía. */
+.q-choice-row .eg-label, .q-choice-row .eg-field-readout { font-size: var(--text-row-label); line-height: var(--text-row-label--line-height); font-weight: var(--text-row-label--font-weight); }
+.q-choice-row .eg-field-message { font-size: var(--text-row-description); line-height: var(--text-row-description--line-height); font-weight: var(--text-row-description--font-weight); }
 
 /* fila con interruptor: texto a la izquierda, switch a la derecha */
 .q-rows { display: flex; flex-direction: column; }
