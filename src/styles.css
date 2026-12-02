@@ -538,6 +538,7 @@ html[data-window='settings'] body { background: var(--bg); }
   font-size: 12.5px;
 }
 .s-field input:focus, .s-field select:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 3px rgb(255 0 54 / 0.18); }
+.s-field input[type='range'] { accent-color: var(--red); }
 .s-inline { display: flex; gap: 8px; align-items: flex-end; }
 .s-inline > input { flex: 1; min-width: 0; }
 .s-inline__btn { margin-bottom: 1px; white-space: nowrap; }

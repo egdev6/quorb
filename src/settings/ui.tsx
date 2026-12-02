@@ -74,6 +74,9 @@ export function Field({
   return (
     <div className="q-field-stack">
       {field}
+      {/* TODO(egdev-design-system#TBD-rich-field-hint): `FieldMessage.children` es `string` en 0.15.0,
+          así que el texto secundario rico (código, links, botón de restablecer) sigue en esta clase
+          manuscrita. Retirar cuando el DS cubra texto secundario rico con tratamiento de descripción. */}
       <small className="eg-field__hint" id={asideId}>
         {aside}
       </small>
