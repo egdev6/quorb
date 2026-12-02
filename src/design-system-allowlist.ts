@@ -376,12 +376,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
   },
   {
     file: 'src/settings/ui.tsx',
-    pattern: '<label className="eg-field eg-field--range">',
-    issue: 'quorb#336',
-    reason: 'Raw range row shared by the look (quorb#336) and alerts-threshold (quorb#337) sliders; remove when #351/#347 migrate them to the DS `Slider`.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
     pattern: '<small className="q-field-aside" id={asideId}>',
     issue: 'egdev6/egdev-design-system#682',
     kind: 'component-gap',

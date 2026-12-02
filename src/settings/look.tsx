@@ -38,22 +38,30 @@ export function LookSection({
   const ringSizeLabel = t(locale, 'settings.look.ringSize');
   const opacityLabel = t(locale, 'settings.look.stripOpacity');
   const dockPositionLabel = t(locale, 'settings.look.dockPosition');
+  // TODO(egdev-design-system#677): Gauge admite un solo arco; el anillo interior al 46% se compone a mano.
+  // TODO(egdev-design-system#677): Gauge admite un solo arco; el anillo interior al 31% se compone a mano.
   return (
     <>
       <Section title={t(locale, 'settings.look.rings')}>
         <div className="q-preview">
-          <Gauge
-            label={t(locale, 'settings.look.previewAria', { size: cfg.orbSize })}
-            value={82}
-            size={cfg.orbSize}
-            style={{ '--q-gauge-size': `${cfg.orbSize}px` } as CSSProperties}
-            center={
-              <span className="logo q-gauge-logo">
-                <ProviderLogo id="claude" name="Claude" />
-              </span>
-            }
-          />
-          <Field className="q-choice-row" label={ringSizeLabel} readout={`${cfg.orbSize} px`}>
+          <div className="q-gauge-stack" style={{ '--q-gauge-size': `${cfg.orbSize}px` } as CSSProperties}>
+            <Gauge
+              label={t(locale, 'settings.look.previewAria', { size: cfg.orbSize })}
+              value={82}
+              size={cfg.orbSize}
+              center={
+                <span className="logo q-gauge-logo">
+                  <ProviderLogo id="claude" name="Claude" />
+                </span>
+              }
+            />
+            {/* anillos compuestos a mano: ver TODO(egdev-design-system#677) arriba */}
+            {!cfg.compact && <span aria-hidden="true" className="eg-gauge__ring q-gauge-ring--2" style={{ '--p': 0.46 } as CSSProperties} />}
+            {!cfg.compact && cfg.orbSize >= 40 && (
+              <span aria-hidden="true" className="eg-gauge__ring q-gauge-ring--3" style={{ '--p': 0.31 } as CSSProperties} />
+            )}
+          </div>
+          <Field className="q-slider-row q-preview-field" label={ringSizeLabel} readout={`${cfg.orbSize} px`}>
             <Slider label={ringSizeLabel} min={ORB_SIZE.min} max={ORB_SIZE.max} step={2} value={cfg.orbSize} onValueChange={onOrbSize} />
           </Field>
           <Button variant="neutral" size="sm" onClick={() => onOrbSize(ORB_SIZE.default)}>
@@ -80,7 +88,7 @@ export function LookSection({
         <Button variant="neutral" size="sm" onClick={() => onAccent(DEFAULT_ACCENT)}>
           {t(locale, 'settings.look.resetEgdevRed')}
         </Button>
-        <Field className="q-choice-row" label={opacityLabel} readout={`${Math.round(cfg.opacity * 100)} %`}>
+        <Field className="q-slider-row" label={opacityLabel} readout={`${Math.round(cfg.opacity * 100)} %`}>
           <Slider label={opacityLabel} min={0.3} max={1} step={0.02} value={cfg.opacity} onValueChange={(v) => onLiveChange({ opacity: v })} />
         </Field>
         <Rows>
@@ -108,7 +116,7 @@ export function LookSection({
           onValueChange={(v) => onLiveChange({ dockEdge: v as AppConfig['dockEdge'] })}
         />
         <FieldMessage>{t(locale, 'settings.look.dragHint')}</FieldMessage>
-        <Field className="q-choice-row" label={dockPositionLabel} readout={`${Math.round(cfg.dockOffset * 100)} %`}>
+        <Field className="q-slider-row" label={dockPositionLabel} readout={`${Math.round(cfg.dockOffset * 100)} %`}>
           <Slider label={dockPositionLabel} min={0} max={1} step={0.01} value={cfg.dockOffset} onValueChange={(v) => onLiveChange({ dockOffset: v })} />
         </Field>
         <Rows>

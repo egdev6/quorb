@@ -71,10 +71,19 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
 .eg-gauge__logo .logo__art:has(.logo__tag) .logo__svg { height: 72%; }
 .eg-gauge__logo .logo__mono { font-size: calc(var(--size) * 0.26); }
 /* Vista previa de Ajustes con el Gauge del DS: el centro llega envuelto en eg-gauge-center
-   (inset 30%, igual que eg-gauge__logo); el tamaño sale de nuestra propia var --q-gauge-size. */
+   (inset 30% del pozo); con inset -5% sobre ese centro el logo queda a inset 28% del pozo,
+   igual que en main. El tamaño sale de nuestra propia var --q-gauge-size. */
+.q-gauge-logo.logo { position: absolute; inset: -5%; width: auto; height: auto; border-radius: 0; background: none; overflow: visible; }
+.q-gauge-logo .logo__art { width: 100%; height: 100%; }
+.q-gauge-logo .logo__svg { width: 100%; height: 100%; }
 .q-gauge-logo .logo__svg svg { height: 100%; }
 .q-gauge-logo .logo__art:has(.logo__tag) .logo__svg { height: 72%; }
 .q-gauge-logo .logo__mono { font-size: calc(var(--q-gauge-size, 56px) * 0.26); }
+/* TODO(egdev-design-system#677): anillos interiores compuestos a mano alrededor del Gauge
+   del DS (un solo arco). --w iguala el grosor del arco del DS (size/14); --gap es el de main. */
+.q-gauge-stack { position: relative; display: flex; flex: none; --w: calc(var(--q-gauge-size, 56px) / 14); --gap: 2px; }
+.q-gauge-stack .eg-gauge__ring.q-gauge-ring--2 { --c: var(--ring-2); inset: calc(var(--w) + var(--gap)); }
+.q-gauge-stack .eg-gauge__ring.q-gauge-ring--3 { --c: var(--ring-3); inset: calc((var(--w) + var(--gap)) * 2); }
 
 .strip .icon-btn { border-radius: var(--radius-full); color: var(--color-fg-muted); }
 .strip .icon-btn:hover { color: var(--color-fg-default); background: var(--color-action-primary-bg-default); }
@@ -278,11 +287,6 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 .q-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 24px; align-items: start; }
 .q-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; }
 
-/* egdev-design-system#668 (resuelto en DS 0.15.0): escala de fila token-backed sobre el
-   root-scoping class de Field, válida para cualquier layout; solo tipografía. */
-.q-choice-row .eg-label, .q-choice-row .eg-field-readout { font-size: var(--text-row-label); line-height: var(--text-row-label--line-height); font-weight: var(--text-row-label--font-weight); }
-.q-choice-row .eg-field-message { font-size: var(--text-row-description); line-height: var(--text-row-description--line-height); font-weight: var(--text-row-description--font-weight); }
-
 /* fila con interruptor: texto a la izquierda, switch a la derecha */
 .q-rows { display: flex; flex-direction: column; }
 .q-row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--color-border-subtle); }
@@ -378,20 +382,7 @@ button.q-provider { display: flex; flex-direction: column; width: 100%; font: in
 
 /* apariencia */
 .q-preview { display: flex; align-items: center; gap: 20px; }
-.q-preview > .eg-field { flex: 1; }
-.q-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-.q-swatch {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: var(--radius-full);
-  border: 2px solid transparent;
-  box-shadow: 0 0 0 1px var(--color-border-hairline-strong) inset;
-  cursor: pointer;
-}
-.q-swatch[aria-pressed='true'] { border-color: var(--color-fg-default); box-shadow: var(--shadow-focus); }
-.q-swatch--picker { position: relative; display: grid; place-items: center; overflow: hidden; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); color: #000; font-weight: 800; }
-.q-swatch--picker input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.q-preview > .q-preview-field { flex: 1; }
 .q-palette { display: flex; flex-wrap: wrap; gap: 12px; font: 12px var(--font-mono); color: var(--color-fg-muted); }
 .q-palette span { display: inline-flex; align-items: center; gap: 6px; }
 .q-palette i { width: 10px; height: 10px; border-radius: 50%; }
