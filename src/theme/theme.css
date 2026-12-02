@@ -240,8 +240,9 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 .q-brand__logo { width: 36px; height: 36px; flex: none; object-fit: contain; }
 .q-brand__name { display: block; font: 800 24px/1 var(--font-display); text-transform: uppercase; }
 .q-brand__ver { display: block; margin-top: 2px; font-size: 12px; color: var(--color-fg-muted); }
-/* El botón de plegar queda fuera de NavList (hueco DS #605): conserva el reset del <button> crudo. */
-/* El botón de plegar es un elemento nuestro (no lo pinta NavList): sin fondo en reposo, como las secciones de antes. */
+/* El botón de plegar es nuestro (no lo pinta NavList): conserva el reset del <button> crudo y, en
+   reposo, sin fondo, como las secciones de antes. TODO(egdev-design-system#676): retirar cuando el
+   DS publique el modo contraído del rail y Quorb lo adopte. */
 .q-settings__nav .q-nav-toggle { width: 100%; border: 0; background: none; text-align: left; }
 /* Campo con texto de ayuda o acción fuera de la descripción: el texto va debajo del control, no al lado. */
 .q-field-stack { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-2); min-width: 0; }
@@ -510,8 +511,10 @@ button.q-provider { display: flex; flex-direction: column; width: 100%; font: in
 .q-brand__text, .q-settings__nav .eg-menu__label { transition: opacity 220ms ease 80ms; }
 .q-settings[data-nav-collapsed] .q-brand__text,
 .q-settings[data-nav-collapsed] .q-settings__nav .eg-menu__label { opacity: 0; pointer-events: none; transition-delay: 0ms; transition-duration: 140ms; }
-/* NavList no tiene modo de solo icono: con el menú contraído las etiquetas se ocultan con
-   font-size 0 y los contadores no se muestran como puntos en la tira. */
+/* TODO(egdev-design-system#676): NavList no tiene modo de solo icono: con el menú contraído las
+   etiquetas se ocultan con font-size 0 y el contador de pendientes no se muestra como punto en la tira.
+   Retirar estas reglas y las de .eg-menu__label cuando el DS publique el modo contraído del rail
+   (tooltip por sección y contador como punto) y Quorb lo adopte. */
 .q-settings[data-nav-collapsed] .q-settings__nav .eg-nav-list button { font-size: 0; }
 .q-settings[data-nav-collapsed] .q-settings__nav .eg-nav-list svg { width: 20px; height: 20px; flex: none; }
 .q-nav-toggle { margin-top: auto; }

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, createContext, useContext, useId, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { Button, Field as DsField, Input, Link as DsLink, SectionPanel, Switch } from '@egdev/ui';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { t } from '../i18n';
@@ -42,7 +42,9 @@ export function Rows({ children }: { children: ReactNode }) {
 }
 
 /** `hint` is plain text, the DS contract. Rich content (code spans, buttons) goes in `aside`,
- *  rendered next to the field instead of inside its description. */
+ *  rendered next to the field instead of inside its description. The DS `Field` Slot preserves
+ *  child-first description ids, so the wrapper associates the aside with the control through
+ *  `aria-describedby`; the DS hint message (if any) stays associated too. */
 export function Field({
   label,
   hint,
@@ -58,19 +60,29 @@ export function Field({
   className?: string;
   children: ReactElement;
 }) {
+  const asideId = useId();
+  const childDescribedBy = aside ? (children.props as Record<string, string | undefined>)['aria-describedby'] : undefined;
+  const control = aside
+    ? cloneElement(children as ReactElement<Record<string, unknown>>, { 'aria-describedby': [childDescribedBy, asideId].filter(Boolean).join(' ') })
+    : children;
   const field = (
     <DsField label={label} hint={hint} readout={value} className={className}>
-      {children}
+      {control}
     </DsField>
   );
   if (!aside) return field;
   return (
     <div className="q-field-stack">
       {field}
-      <small className="eg-field__hint">{aside}</small>
+      <small className="eg-field__hint" id={asideId}>
+        {aside}
+      </small>
     </div>
   );
 }
+
+/** Estilo de la pista de un range del DS (--v = parte rellena). */
+export const rangeFill = (v: number, min: number, max: number) => ({ '--v': `${((v - min) / (max - min)) * 100}%` }) as CSSProperties;
 
 export function Link({ href, children }: { href: string; children: ReactNode }) {
   return (

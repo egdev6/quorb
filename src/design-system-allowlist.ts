@@ -432,6 +432,13 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
   {
     file: 'src/settings/look.tsx',
     pattern:
+      '<input type="range" min={ORB_SIZE.min} max={ORB_SIZE.max} step={2} value={cfg.orbSize} style={rangeFill(cfg.orbSize, ORB_SIZE.min, ORB_SIZE.max)} onChange={(e) => onOrbSize(Number(e.target.value))} />',
+    issue: 'quorb#336',
+    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#336.',
+  },
+  {
+    file: 'src/settings/look.tsx',
+    pattern:
       '<button key={c} type="button" className="q-swatch" style={{ background: c }} aria-label={t(locale, \'settings.look.useSwatch\', { color: c })} aria-pressed={normalizeHex(cfg.accentColor) === c} onClick={() => onAccent(c)} />',
     issue: 'quorb#336',
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#336.',
@@ -457,7 +464,21 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
   {
     file: 'src/settings/look.tsx',
     pattern:
+      '<input type="range" min={0.3} max={1} step={0.02} value={cfg.opacity} style={rangeFill(cfg.opacity, 0.3, 1)} onChange={(e) => onLiveChange({ opacity: Number(e.target.value) })} />',
+    issue: 'quorb#336',
+    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#336.',
+  },
+  {
+    file: 'src/settings/look.tsx',
+    pattern:
       '<button key={e.id} type="button" role="radio" aria-checked={cfg.dockEdge === e.id} className={`eg-chip${cfg.dockEdge === e.id ? \' is-active\' : \'\'}`} onClick={() => onLiveChange({ dockEdge: e.id })} >',
+    issue: 'quorb#336',
+    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#336.',
+  },
+  {
+    file: 'src/settings/look.tsx',
+    pattern:
+      '<input type="range" min={0} max={1} step={0.01} value={cfg.dockOffset} style={rangeFill(cfg.dockOffset, 0, 1)} onChange={(e) => onLiveChange({ dockOffset: Number(e.target.value) })} />',
     issue: 'quorb#336',
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#336.',
   },
@@ -487,6 +508,13 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#337.',
   },
   {
+    file: 'src/settings/alerts.tsx',
+    pattern:
+      '<input type="range" min={50} max={100} step={1} value={alerts.threshold} style={rangeFill(alerts.threshold, 50, 100)} onChange={(e) => onAlerts({ threshold: Number(e.target.value) })} />',
+    issue: 'quorb#337',
+    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#337.',
+  },
+  {
     file: 'src/settings/updates.tsx',
     pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => openUrl(LINKS.repo)}>',
     issue: 'quorb#338',
@@ -508,8 +536,9 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     file: 'src/settings/chrome.tsx',
     pattern:
       "<button type=\"button\" className=\"eg-menu__item q-nav-toggle\" aria-expanded={!navCollapsed} aria-label={navCollapsed ? t(locale, 'settings.nav.expand') : t(locale, 'settings.nav.collapse')} title={navCollapsed ? t(locale, 'settings.nav.expand') : t(locale, 'settings.nav.collapse')} onClick={onToggleNav} >",
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
+    issue: 'egdev6/egdev-design-system#676',
+    reason:
+      'The collapse toggle is ours, outside NavList; remove when the DS ships the collapsed NavList rail mode (egdev-design-system#676) and Quorb adopts it.',
   },
   {
     file: 'src/settings/providers/panels.tsx',

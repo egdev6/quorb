@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Slider } from '@egdev/ui';
 import { listen } from '@tauri-apps/api/event';
 import { currentMonitor } from '@tauri-apps/api/window';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
@@ -8,7 +7,7 @@ import { api } from '../lib/api';
 import { emailDefaults, emailReady, patchEmail, sendEmailTest } from '../lib/email';
 import { osFromUA } from '../lib/os-detect';
 import type { AlertMoment, AlertsConfig, AppConfig, Effect, EmailStatus, Locale, MediaSize, SecretStatus } from '../lib/types';
-import { Field, Rows, SecretInput, Section, Toggle } from './ui';
+import { Field, Rows, SecretInput, Section, Toggle, rangeFill } from './ui';
 
 const EFFECT_OPTIONS: { value: Effect; key: MessageKey }[] = [
   { value: 'confetti', key: 'settings.alerts.effectConfetti' },
@@ -256,19 +255,15 @@ export function AlertsSection({
         </Rows>
         <div className="q-moment">
           <h3>{t(locale, 'settings.alerts.exceededTitle')}</h3>
-          <Field
-            className="q-slider-row"
-            label={t(locale, 'settings.alerts.threshold')}
-            value={`${Math.round(alerts.threshold)} %`}
-            hint={t(locale, 'settings.alerts.thresholdHint')}
-          >
-            <Slider
-              label={t(locale, 'settings.alerts.threshold')}
+          <Field label={t(locale, 'settings.alerts.threshold')} value={`${Math.round(alerts.threshold)} %`} hint={t(locale, 'settings.alerts.thresholdHint')}>
+            <input
+              type="range"
               min={50}
               max={100}
               step={1}
               value={alerts.threshold}
-              onValueChange={(threshold) => onAlerts({ threshold })}
+              style={rangeFill(alerts.threshold, 50, 100)}
+              onChange={(e) => onAlerts({ threshold: Number(e.target.value) })}
             />
           </Field>
           <MomentEffect

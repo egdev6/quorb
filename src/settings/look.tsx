@@ -1,10 +1,9 @@
 import type { CSSProperties } from 'react';
-import { Slider } from '@egdev/ui';
 import { ProviderLogo } from '../components/ProviderLogo';
 import { t, type MessageKey } from '../i18n';
 import { ACCENT_PRESETS, DEFAULT_ACCENT, derivePalette, normalizeHex } from '../lib/palette';
 import { ORB_SIZE, type AppConfig, type Locale } from '../lib/types';
-import { Field, Rows, Section, Toggle } from './ui';
+import { Field, Rows, Section, Toggle, rangeFill } from './ui';
 
 const EDGES: { id: AppConfig['dockEdge']; key: MessageKey }[] = [
   { id: 'left', key: 'settings.look.edgeLeft' },
@@ -54,14 +53,21 @@ export function LookSection({
           <Field
             label={t(locale, 'settings.look.ringSize')}
             value={`${cfg.orbSize} px`}
-            className="q-slider-row"
             aside={
               <button type="button" className="q-link" onClick={() => onOrbSize(ORB_SIZE.default)}>
                 {t(locale, 'settings.look.resetSize', { size: ORB_SIZE.default })}
               </button>
             }
           >
-            <Slider label={t(locale, 'settings.look.ringSize')} min={ORB_SIZE.min} max={ORB_SIZE.max} step={2} value={cfg.orbSize} onValueChange={onOrbSize} />
+            <input
+              type="range"
+              min={ORB_SIZE.min}
+              max={ORB_SIZE.max}
+              step={2}
+              value={cfg.orbSize}
+              style={rangeFill(cfg.orbSize, ORB_SIZE.min, ORB_SIZE.max)}
+              onChange={(e) => onOrbSize(Number(e.target.value))}
+            />
           </Field>
         </div>
         <div className="eg-field">
@@ -99,14 +105,15 @@ export function LookSection({
             </button>
           </small>
         </div>
-        <Field className="q-slider-row" label={t(locale, 'settings.look.stripOpacity')} value={`${Math.round(cfg.opacity * 100)} %`}>
-          <Slider
-            label={t(locale, 'settings.look.stripOpacity')}
+        <Field label={t(locale, 'settings.look.stripOpacity')} value={`${Math.round(cfg.opacity * 100)} %`}>
+          <input
+            type="range"
             min={0.3}
             max={1}
             step={0.02}
             value={cfg.opacity}
-            onValueChange={(opacity) => onLiveChange({ opacity })}
+            style={rangeFill(cfg.opacity, 0.3, 1)}
+            onChange={(e) => onLiveChange({ opacity: Number(e.target.value) })}
           />
         </Field>
         <Rows>
@@ -147,14 +154,15 @@ export function LookSection({
           </div>
           <small className="eg-field__hint">{t(locale, 'settings.look.dragHint')}</small>
         </div>
-        <Field className="q-slider-row" label={t(locale, 'settings.look.dockPosition')} value={`${Math.round(cfg.dockOffset * 100)} %`}>
-          <Slider
-            label={t(locale, 'settings.look.dockPosition')}
+        <Field label={t(locale, 'settings.look.dockPosition')} value={`${Math.round(cfg.dockOffset * 100)} %`}>
+          <input
+            type="range"
             min={0}
             max={1}
             step={0.01}
             value={cfg.dockOffset}
-            onValueChange={(dockOffset) => onLiveChange({ dockOffset })}
+            style={rangeFill(cfg.dockOffset, 0, 1)}
+            onChange={(e) => onLiveChange({ dockOffset: Number(e.target.value) })}
           />
         </Field>
         <Rows>
