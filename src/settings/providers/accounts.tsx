@@ -152,12 +152,7 @@ export function AccountEditor({
                   <Input type="text" spellCheck={false} value={a.username} onChange={(e) => onChange({ username: e.target.value })} />
                 </Field>
                 <Field label={t(locale, 'settings.providers.planLabel')}>
-                  <Select
-                    aria-label={t(locale, 'settings.providers.planLabel')}
-                    options={copilotPlanOptions(locale)}
-                    value={a.plan || 'pro'}
-                    onValueChange={(v) => onChange({ plan: v })}
-                  />
+                  <Select options={copilotPlanOptions(locale)} value={a.plan || 'pro'} onValueChange={(v) => onChange({ plan: v })} />
                 </Field>
               </div>
               {a.plan === 'custom' && (
@@ -202,12 +197,7 @@ export function AccountEditor({
             <li data-done>
               <b>{t(locale, 'settings.providers.planLabel')}</b>
               <Field label={t(locale, 'settings.providers.planLabel')} hint={t(locale, 'settings.providers.accountEditor.nanPlanHint')}>
-                <Select
-                  aria-label={t(locale, 'settings.providers.planLabel')}
-                  options={nanPlanOptions()}
-                  value={a.plan || 'member'}
-                  onValueChange={(v) => onChange({ plan: v })}
-                />
+                <Select options={nanPlanOptions()} value={a.plan || 'member'} onValueChange={(v) => onChange({ plan: v })} />
               </Field>
             </li>
             {check}

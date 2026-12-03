@@ -558,7 +558,9 @@ describe('AccountEditor plan Select (DOM)', () => {
   ])('keeps the saved NaN plan %s selected (trigger shows %s)', (plan, label) => {
     const trigger = renderEditor('es', account('nan', { plan }));
     expect(trigger).not.toBeNull();
-    expect(trigger?.getAttribute('aria-label')).toBe('Plan');
+    // DS Field names the control via <label htmlFor> + id (no aria-label needed since #343).
+    const fieldLabel = container.querySelector(`label[for="${trigger?.id}"]`);
+    expect(fieldLabel?.textContent).toContain('Plan');
     expect(trigger?.textContent).toContain(label);
   });
 
