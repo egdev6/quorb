@@ -131,15 +131,15 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 - `npx biome ci` on the touched files → exit 0: 8 warnings, all pre-existing (the stale `biome-ignore` for `noLabelWithoutControl` was removed; the raw label does not trigger it in this shape).
 - `npm run ds:report` → overall 2.90 %, interactive 4.20 % (raw range markup back until #351/#347).
 - `npm run ui:screenshots` → exit 0, 18 vistas es/en, same toolchain as the local `main` baseline (`71c39d1`, rebuilt in `/tmp/quorb-main-shots`). `detail`, `locale`, `main`, `overlay` byte-identical to `main`; `settings-shortcuts`, `settings-updates`, `settings-providers` differ by ~5 px each vs the branch head (noise-level, no visual change expected: only a class rename and an inert comment touch them). Slider verification (the 16:31 point 1): at the pre-R5 head the four raw `<input type="range">` rendered with no DS track (no red fill rows detectable); after R5 the `.eg-field--range` red tracks reappear with the same x-extents as `main` in both locales (look: 524–810, ~543–1622, ~526–1970; alerts: 1338–1798; one 3 px gradient-edge rounding on the third track, row extents identical 420–2011). Residual view diffs vs `main` are the already-reviewed DS restyling (nav, SectionPanel, Switch, row type scale), which the maintainer said he reviews himself in CI.
-- `node scripts/i18n-inventory.mjs --check` → exit 0 on the working tree (no text changed). Per the R4 lesson, after the work-unit commit the header tree hash must be refreshed (`node scripts/i18n-inventory.mjs --ref HEAD --out docs/i18n-inventory.md`); deferred to the commit the user will authorize.
-- Uncommitted worktree state on `feat/333-ui-stack` (per the user's instruction, no commits yet): `src/settings/ui.tsx`, `src/settings/chrome.tsx`, `src/settings/ui-aside-a11y.test.tsx`, `src/settings/ui.tsx` tests, `src/design-system-allowlist.ts`, `src/theme/theme.css` and this document.
+- `node scripts/i18n-inventory.mjs --check` → exit 0 on the working tree (no text changed). After `f923f59`, `node scripts/i18n-inventory.mjs --ref HEAD --out docs/i18n-inventory.md` refreshed the header tree hash in the docs commit, per the R4 lesson.
+- Work-unit commit: `f923f59` `fix(settings): restore raw range row and register rich-aside and rail gaps` (the six files above, user-authorized in this session).
 - WebView2: pending — native Windows WebView2 visual acceptance cannot be exercised on Linux.
 
 
 
 ## Delivery
 
-- Three PR slices approved by the maintainer, in order: PR1 = T1 (`3b19a48`, PR #343), PR2 = T2 (PR #344), PR3 = T3 (PR #345). All three are open; none merged. The chain's head was pushed to `feat/333-ui` through `e1bf170` (CI green); re-review of #343 is pending. R5 (the maintainer's 2026-12-03 final checklist) is implemented in the worktree, uncommitted per the user's instruction; push and the PR-body edit follow the user's commit authorization.
+- Three PR slices approved by the maintainer, in order: PR1 = T1 (`3b19a48`, PR #343), PR2 = T2 (PR #344), PR3 = T3 (PR #345). All three are open; none merged. The chain's head was pushed to `feat/333-ui` through `e1bf170` (CI green); re-review of #343 is pending. R5 (the maintainer's 2026-12-03 final checklist) is committed (`f923f59` + the docs commit) and pushed to `feat/333-ui`; the PR body and the closing comment follow in the same authorized push round.
 
 ## Notes
 
