@@ -1,6 +1,10 @@
 mod channel;
 mod cli_process;
 mod codex_setup;
+// El marco del compositor (#314): los números que ve la persona, no los que ve
+// el sistema. Se compila en todos los sistemas; solo Linux tiene compositor.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod compositor;
 mod config;
 mod config_transaction;
 mod detail_geometry;
@@ -27,6 +31,13 @@ mod secrets;
 // módulo entero.
 mod shortcuts;
 mod uninstall;
+// La regla pura de visibilidad (#314): decide, en píxeles físicos, si el
+// rectángulo de la ventana cabe en algún monitor. Sin sistema operativo, sin
+// GDK y sin frames: son números.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod visibility;
+#[cfg(test)]
+mod visibility_test;
 // El módulo se compila también en Windows/macOS (el comando se invoca siempre),
 // pero allí sus piezas de Linux no se usan: sin avisos de código muerto.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
