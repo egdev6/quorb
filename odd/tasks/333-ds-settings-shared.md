@@ -22,8 +22,8 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 
 - [x] T1 | Migrate `src/settings/ui.tsx` to DS components where covered; remove corresponding allowlist entries in same commit; keep `InDrawer` branch behavior/markup as out-of-scope. Verify: ds:doctor, typecheck, tests, biome. Evidence below.
 - [x] T2 | Migrate `src/settings/chrome.tsx` to DS components where covered; remove migrated allowlist entries. Verify: ds:doctor, typecheck, tests, biome. Evidence below. *(Supersession note: `SettingsNav` is already migrated to `NavList` in the PR #343 base `0b84ef8` and stays untouched here; the collapse-toggle exception points to `#676`. DS #605 is resolved; PR #344 keeps zero `#605` entries and removes its six own chrome allowlist entries.)*
-- [ ] T3 | Migrate `src/Settings.tsx` remaining locale `<select>` and error block (`Notice tone="danger"`); verify no `eg-*`/raw select remain in scope. Verify: ds:doctor, typecheck, tests, biome.
-- [ ] T4 | Capture before/after screenshots es/en, ds:report, WebView2 check note, PR evidence. Verify: ui:screenshots artifacts, check outputs.
+- [x] T3 | Migrate `src/Settings.tsx` remaining locale `<select>` and error block (`Notice tone="danger"`); verify no `eg-*`/raw select remain in scope. Verify: ds:doctor, typecheck, tests, biome. Evidence below.
+- [x] T4 | Capture before/after screenshots es/en, ds:report, WebView2 check note, PR evidence. Verify: ui:screenshots artifacts, check outputs. Local checks passed; WebView2 validation is PENDING (not available in this Linux environment). Evidence below.
 - [x] R1 | Address the PR #343 maintainer review: restore the original `Section` markup (`ModuleCard` always renders a "Ready" badge and exposes no public prop to omit it), restore the `eg-field--range` readout label so the user accent still paints sliders, switch `Toggle` to `Field layout="choice-trailing"` with the switch on the right, and record the `hint` typing gap here instead of expanding the cast. The badge gap was escalated and published as [egdev-design-system#624](https://github.com/egdev6/egdev-design-system/issues/624). Verify: ds:doctor, typecheck, tests, biome, screenshots es/en, i18n inventory.
 - [x] R2 (PR #343) | Address the second PR #343 maintainer review: make the `choice-trailing` Field full width so the switch sits at the row end, restore Quorb's 15px/13px type sizes through a theme-scoped rule, register the `ModuleCard` badge gap with a TODO and issue-backed allowlist entry, and refresh this evidence. Verify: ds:doctor --fail-on-pending, typecheck, tests, biome, i18n inventory, screenshots es/en.
 - [x] R2 (PR #344) | Address PR #344 maintainer review on `chrome.tsx`: restore baseline `SettingsHeadTitles` markup because `SectionHeader` cannot reproduce Quorb spacing under its public className contract; keep DS `Switch` but restore baseline autostart typography/click target with `eg-check` + `useId()` + `<label htmlFor>`; make `AutostartNotice` show `summary={error}` with unread detail in children; convert `DesktopSessionNotice` children to inline content inside `Notice` and add explicit `role="status"`; add focused SSR regressions. Verify: ds:doctor, typecheck, tests, biome, ds:report, ui:screenshots vs `/tmp/opencode/333-before`, DOM checks, i18n inventory.
@@ -143,8 +143,8 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 
 ## Delivery
 
-- Three PR slices approved by the maintainer, in order: PR1 = #343 (head `0b84ef8`, CI 8/8 SUCCESS, closed in code), PR2 = #344 (this branch, `feat/333-chrome` rebased onto `0b84ef8`), PR3 = #345 (rebases onto the final #344 head). All three are open; none merged. #344 carries every PR #343 change via the rebase.
-- Slice boundary: the whole-branch diff against `origin/main` (~855 authored lines) includes the inherited #343 chain; the reviewable #344 slice is the diff against its base `0b84ef8` (`git diff --stat 0b84ef8...HEAD`), and the PR body's review budget must be recalculated against that base, not `main`.
+- Three PR slices approved by the maintainer, in order: PR1 = #343 (head `0b84ef8`, CI 8/8 SUCCESS, closed in code), PR2 = #344 (head `0d96623`, CI 8/8 SUCCESS, visual acceptance recorded), PR3 = #345 (branch `feat/333-final`, rebased onto `0d96623`; slice = `git diff --stat 0d96623...HEAD` plus the evidence/inventory commits below). All three are open; none merged. #345 carries every #343 and #344 change via the base.
+- Slice boundary: the whole-branch diff against `origin/main` includes the inherited #343/#344 chains; the reviewable #345 slice is the diff against its base `0d96623`, and the PR body's review budget must be recalculated against that base, not `main`.
 
 ### R3 (PR #344) header autostart switch position
 
@@ -156,6 +156,22 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 - Size residual resolved: DS 0.15.0 exposes `Switch size="lg"` (`w-11` = 35.75px with the app's 13px root font, matching the ~36px native input on `main`); the previous ~24px measurement was the 0.12.2 `md` default and no longer applies. No DS internals are selected.
 - `ds:doctor` in this worktree reports DS015 because `node_modules` is a symlink to the main checkout (packages resolve outside the project). Not a code finding; the main checkout passes with 0 errors. Re-run from a real install before publishing.
 - Commit: see the work-unit commit that carries this entry.
+
+### R4 (PR #344) final review fix: own class and public-interface tests
+
+- Maintainer review 2026-12-03 21:04/21:10 (visual acceptance of the header; two code changes requested): the handwritten `<span className="eg-check">` must become a project class because the guard only checks `button`/`input`/`a`/`label`, and the regression tests must not depend on DS internals.
+- Applied fix: `AutostartSwitch` renders `<span className="q-autostart">`; `theme.css` adds the `.q-autostart` layout rule in tokens (inline-flex, `gap: var(--space-2)`, `min-height: 36px`, `color: var(--color-fg-secondary)`, cursor) and the #668 row-scale rule is repointed to `.q-autostart .eg-label` (same selector shape as `.q-choice-row`).
+- Tests: `Settings-providers-i18n.test.tsx` now asserts the switch through its public interface only: `role="switch"`, `aria-checked`, label `for` → switch `id`, and label before switch. The `class="eg-check"` and `eg-switch[^>]*\bw-11\b` assertions were removed; the size is validated in the screenshots.
+- Local checks (Node 24.15.0): `ds:doctor --fail-on-pending` 0 errors/0 warnings/3 skipped; `typecheck` OK; `npm test` 87 files / 1309 Vitest + 392 `node --test` pass; `biome ci` 0 errors (227 pre-existing warnings); `ui:screenshots` 18 captures, no visual diff against the committed baseline; `i18n-inventory --check` exit 0.
+- Commits: `9c166a7` (fix) + `0d96623` (inventory). CI 8/8 SUCCESS on `0d96623`.
+
+### R5 (PR #345) rebased onto the final PR #344 head
+
+- Base: PR #344 head `0d96623` (CI-validated). The branch previously stacked on the pre-rebase #344 history; the duplicated old-stack commits were dropped because the final #344/#343 work lives in the base.
+- Source commit: `6a32e06` `refactor(settings): migrate locale selector and error notice to @egdev/ui` cherry-picked as `3527bf3`. Verified: `git diff --name-only 0d96623 HEAD -- src src-tauri` → only `src/Settings.tsx` (+13/−9); `git diff c02bb85 HEAD -- src/Settings.tsx` → empty, so the T3 result is identical to the previously reviewed head.
+- Local checks (Node 24.15.0, head after the evidence commit): `ds:doctor --fail-on-pending` 0 errors/0 warnings/3 skipped; `typecheck` OK; `npm test` 87 files / 1309 Vitest + 392 `node --test` pass; `biome ci` 0 errors (227 pre-existing warnings, 33 infos); `ds:report` overall 6.07%, interactive 10.08%; `src/Settings.tsx` 6.25% overall / 100.00% interactive (DS 2 [1], raw interactive 0).
+- `ui:screenshots` → 18 captures, manifest sha256 `ee766347858d779b2d824269e445bce5bb505b83ee7990f1d41f7d22f4273059`, no diff against the committed baseline. WebView2: PENDING (not exercised in this Linux environment).
+- Scope: `src/Settings.tsx` has no `<select>` and no `eg-*`/`eg-field`/`eg-notice` class; the DS derives `role="alert"` from `tone="danger"`. No allowlist entries existed for this file.
 
 ## Notes
 
