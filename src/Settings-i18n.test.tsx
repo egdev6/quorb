@@ -5,7 +5,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { AlertsConfig, AppConfig, ShortcutsConfig } from './lib/types';
-import { AlertsSection, LookSection, ProjectSection, SecretInput, ShortcutsSection, UpdatesSection } from './Settings';
+import { AlertsSection, LanguageSection, LookSection, ProjectSection, SecretInput, ShortcutsSection, UpdatesSection } from './Settings';
 
 // `UpdatesSection` lee el modo real del updater (Tauri) en un efecto, que SSR no
 // ejecuta: se simula para poder renderizar sus dos ramas de forma determinista.
@@ -439,5 +439,29 @@ describe('SecretInput, shared primitive (SSR, i18n)', () => {
     expect(en).toContain('Paste the key here');
     expect(en).toContain('Save');
     expect(en, 'sobra el placeholder español en en').not.toContain('Pega aquí la key');
+  });
+});
+
+describe('LanguageSection (SSR, aviso de guardado)', () => {
+  it('announces the save error with role alert, its title and the detail', () => {
+    const html = renderToStaticMarkup(<LanguageSection locale="es" error="la escritura falló" onChange={noop} />);
+    expect(html).toContain('Se aplica al momento en todas las ventanas.');
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('No se pudo guardar el idioma');
+    expect(html).toContain('la escritura falló');
+  });
+
+  it('renders no notice when there is no error', () => {
+    const html = renderToStaticMarkup(<LanguageSection locale="es" error={null} onChange={noop} />);
+    expect(html).toContain('Idioma');
+    expect(html).not.toContain('role="alert"');
+    expect(html).not.toContain('No se pudo guardar el idioma');
+  });
+
+  it('keeps the notice in the active locale', () => {
+    const html = renderToStaticMarkup(<LanguageSection locale="en" error="write failed" onChange={noop} />);
+    expect(html).toContain('Could not save the language');
+    expect(html).toContain('write failed');
+    expect(html, 'sobra el aviso español en en').not.toContain('No se pudo guardar el idioma');
   });
 });
