@@ -70,11 +70,11 @@ export function AutostartSwitch({
 }) {
   // Markup de Quorb (cabecera `q-head`): arriba a la derecha, junto al título. Sin `Field`,
   // que ocupa una fila propia a todo el ancho y empuja las tarjetas hacia abajo. La etiqueta
-  // es el `Label` del DS (DS040) y toma la escala de fila #668 vía `.q-head .eg-check .eg-label`
-  // en theme.css (15px/500, como `.q-choice-row`).
+  // es el `Label` del DS (DS040); la disposición (alineación, separación y color) vive en
+  // la clase propia `q-autostart` de theme.css y la escala de fila #668 vía `.q-autostart .eg-label`.
   const id = useId();
   return (
-    <span className="eg-check">
+    <span className="q-autostart">
       <Label htmlFor={id} variant="choice">
         {t(locale, 'settings.shell.autostart')}
       </Label>
