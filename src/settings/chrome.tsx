@@ -1,4 +1,5 @@
-import { NavList, type IconName } from '@egdev/ui';
+import { useId } from 'react';
+import { Button, Label, NavList, Notice, Switch, type IconName } from '@egdev/ui';
 import quorbLogo from '../assets/quorb-logo.png';
 import { t } from '../i18n';
 import { desktopCompatRows } from '../lib/desktop-compat';
@@ -40,17 +41,17 @@ export function SettingsFoot({
         {saved}
       </span>
       {variant === 'drawer' ? (
-        <button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={onClose}>
+        <Button type="button" variant="neutral" size="sm" onClick={onClose}>
           {t(locale, 'settings.shell.done')}
-        </button>
+        </Button>
       ) : (
-        <button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={onClose}>
+        <Button type="button" variant="neutral" size="sm" onClick={onClose}>
           {t(locale, 'settings.shell.close')}
-        </button>
+        </Button>
       )}
-      <button type="button" className="eg-btn eg-btn--primary eg-btn--sm" onClick={onSave} disabled={!dirty || saving}>
+      <Button type="button" variant="primary" size="sm" onClick={onSave} disabled={!dirty || saving}>
         {saving ? t(locale, 'settings.shell.saving') : t(locale, 'settings.shell.saveChanges')}
-      </button>
+      </Button>
     </footer>
   );
 }
@@ -67,10 +68,18 @@ export function AutostartSwitch({
   disabled: boolean;
   onChange: (v: boolean) => void;
 }) {
+  // Markup de Quorb (cabecera `q-head`): arriba a la derecha, junto al título. Sin `Field`,
+  // que ocupa una fila propia a todo el ancho y empuja las tarjetas hacia abajo. La etiqueta
+  // es el `Label` del DS (DS040); la disposición (alineación, separación y color) vive en
+  // la clase propia `q-autostart` de theme.css y la escala de fila #668 vía `.q-autostart .eg-label`.
+  const id = useId();
   return (
-    <label className="eg-check eg-check--switch">
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} /> {t(locale, 'settings.shell.autostart')}
-    </label>
+    <span className="q-autostart">
+      <Label htmlFor={id} variant="choice">
+        {t(locale, 'settings.shell.autostart')}
+      </Label>
+      <Switch id={id} size="lg" checked={checked} disabled={disabled} onCheckedChange={onChange} />
+    </span>
   );
 }
 
@@ -89,43 +98,42 @@ export function AutostartNotice({
   onRetry: () => void;
 }) {
   return (
-    <div className="eg-notice eg-notice--warning eg-notice--sm" role="alert">
-      <span className="eg-notice__text">
-        {unread ? t(locale, 'settings.shell.autostartReadError') : ''}
-        {error}
-      </span>
-      {unread && (
-        <span className="eg-notice__actions">
-          <button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" disabled={busy} onClick={onRetry}>
+    // Keep the assertive announcement: a warning Notice otherwise derives role="status".
+    <Notice
+      role="alert"
+      tone="warning"
+      size="sm"
+      summary={error}
+      actions={
+        unread ? (
+          <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={onRetry}>
             {t(locale, 'settings.common.retry')}
-          </button>
-        </span>
-      )}
-    </div>
+          </Button>
+        ) : undefined
+      }
+    >
+      {unread ? t(locale, 'settings.shell.autostartReadError') : null}
+    </Notice>
   );
 }
 
 /** Bloque informativo «Sesión de escritorio» (solo Linux). */
 export function DesktopSessionNotice({ locale, wmInfo }: { locale: Locale; wmInfo: WindowManagerInfo }) {
+  const session = wmInfo.isWayland ? 'Wayland' : (wmInfo.xdgSessionType ?? 'X11');
+  const summary = `${t(locale, 'settings.shell.desktopSession', { session })}${wmInfo.desktopSession ? ` · ${wmInfo.desktopSession}` : ''}`;
   return (
-    <div className="eg-notice eg-notice--sm" role="status">
-      <span className="eg-notice__text">
-        <strong>
-          {t(locale, 'settings.shell.desktopSession', { session: wmInfo.isWayland ? 'Wayland' : (wmInfo.xdgSessionType ?? 'X11') })}
-          {wmInfo.desktopSession ? ` · ${wmInfo.desktopSession}` : ''}
-        </strong>
-      </span>
-      <p className="eg-notice__text">{wmInfo.recommendation}</p>
-      <ul style={{ margin: 0, paddingLeft: '1.2em' }}>
-        {desktopCompatRows(wmInfo.surfaces, locale).map((row) => (
-          <li key={row.label}>
-            <strong>{row.label}</strong> ·{' '}
-            {row.state === 'limited' ? <em>{t(locale, 'settings.shell.surfaceLimited')}</em> : <em>{t(locale, 'settings.shell.surfaceUnlimited')}</em>}{' '}
-            {row.note}
-          </li>
-        ))}
-      </ul>
-    </div>
+    <Notice size="sm" role="status" summary={summary}>
+      <span>{wmInfo.recommendation}</span>
+      {desktopCompatRows(wmInfo.surfaces, locale).map((row) => (
+        <span key={row.label}>
+          {' · '}
+          <strong>{row.label}</strong>
+          {' · '}
+          {row.state === 'limited' ? <em>{t(locale, 'settings.shell.surfaceLimited')}</em> : <em>{t(locale, 'settings.shell.surfaceUnlimited')}</em>}
+          {row.note ? ` ${row.note}` : ''}
+        </span>
+      ))}
+    </Notice>
   );
 }
 

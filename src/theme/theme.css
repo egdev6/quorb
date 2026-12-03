@@ -277,8 +277,18 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 .q-rows { display: flex; flex-direction: column; }
 .q-row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--color-border-subtle); }
 .q-rows > .q-row:first-child { border-top: 0; padding-top: 0; }
+/* Interruptor «Arrancar al iniciar sesión» de la cabecera: misma disposición que aporta
+   `.eg-check` (alineación, separación, color) sin depender de internals del DS. */
+.q-autostart {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  color: var(--color-fg-secondary);
+  cursor: pointer;
+}
 /* Filas de Ajustes (interruptor y slider): escala de texto de fila del DS, solo tipografía (#668). */
-.q-choice-row .eg-label, .q-slider-row .eg-label, .q-slider-row .eg-field-readout {
+.q-choice-row .eg-label, .q-slider-row .eg-label, .q-slider-row .eg-field-readout, .q-autostart .eg-label {
   font-size: var(--text-row-label);
   line-height: var(--text-row-label--line-height);
   font-weight: var(--text-row-label--font-weight);
