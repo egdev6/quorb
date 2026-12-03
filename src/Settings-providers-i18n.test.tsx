@@ -345,6 +345,8 @@ describe('Save bar, unsaved changes and global notices (SSR, i18n)', () => {
     expect(autostartHtml).toContain(`id="${labelFor}"`);
     expect(autostartHtml.indexOf('Arrancar al iniciar sesión')).toBeLessThan(autostartHtml.indexOf('role="switch"'));
     expect(autostartHtml).toContain('aria-checked="true"');
+    // Switch size="lg": the DS maps sizes to geometry classes, not a data attribute.
+    expect(autostartHtml).toMatch(/eg-switch[^>]*\bw-11\b/);
     const unread = renderToStaticMarkup(<AutostartNotice locale="es" error="fallo" unread busy={false} onRetry={noop} />);
     expectAll(unread, ['No se pudo leer «Arrancar al iniciar sesión»: ', 'fallo', 'Reintentar'], 'es');
     expect(unread.indexOf('fallo')).toBeLessThan(unread.indexOf('No se pudo leer'));
