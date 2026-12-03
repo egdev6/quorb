@@ -26,11 +26,11 @@ import { createCodexInstallController } from './lib/codex-install';
 import { detectWindowManager, type WindowManagerInfo } from './lib/wm-detect';
 import { osFromUA } from './lib/os-detect';
 import { showDesktopCompat } from './lib/desktop-compat';
-import { t } from './i18n';
 import { changeLocale as applyLocaleChange, useLocale } from './i18n/use-locale';
 
 import { AlertsSection } from './settings/alerts';
 import { AutostartNotice, AutostartSwitch, DesktopSessionNotice, SettingsFoot, SettingsHeadTitles, SettingsNav } from './settings/chrome';
+import { LanguageSection } from './settings/language';
 import { LookSection } from './settings/look';
 import { loadSection, type PageId } from './settings/pages';
 import { AccountEditor, AccountsBar } from './settings/providers/accounts';
@@ -50,7 +50,7 @@ import {
   ZaiPanel,
 } from './settings/providers/panels';
 import { ShortcutsSection } from './settings/shortcuts';
-import { Field, InDrawer, Section } from './settings/ui';
+import { InDrawer } from './settings/ui';
 import { ProjectSection, UpdatesSection } from './settings/updates';
 
 export function Settings() {
@@ -678,21 +678,7 @@ export function Settings() {
                 onRetry={() => void liveRef.current?.retry()}
               />
 
-              <Section title={t(locale, 'settings.language.title')}>
-                <Field label={t(locale, 'settings.language.label')} hint={t(locale, 'settings.language.hint')}>
-                  <select value={locale} onChange={(e) => changeLocale(e.target.value as Locale)}>
-                    {/* Las opciones se etiquetan siempre en su propia lengua. */}
-                    <option value="es">Español</option>
-                    <option value="en">English</option>
-                  </select>
-                </Field>
-                {localeError && (
-                  <div className="eg-field" role="alert">
-                    <span className="eg-field__label">{t(locale, 'settings.language.error')}</span>
-                    <small className="eg-field__hint">{localeError}</small>
-                  </div>
-                )}
-              </Section>
+              <LanguageSection locale={locale} error={localeError} onChange={changeLocale} />
             </div>
           )}
 
@@ -736,6 +722,7 @@ export function Settings() {
 
 export { SecretInput } from './settings/ui';
 export { SettingsFoot, AutostartSwitch, AutostartNotice, DesktopSessionNotice, SettingsHeadTitles, SettingsNav } from './settings/chrome';
+export { LanguageSection } from './settings/language';
 export { LookSection } from './settings/look';
 export { MomentEffect, EmailStatusLine, AlertsSection } from './settings/alerts';
 export { ShortcutRow, ShortcutNotices, ShortcutsSection } from './settings/shortcuts';
