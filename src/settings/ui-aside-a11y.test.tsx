@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { Field } from './ui';
 
 const asideIdOf = (html: string): string | undefined => html.match(/<small\b[^>]*\bid="([^"]+)"/)?.[1];
+const hintIdOf = (html: string): string | undefined => html.match(/<p\b(?=[^>]*eg-field-message)(?=[^>]*\bid="([^"]+)")/)?.[1];
 const describedByOf = (html: string): string[] | undefined => html.match(/aria-describedby="([^"]*)"/)?.[1]?.split(/\s+/);
 
 describe('Field aside association', () => {
@@ -32,8 +33,12 @@ describe('Field aside association', () => {
     );
     const asideId = asideIdOf(html);
     const describedBy = describedByOf(html);
+    const hintId = hintIdOf(html);
     expect(asideId).toBeDefined();
     expect(describedBy, 'hint y aside deben quedar ambos asociados').toContain(asideId);
     expect(describedBy).toHaveLength(2);
+    expect(hintId, 'el mensaje del DS debe llevar id').toBeDefined();
+    expect(describedBy?.[1], 'el segundo id debe ser el del hint').toBe(hintId);
+    expect(describedBy?.[0], 'el primer id debe ser el del aside').toBe(asideId);
   });
 });

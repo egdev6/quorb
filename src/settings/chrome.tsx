@@ -200,7 +200,7 @@ export function SettingsNav({
           <path d="M3 4h18v16H3zM9 4v16" />
           <path d={navCollapsed ? 'm13 10 2 2-2 2' : 'm15 10-2 2 2 2'} />
         </svg>
-        <span className="eg-menu__label">{t(locale, 'settings.nav.collapseShort')}</span>
+        <span className="q-nav-toggle__label">{t(locale, 'settings.nav.collapseShort')}</span>
       </button>
     </aside>
   );

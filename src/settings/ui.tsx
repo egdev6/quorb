@@ -12,6 +12,8 @@ export const InDrawer = createContext(false);
 export function Section({ title, kicker, id, children }: { title: string; kicker?: string; id?: string; children: ReactNode }) {
   const inDrawer = useContext(InDrawer);
   if (inDrawer) {
+    // TODO(quorb#355): the drawer kicker keeps the hand-written DS eyebrow class because SectionPanel
+    // is a card and the drawer already renders its own header. Migrate in quorb#355 and drop this markup.
     return (
       <div className="q-drawer__section" id={id}>
         {kicker && <p className="eg-eyebrow">{kicker}</p>}
@@ -65,19 +67,30 @@ export function Field({
   const control = aside
     ? cloneElement(children as ReactElement<Record<string, unknown>>, { 'aria-describedby': [childDescribedBy, asideId].filter(Boolean).join(' ') })
     : children;
-  const field = (
-    <DsField label={label} hint={hint} readout={value} className={className}>
-      {control}
-    </DsField>
-  );
+  // Raw range row (look/alerts sliders, quorb#336/quorb#337): legacy DS composition the vendored CSS
+  // still styles (rail, fill via --v). Remove when #351/#347 migrate the sliders to the DS `Slider`.
+  const field =
+    value !== undefined ? (
+      <label className="eg-field eg-field--range">
+        <span className="eg-field__label">
+          {label}
+          <output>{value}</output>
+        </span>
+        {control}
+        {hint && <small className="eg-field__hint">{hint}</small>}
+      </label>
+    ) : (
+      <DsField label={label} hint={hint} className={className}>
+        {control}
+      </DsField>
+    );
   if (!aside) return field;
+  // TODO(egdev-design-system#682): FieldMessage.children is `string` in 0.15.0, so rich secondary
+  // text (code, links, the reset button) stays in this own-class small with the description treatment.
   return (
     <div className="q-field-stack">
       {field}
-      {/* TODO(egdev-design-system#TBD-rich-field-hint): `FieldMessage.children` es `string` en 0.15.0,
-          así que el texto secundario rico (código, links, botón de restablecer) sigue en esta clase
-          manuscrita. Retirar cuando el DS cubra texto secundario rico con tratamiento de descripción. */}
-      <small className="eg-field__hint" id={asideId}>
+      <small className="q-field-aside" id={asideId}>
         {aside}
       </small>
     </div>

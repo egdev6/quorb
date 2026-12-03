@@ -275,7 +275,7 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 
 /* fila con interruptor: texto a la izquierda, switch a la derecha */
 .q-rows { display: flex; flex-direction: column; }
-.q-row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--color-border-subtle); cursor: pointer; }
+.q-row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--color-border-subtle); }
 .q-rows > .q-row:first-child { border-top: 0; padding-top: 0; }
 /* Filas de Ajustes (interruptor y slider): escala de texto de fila del DS, solo tipografía (#668). */
 .q-choice-row .eg-label, .q-slider-row .eg-label, .q-slider-row .eg-field-readout {
@@ -287,6 +287,15 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
   font-size: var(--text-row-description);
   line-height: var(--text-row-description--line-height);
   font-weight: var(--text-row-description--font-weight);
+}
+/* TODO(egdev-design-system#682): FieldMessage.children es `string` en 0.15, así que el texto
+   secundario rico junto a un campo (código, links, botón de restablecer) usa clase propia con el
+   tratamiento de descripción. Retirar cuando el DS publique el componente (#682) y Quorb lo adopte. */
+.q-field-aside {
+  font-size: var(--text-row-description);
+  line-height: var(--text-row-description--line-height);
+  font-weight: var(--text-row-description--font-weight);
+  color: var(--color-fg-muted);
 }
 .q-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -504,19 +513,21 @@ button.q-provider { display: flex; flex-direction: column; width: 100%; font: in
 .q-settings[data-nav-collapsed] { --nav-w: 76px; }
 .q-settings__nav { overflow-x: hidden; }
 .q-brand { white-space: nowrap; }
-.q-brand__text, .q-settings__nav .eg-menu__label { transition: opacity 220ms ease 80ms; }
+.q-brand__text, .q-settings__nav .q-nav-toggle__label { transition: opacity 220ms ease 80ms; }
 .q-settings[data-nav-collapsed] .q-brand__text,
-.q-settings[data-nav-collapsed] .q-settings__nav .eg-menu__label { opacity: 0; pointer-events: none; transition-delay: 0ms; transition-duration: 140ms; }
+.q-settings[data-nav-collapsed] .q-settings__nav .q-nav-toggle__label { opacity: 0; pointer-events: none; transition-delay: 0ms; transition-duration: 140ms; }
 /* TODO(egdev-design-system#676): NavList no tiene modo de solo icono: con el menú contraído las
    etiquetas se ocultan con font-size 0 y el contador de pendientes no se muestra como punto en la tira.
-   Retirar estas reglas y las de .eg-menu__label cuando el DS publique el modo contraído del rail
+   También dependen de la estructura interna de NavList las reglas de ventana estrecha del bloque
+   @media (max-width: 760px) (`.q-settings__nav .eg-nav-list > ul` y `.q-settings__nav .eg-nav-list li`).
+   Retirar estas reglas y las de .q-nav-toggle__label cuando el DS publique el modo contraído del rail
    (tooltip por sección y contador como punto) y Quorb lo adopte. */
 .q-settings[data-nav-collapsed] .q-settings__nav .eg-nav-list button { font-size: 0; }
 .q-settings[data-nav-collapsed] .q-settings__nav .eg-nav-list svg { width: 20px; height: 20px; flex: none; }
 .q-nav-toggle { margin-top: auto; }
 /* El color de hover y foco del DS (.eg-menu__item:hover) tiene más especificidad que el color en reposo. */
 .q-nav-toggle:not(:hover, :focus-visible, .is-hover) { color: var(--color-fg-muted); }
-@media (prefers-reduced-motion: reduce) { .q-settings, .q-brand__text, .q-settings__nav .eg-menu__label { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .q-settings, .q-brand__text, .q-settings__nav .q-nav-toggle__label { transition: none; } }
 @media (max-width: 760px) {
   .q-settings, .q-settings[data-nav-collapsed] { --nav-w: 0px; }
   .q-nav-toggle { display: none; }
