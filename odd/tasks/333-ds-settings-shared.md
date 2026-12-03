@@ -144,6 +144,7 @@ Migrate shared Settings shell pieces to `@egdev/ui` / DS patterns, removing `eg-
 ## Delivery
 
 - Three PR slices approved by the maintainer, in order: PR1 = #343 (head `0b84ef8`, CI 8/8 SUCCESS, closed in code), PR2 = #344 (this branch, `feat/333-chrome` rebased onto `0b84ef8`), PR3 = #345 (rebases onto the final #344 head). All three are open; none merged. #344 carries every PR #343 change via the rebase.
+- Slice boundary: the whole-branch diff against `origin/main` (~855 authored lines) includes the inherited #343 chain; the reviewable #344 slice is the diff against its base `0b84ef8` (`git diff --stat 0b84ef8...HEAD`), and the PR body's review budget must be recalculated against that base, not `main`.
 
 ### R3 (PR #344) header autostart switch position
 
