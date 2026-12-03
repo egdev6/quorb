@@ -79,7 +79,7 @@ describe('destructive button variants', () => {
   });
 
   // DS Button has no destructive variant; the migrated removals use the quiet neutral treatment (precedent: #343).
-  it.each(['Desconectar', 'Eliminar esta cuenta'])('uses the DS neutral variant for %s', (label) => {
+  it.each(['Desconectar', 'Desconectar 9Router', 'Eliminar esta cuenta'])('uses the DS neutral variant for %s', (label) => {
     const matches = settings.get(label);
     expect(matches).toHaveLength(1);
     expect(matches?.[0].split(/\s+/)).toContain('eg-btn--neutral');

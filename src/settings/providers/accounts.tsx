@@ -371,8 +371,8 @@ export function AccountsBar({
 }) {
   return (
     <div className="q-accounts">
-      {/* TODO(egdev-design-system): Tabs del DS exige `content` por pestaña; migrar aquí
-          requiere mover el editor al panel de Settings.tsx (cadena #343-345). */}
+      {/* TODO(quorb#356): Tabs del DS exige `content` por pestaña; migrar aquí requiere
+          reestructurar el editor de cuentas en el panel de Settings.tsx (quorb#356). */}
       <div className="eg-tabs eg-tabs--sm" role="tablist" aria-label={t(locale, 'settings.providers.accountsAria')}>
         {[{ id: tab as string, label: t(locale, 'settings.providers.mainAccount') }, ...accounts].map((a) => (
           <button key={a.id} type="button" role="tab" className="eg-tabs__item" aria-selected={selectedId === a.id} onClick={() => onSelect(a.id)}>

@@ -557,7 +557,6 @@ button.q-provider { display: flex; flex-direction: column; width: 100%; font: in
 /* Falta el CLI de login: aviso con la orden para instalarlo */
 /* display:flex restaurado: en main lo aportaba el eg-notice co-ubicado; tras migrar a <Notice> el wrapper es un div plano. */
 .q-cli { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
-.q-cli .eg-notice__text { flex: none; }
 .q-steps .q-cli { margin-top: 6px; }
 .q-cli__cmd { display: flex; align-items: center; gap: 8px; }
 .q-cli__cmd code { flex: 1; min-width: 0; padding: 6px 10px; border-radius: var(--radius-md); background: var(--color-surface-0); box-shadow: var(--shadow-well); font-size: 13px; overflow-x: auto; white-space: nowrap; user-select: all; }

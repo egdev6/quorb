@@ -201,8 +201,8 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
   {
     file: 'src/settings/providers/accounts.tsx',
     pattern: '<button key={a.id} type="button" role="tab" className="eg-tabs__item" aria-selected={selectedId === a.id} onClick={() => onSelect(a.id)}>',
-    issue: 'quorb#335',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#335.',
+    issue: 'quorb#356',
+    reason: 'AccountsBar keeps the raw eg-tabs strip until the DS Tabs restructure tracked in quorb#356 (needs per-tab content panels, owned outside #335).',
   },
   },
   {
