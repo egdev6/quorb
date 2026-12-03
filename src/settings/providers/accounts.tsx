@@ -156,7 +156,7 @@ export function AccountEditor({
                 label={t(locale, 'settings.providers.accountEditor.githubTokenLabel')}
                 configured={has('github_token')}
                 onSaved={onSecrets}
-                hint={
+                aside={
                   <>
                     {t(locale, 'settings.providers.accountEditor.githubTokenCreateIn')} <Link href={LINKS.githubToken}>GitHub › Fine-grained tokens</Link>{' '}
                     {t(locale, 'settings.providers.accountEditor.githubTokenPermission')}
@@ -207,7 +207,7 @@ export function AccountEditor({
                 label={t(locale, 'settings.providers.apiKey')}
                 configured={has('openrouter_api_key')}
                 onSaved={onSecrets}
-                hint={
+                aside={
                   <>
                     {t(locale, 'settings.providers.accountEditor.openrouterHint')} <Link href={LINKS.openrouterKeys}>openrouter.ai › Keys</Link>
                   </>
@@ -228,7 +228,7 @@ export function AccountEditor({
                 label={t(locale, 'settings.providers.apiKey')}
                 configured={has('zai_api_key')}
                 onSaved={onSecrets}
-                hint={
+                aside={
                   <>
                     {t(locale, 'settings.providers.accountEditor.createIn')} <Link href={LINKS.zaiKeys}>z.ai › API Keys</Link>.
                   </>
@@ -249,7 +249,7 @@ export function AccountEditor({
                 label={t(locale, 'settings.providers.accountEditor.apiKeyOf', { name: 'OpenCode Go' })}
                 configured={has('opencode_go_api_key')}
                 onSaved={onSecrets}
-                hint={
+                aside={
                   <>
                     {t(locale, 'settings.providers.accountEditor.createIn')} <Link href={LINKS.opencodeConsole}>OpenCode › Console</Link>.
                   </>
@@ -270,7 +270,7 @@ export function AccountEditor({
                 label={t(locale, 'settings.providers.accountEditor.adminKey')}
                 configured={has(adminKey)}
                 onSaved={onSecrets}
-                hint={
+                aside={
                   <>
                     {t(locale, 'settings.providers.accountEditor.adminKeyOwn')}{' '}
                     <Link href={a.provider === 'anthropic_api' ? LINKS.anthropicAdmin : LINKS.openaiAdmin}>
@@ -307,7 +307,7 @@ export function AccountEditor({
           </p>
           <Field
             label={t(locale, 'settings.providers.accountEditor.sessionDir')}
-            hint={
+            aside={
               <>
                 {t(locale, 'settings.providers.accountEditor.sessionDirEmpty')} <code>{defaultSessionDir(a, appName)}</code>
                 {t(locale, 'settings.providers.accountEditor.sessionDirMiddle')} <code>{session.file}</code>{' '}

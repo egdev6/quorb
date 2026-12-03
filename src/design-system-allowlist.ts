@@ -135,50 +135,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
   },
   {
-    file: 'src/settings/ui.tsx',
-    pattern: '<label className="q-row">',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern: '<input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern: "<label className={`eg-field${value != null ? ' eg-field--range' : ''}`}>",
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern: '<a href={href} onClick={(e) => { e.preventDefault(); openUrl(href).catch(console.error); }} >',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern:
-      '<input type="password" autoComplete="off" spellCheck={false} placeholder={configured ? t(locale, \'settings.common.secretConfigured\') : t(locale, \'settings.common.secretPlaceholder\')} value={value} onChange={(e) => setValue(e.target.value)} />',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--primary" disabled={busy || !value.trim()} onClick={() => save(value)}>',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern:
-      '<button type="button" className="eg-btn eg-btn--destructive" disabled={busy} onClick={() => save(\'\')} title={t(locale, \'settings.common.deleteKeyTitle\')} >',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
     file: 'src/settings/providers/connections.tsx',
     pattern:
       "<button type=\"button\" className=\"eg-btn eg-btn--destructive eg-btn--sm\" disabled={busy} onClick={() => run(async () => { await api.setSecret(account ? secretKey('nan_session', account) : 'nan_session', ''); onChange(); }) } >",
@@ -579,16 +535,10 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
   {
     file: 'src/settings/chrome.tsx',
     pattern:
-      '<button type="button" className="eg-menu__item" aria-current={section === p.id ? \'page\' : undefined} aria-label={navCollapsed ? t(locale, `settings.nav.${p.id}`) : undefined} title={navCollapsed ? t(locale, `settings.nav.${p.id}`) : undefined} onClick={() => onSelectSection(p.id)} >',
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
-  },
-  {
-    file: 'src/settings/chrome.tsx',
-    pattern:
       "<button type=\"button\" className=\"eg-menu__item q-nav-toggle\" aria-expanded={!navCollapsed} aria-label={navCollapsed ? t(locale, 'settings.nav.expand') : t(locale, 'settings.nav.collapse')} title={navCollapsed ? t(locale, 'settings.nav.expand') : t(locale, 'settings.nav.collapse')} onClick={onToggleNav} >",
-    issue: 'quorb#333',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#333.',
+    issue: 'egdev6/egdev-design-system#676',
+    reason:
+      'The collapse toggle is ours, outside NavList; remove when the DS ships the collapsed NavList rail mode (egdev-design-system#676) and Quorb adopts it.',
   },
   {
     file: 'src/settings/providers/panels.tsx',
@@ -708,5 +658,19 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
       "<button ref={peekRef} type=\"button\" className=\"peek\" aria-label={placementFailed ? `${t(locale, 'widget.retryShow')}${placementReasonText ? `: ${placementReasonText}` : ''}` : t(locale, 'widget.show')} title={placementFailed ? (placementReasonText ?? undefined) : undefined} aria-controls=\"quorb-strip\" aria-hidden={(phase === 'open' && !peekFocused) || undefined} tabIndex={phase === 'hidden' || (placementFailed && (usesPeekWindow(phase) || phase === 'preparing')) ? 0 : -1} onTransitionEnd={(e) => { if (phase === 'leaving-handle' && e.target === e.currentTarget && e.propertyName === 'opacity') finishTransition(); }} onFocus={() => setPeekFocused(true)} onBlur={() => setPeekFocused(false)} onClick={() => { setCollapsed(false); setPlacementRetry((n) => n + 1); }} >",
     issue: 'quorb#326',
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#326.',
+  },
+  {
+    file: 'src/settings/ui.tsx',
+    pattern: '<label className="eg-field eg-field--range">',
+    issue: 'quorb#336',
+    reason: 'Raw range row shared by the look (quorb#336) and alerts-threshold (quorb#337) sliders; remove when #351/#347 migrate them to the DS `Slider`.',
+  },
+  {
+    file: 'src/settings/ui.tsx',
+    pattern: '<small className="q-field-aside" id={asideId}>',
+    issue: 'egdev6/egdev-design-system#682',
+    kind: 'component-gap',
+    comment: '// TODO(egdev-design-system#682): FieldMessage.children is `string` in 0.15.0, so rich secondary',
+    reason: 'Remove when the DS ships rich secondary field text (egdev-design-system#682) and Quorb adopts it.',
   },
 ];

@@ -48,7 +48,7 @@ export function SubscriptionPanel({
       file: t(locale, 'settings.providers.panels.credentialsFile'),
       // En WSL la ruta es POSIX del GUEST: `\\wsl.localhost\...` (UNC) o
       // `C:\...` se rechazan en modo WSL (revisión PR #248).
-      hint: (
+      aside: (
         <>
           {t(locale, 'settings.providers.panels.emptyEquals')} <code>%USERPROFILE%\.claude\.credentials.json</code>.{' '}
           {t(locale, 'settings.providers.panels.claude.wsl')}{' '}
@@ -61,7 +61,7 @@ export function SubscriptionPanel({
       title: 'ChatGPT (Plus / Pro · Codex)',
       note: t(locale, 'settings.providers.panels.codex.note'),
       file: t(locale, 'settings.providers.panels.authJsonFile'),
-      hint: (
+      aside: (
         <>
           {t(locale, 'settings.providers.panels.emptyEquals')} <code>%CODEX_HOME%</code> {t(locale, 'settings.providers.panels.or')}{' '}
           <code>%USERPROFILE%\.codex\auth.json</code>
@@ -78,7 +78,7 @@ export function SubscriptionPanel({
         </>
       ),
       file: t(locale, 'settings.providers.panels.credentialsFile'),
-      hint: (
+      aside: (
         <>
           {t(locale, 'settings.providers.panels.emptyEquals')} <code>%USERPROFILE%\.gemini\oauth_creds.json</code>
         </>
@@ -94,7 +94,7 @@ export function SubscriptionPanel({
         </>
       ),
       file: t(locale, 'settings.providers.panels.authJsonFile'),
-      hint: (
+      aside: (
         <>
           {t(locale, 'settings.providers.panels.emptyEquals')} <code>%GROK_HOME%</code> {t(locale, 'settings.providers.panels.or')}{' '}
           <code>%USERPROFILE%\.grok\auth.json</code>
@@ -124,7 +124,7 @@ export function SubscriptionPanel({
       </ol>
       <details className="q-details">
         <summary>{t(locale, 'settings.providers.panels.advancedSessionLogin')}</summary>
-        <Field label={info.file} hint={info.hint}>
+        <Field label={info.file} aside={info.aside}>
           <input type="text" spellCheck={false} value={cfg[p].credentialsPath ?? ''} onChange={(e) => set(p, { credentialsPath: strOrNull(e.target.value) })} />
         </Field>
         <Field label={t(locale, 'settings.providers.panels.loginCommand')}>
@@ -162,7 +162,7 @@ export function CursorPanel({ locale, cfg, secrets, set, setVisibility, loadSecr
         <summary>{t(locale, 'settings.providers.panels.cursor.advanced')}</summary>
         <Field
           label={t(locale, 'settings.providers.panels.cursor.dbLabel')}
-          hint={
+          aside={
             <>
               {t(locale, 'settings.providers.panels.emptyEquals')} <code>%APPDATA%\Cursor\User\globalStorage\state.vscdb</code>
             </>
@@ -252,7 +252,7 @@ export function CopilotPanel({ locale, cfg, secrets, set, setVisibility, loadSec
             label={t(locale, 'settings.providers.panels.copilot.tokenLabel')}
             configured={!!secrets.github_token}
             onSaved={loadSecrets}
-            hint={
+            aside={
               <>
                 {t(locale, 'settings.providers.panels.copilot.tokenCreateIn')} <Link href={LINKS.githubToken}>GitHub › Fine-grained tokens</Link>{' '}
                 {t(locale, 'settings.providers.panels.copilot.tokenPermission')}
@@ -287,7 +287,7 @@ export function MiniMaxPanel({ locale, cfg, secrets, set, setVisibility, loadSec
             label="Subscription Key"
             configured={!!secrets.minimax_subscription_key}
             onSaved={loadSecrets}
-            hint={
+            aside={
               <>
                 {t(locale, 'settings.providers.panels.minimax.subscriptionHintBefore')} <Link href={LINKS.minimaxKeys}>minimax.io</Link>
                 {t(locale, 'settings.providers.panels.minimax.subscriptionHintChina')} <Link href={LINKS.minimaxKeysCn}>minimaxi.com</Link>{' '}
@@ -337,7 +337,7 @@ export function ZaiPanel({ locale, cfg, secrets, setVisibility, loadSecrets, hea
             label={t(locale, 'settings.providers.apiKey')}
             configured={!!secrets.zai_api_key}
             onSaved={loadSecrets}
-            hint={
+            aside={
               <>
                 {t(locale, 'settings.providers.accountEditor.createIn')} <Link href={LINKS.zaiKeys}>z.ai › API Keys</Link>.
               </>
@@ -368,7 +368,7 @@ export function OpenCodeGoPanel({ locale, cfg, secrets, setVisibility, loadSecre
             label={t(locale, 'settings.providers.accountEditor.apiKeyOf', { name: 'OpenCode Go' })}
             configured={!!secrets.opencode_go_api_key}
             onSaved={loadSecrets}
-            hint={
+            aside={
               <>
                 {t(locale, 'settings.providers.accountEditor.createIn')} <Link href={LINKS.opencodeConsole}>OpenCode › Console</Link>.
               </>
@@ -402,7 +402,7 @@ export function OpenRouterPanel({ locale, cfg, secrets, setVisibility, loadSecre
             label={t(locale, 'settings.providers.apiKey')}
             configured={!!secrets.openrouter_api_key}
             onSaved={loadSecrets}
-            hint={
+            aside={
               <>
                 {t(locale, 'settings.providers.panels.createApiKeyIn')} <Link href={LINKS.openrouterKeys}>openrouter.ai › Keys</Link>.
               </>
@@ -437,7 +437,7 @@ export function NanPanel({ locale, cfg, secrets, set, setVisibility, loadSecrets
             label={t(locale, 'settings.providers.accountEditor.nanApiKeyAlt')}
             configured={!!secrets.nan_api_key}
             onSaved={loadSecrets}
-            hint={
+            aside={
               <>
                 {t(locale, 'settings.providers.panels.createApiKeyIn')} <Link href={LINKS.nanKeys}>cloud.nan.builders</Link> › API Keys
               </>
@@ -593,7 +593,7 @@ export function AdminApiPanel({ locale, cfg, secrets, set, setVisibility, loadSe
             label={tab === 'anthropic_api' ? 'Admin API key (sk-ant-admin…)' : t(locale, 'settings.providers.accountEditor.adminKey')}
             configured={!!secrets[secret]}
             onSaved={loadSecrets}
-            hint={
+            aside={
               tab === 'anthropic_api' ? (
                 <>
                   {t(locale, 'settings.providers.panels.adminApi.anthropicHintBefore')} <Link href={LINKS.anthropicAdmin}>Admin key</Link>{' '}

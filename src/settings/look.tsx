@@ -53,7 +53,7 @@ export function LookSection({
           <Field
             label={t(locale, 'settings.look.ringSize')}
             value={`${cfg.orbSize} px`}
-            hint={
+            aside={
               <button type="button" className="q-link" onClick={() => onOrbSize(ORB_SIZE.default)}>
                 {t(locale, 'settings.look.resetSize', { size: ORB_SIZE.default })}
               </button>

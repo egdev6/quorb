@@ -1,9 +1,19 @@
+import { NavList, type IconName } from '@egdev/ui';
 import quorbLogo from '../assets/quorb-logo.png';
 import { t } from '../i18n';
 import { desktopCompatRows } from '../lib/desktop-compat';
 import type { Locale } from '../lib/types';
 import type { WindowManagerInfo } from '../lib/wm-detect';
 import { PAGES, type PageId } from './pages';
+
+/** Íconos del DS para cada sección del menú (NavList solo admite los íconos de @egdev/ui). */
+const NAV_ICON: Record<PageId, IconName> = {
+  providers: 'layout-grid',
+  look: 'palette',
+  alerts: 'bell',
+  shortcuts: 'keyboard',
+  updates: 'refresh-cw',
+};
 
 /** Pie con el mensaje de guardado y los botones; el del panel lateral cierra el
  *  panel («Listo») y el de la ventana cierra Ajustes («Cerrar»). */
@@ -163,35 +173,21 @@ export function SettingsNav({
           <span className="q-brand__ver">{t(locale, 'settings.title')}</span>
         </span>
       </div>
-      <nav aria-label={t(locale, 'settings.nav.sectionsAria')}>
-        <ul className="eg-menu eg-menu--nav">
-          {PAGES.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className="eg-menu__item"
-                aria-current={section === p.id ? 'page' : undefined}
-                aria-label={navCollapsed ? t(locale, `settings.nav.${p.id}`) : undefined}
-                title={navCollapsed ? t(locale, `settings.nav.${p.id}`) : undefined}
-                onClick={() => onSelectSection(p.id)}
-              >
-                <svg className="eg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d={p.icon} />
-                </svg>
-                <span className="eg-menu__label">{t(locale, `settings.nav.${p.id}`)}</span>
-                {p.id === 'providers' && pendingProviders > 0 && (
-                  <span className="eg-menu__count" title={t(locale, 'settings.nav.pendingTitle')}>
-                    {pendingProviders}
-                  </span>
-                )}
-                {p.id === 'shortcuts' && shortcutErrors.length + shortcutWarnings.length > 0 && (
-                  <span className="eg-menu__count">{shortcutErrors.length + shortcutWarnings.length}</span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <NavList
+        label={t(locale, 'settings.nav.sectionsAria')}
+        items={PAGES.map((p) => {
+          const count = p.id === 'providers' ? pendingProviders : p.id === 'shortcuts' ? shortcutErrors.length + shortcutWarnings.length : 0;
+          return {
+            kind: 'action' as const,
+            id: p.id,
+            label: t(locale, `settings.nav.${p.id}`),
+            icon: NAV_ICON[p.id],
+            'aria-current': section === p.id ? ('true' as const) : undefined,
+            count: count > 0 ? count : undefined,
+            onSelect: () => onSelectSection(p.id),
+          };
+        })}
+      />
       <button
         type="button"
         className="eg-menu__item q-nav-toggle"
@@ -204,7 +200,7 @@ export function SettingsNav({
           <path d="M3 4h18v16H3zM9 4v16" />
           <path d={navCollapsed ? 'm13 10 2 2-2 2' : 'm15 10-2 2 2 2'} />
         </svg>
-        <span className="eg-menu__label">{t(locale, 'settings.nav.collapseShort')}</span>
+        <span className="q-nav-toggle__label">{t(locale, 'settings.nav.collapseShort')}</span>
       </button>
     </aside>
   );

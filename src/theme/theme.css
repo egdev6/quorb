@@ -240,12 +240,12 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 .q-brand__logo { width: 36px; height: 36px; flex: none; object-fit: contain; }
 .q-brand__name { display: block; font: 800 24px/1 var(--font-display); text-transform: uppercase; }
 .q-brand__ver { display: block; margin-top: 2px; font-size: 12px; color: var(--color-fg-muted); }
-.q-settings__nav .eg-menu__item { width: 100%; border: 0; text-align: left; }
-/* La página actual (aria-current) la pinta el DS con más especificidad que esta regla: no se la tapa. */
-.q-settings__nav .eg-menu__item:not([aria-current]) { background: none; }
-/* El icono activo conserva el mismo rojo que el hover del menú. */
-.q-settings__nav .eg-menu--nav .eg-menu__item[aria-current] > .eg-icon { color: var(--color-fg-brand-default); }
-.q-settings__nav .eg-menu__count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-full); display: inline-grid; place-items: center; background: color-mix(in srgb, var(--color-status-warning) 18%, transparent); }
+/* El botón de plegar es nuestro (no lo pinta NavList): conserva el reset del <button> crudo y, en
+   reposo, sin fondo, como las secciones de antes. TODO(egdev-design-system#676): retirar cuando el
+   DS publique el modo contraído del rail y Quorb lo adopte. */
+.q-settings__nav .q-nav-toggle { width: 100%; border: 0; background: none; text-align: left; }
+/* Campo con texto de ayuda o acción fuera de la descripción: el texto va debajo del control, no al lado. */
+.q-field-stack { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-2); min-width: 0; }
 
 .q-settings__main { display: flex; flex-direction: column; min-width: 0; overflow-y: auto; }
 .q-settings__content { display: flex; flex-direction: column; gap: 24px; padding: 32px 40px 32px; }
@@ -258,10 +258,8 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 /* La cabecera lleva varios controles (intervalo, entorno, distro): en ventanas
    estrechas se envuelven en vez de desbordarse, y el campo de distro no se
    recorta (revisión PR #248). */
-.q-section > .eg-module-card__head { gap: 16px; flex-wrap: wrap; }
 .q-section__titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .q-section h2 { margin: 0; font: 800 20px/1.1 var(--font-display); text-transform: uppercase; color: var(--color-fg-default); }
-.q-section > .eg-module-card__body { color: var(--color-fg-default); font-size: 15px; }
 .q-section__aside { display: inline-flex; align-items: center; gap: 8px; color: var(--color-fg-secondary); font-size: 13px; white-space: nowrap; min-width: 0; max-width: 100%; }
 .q-section__aside input {
   width: 64px; min-height: 34px; padding: 4px 8px; border-radius: var(--radius-md);
@@ -277,11 +275,28 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 
 /* fila con interruptor: texto a la izquierda, switch a la derecha */
 .q-rows { display: flex; flex-direction: column; }
-.q-row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--color-border-subtle); cursor: pointer; }
+.q-row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--color-border-subtle); }
 .q-rows > .q-row:first-child { border-top: 0; padding-top: 0; }
-.q-row__text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.q-row__label { font-size: 15px; }
-.q-row__hint { font-size: 13px; color: var(--color-fg-muted); }
+/* Filas de Ajustes (interruptor y slider): escala de texto de fila del DS, solo tipografía (#668). */
+.q-choice-row .eg-label, .q-slider-row .eg-label, .q-slider-row .eg-field-readout {
+  font-size: var(--text-row-label);
+  line-height: var(--text-row-label--line-height);
+  font-weight: var(--text-row-label--font-weight);
+}
+.q-choice-row .eg-field-message, .q-slider-row .eg-field-message {
+  font-size: var(--text-row-description);
+  line-height: var(--text-row-description--line-height);
+  font-weight: var(--text-row-description--font-weight);
+}
+/* TODO(egdev-design-system#682): FieldMessage.children es `string` en 0.15, así que el texto
+   secundario rico junto a un campo (código, links, botón de restablecer) usa clase propia con el
+   tratamiento de descripción. Retirar cuando el DS publique el componente (#682) y Quorb lo adopte. */
+.q-field-aside {
+  font-size: var(--text-row-description);
+  line-height: var(--text-row-description--line-height);
+  font-weight: var(--text-row-description--font-weight);
+  color: var(--color-fg-muted);
+}
 .q-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Los inputs de Ajustes toman el aspecto de Field del DS sin repetir la clase en cada uno. */
@@ -399,8 +414,8 @@ button.q-provider { display: flex; flex-direction: column; width: 100%; font: in
   .q-settings { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .q-settings__nav { flex-direction: row; align-items: center; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--color-border-hairline); overflow-x: auto; }
   .q-settings__nav .q-brand { display: none; }
-  .q-settings__nav .eg-menu--nav { flex-direction: row; }
-  .q-settings__nav .eg-menu__item { width: auto; white-space: nowrap; }
+  .q-settings__nav .eg-nav-list > ul { flex-direction: row; }
+  .q-settings__nav .eg-nav-list li { white-space: nowrap; }
   .q-settings__content { padding: 20px 18px; }
   .q-foot { padding: 12px 18px; }
   .q-grid-2 { grid-template-columns: 1fr; }
@@ -493,27 +508,30 @@ button.q-provider { display: flex; flex-direction: column; width: 100%; font: in
 }
 
 /* ───────── 7 · menú lateral contraíble ───────── */
-/* Contraído solo cambia el ancho: iconos, logo y marcas se quedan donde estaban; los textos se desvanecen. */
+/* Contraído solo cambia el ancho: iconos y marcas se quedan donde estaban; los textos de la marca
+   se desvanecen y las etiquetas de NavList se ocultan con font-size (ver regla bajo el plegado). */
 .q-settings[data-nav-collapsed] { --nav-w: 76px; }
 .q-settings__nav { overflow-x: hidden; }
-.q-settings__nav .eg-menu__item { position: relative; white-space: nowrap; }
 .q-brand { white-space: nowrap; }
-.q-brand__text, .q-settings__nav .eg-menu__label { transition: opacity 220ms ease 80ms; }
+.q-brand__text, .q-settings__nav .q-nav-toggle__label { transition: opacity 220ms ease 80ms; }
 .q-settings[data-nav-collapsed] .q-brand__text,
-.q-settings[data-nav-collapsed] .q-settings__nav .eg-menu__label { opacity: 0; pointer-events: none; transition-delay: 0ms; transition-duration: 140ms; }
-/* con el menú contraído, los contadores pasan a ser un punto sobre el icono */
-.q-settings__nav .eg-menu__count { transition: all 220ms cubic-bezier(0.22, 1, 0.36, 1); }
-/* En la página actual el contador conserva el color del DS (blanco): su regla tiene más especificidad que .eg-menu__count. */
-.q-settings__nav .eg-menu__item:not([aria-current]) .eg-menu__count { color: var(--color-status-warning); }
-.q-settings[data-nav-collapsed] .q-settings__nav .eg-menu__count { position: absolute; top: 7px; left: 26px; min-width: 0; width: 8px; height: 8px; padding: 0; font-size: 0; background: var(--color-status-warning); box-shadow: 0 0 0 2px var(--color-surface-1); }
+.q-settings[data-nav-collapsed] .q-settings__nav .q-nav-toggle__label { opacity: 0; pointer-events: none; transition-delay: 0ms; transition-duration: 140ms; }
+/* TODO(egdev-design-system#676): NavList no tiene modo de solo icono: con el menú contraído las
+   etiquetas se ocultan con font-size 0 y el contador de pendientes no se muestra como punto en la tira.
+   También dependen de la estructura interna de NavList las reglas de ventana estrecha del bloque
+   @media (max-width: 760px) (`.q-settings__nav .eg-nav-list > ul` y `.q-settings__nav .eg-nav-list li`).
+   Retirar estas reglas y las de .q-nav-toggle__label cuando el DS publique el modo contraído del rail
+   (tooltip por sección y contador como punto) y Quorb lo adopte. */
+.q-settings[data-nav-collapsed] .q-settings__nav .eg-nav-list button { font-size: 0; }
+.q-settings[data-nav-collapsed] .q-settings__nav .eg-nav-list svg { width: 20px; height: 20px; flex: none; }
 .q-nav-toggle { margin-top: auto; }
 /* El color de hover y foco del DS (.eg-menu__item:hover) tiene más especificidad que el color en reposo. */
 .q-nav-toggle:not(:hover, :focus-visible, .is-hover) { color: var(--color-fg-muted); }
-@media (prefers-reduced-motion: reduce) { .q-settings, .q-brand__text, .q-settings__nav .eg-menu__label, .q-settings__nav .eg-menu__count { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .q-settings, .q-brand__text, .q-settings__nav .q-nav-toggle__label { transition: none; } }
 @media (max-width: 760px) {
   .q-settings, .q-settings[data-nav-collapsed] { --nav-w: 0px; }
   .q-nav-toggle { display: none; }
-  .q-settings[data-nav-collapsed] .q-settings__nav .eg-menu__label { opacity: 1; }
+  .q-settings[data-nav-collapsed] .q-settings__nav .eg-nav-list button { font-size: inherit; }
 }
 
 /* Pasos para conectar una cuenta adicional */

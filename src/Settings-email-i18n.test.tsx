@@ -117,7 +117,7 @@ describe('AlertsSection email feedback (SSR, S22)', () => {
           ? 'Sin dominio propio, usa onboarding@resend.dev para pruebas hacia el correo de tu cuenta de Resend. Para otros destinatarios, usa un remitente de tu dominio verificado.'
           : 'Without your own domain, use onboarding@resend.dev for tests to your Resend account email. For other recipients, use a sender from your verified domain.',
       );
-      expect(html).toContain('type="email" autoComplete="off" value=""');
+      expect(html).toMatch(/type="email" autoComplete="off"[^>]*value=""/);
     }
   });
 
