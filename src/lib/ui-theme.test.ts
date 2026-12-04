@@ -356,7 +356,9 @@ describe('design-system scale (#323)', () => {
   });
 
   it('takes the scale from the vendored @egdev/tokens, which still differs from the old foundation values', () => {
-    const packageTokens = declarations(read('../../node_modules/@egdev/tokens/dist/tokens.css'));
+    // Only the default register: blocks scoped to another register (e.g. Pulso) redeclare the scale.
+    const defaultRegister = read('../../node_modules/@egdev/tokens/dist/tokens.css').replace(/[^{}]*\[data-eg-register=[^\]]*\][^{}]*\{[^{}]*\}/g, '');
+    const packageTokens = declarations(defaultRegister);
     for (const [name, oldValue] of Object.entries(QUORB_SCALE)) {
       expect(packageTokens.has(name), `${name} is no longer declared by @egdev/tokens`).toBe(true);
       expect(packageTokens.get(name)).not.toBe(oldValue);
