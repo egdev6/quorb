@@ -43,6 +43,7 @@ export const en = {
     look: {
       rings: 'Rings',
       previewAria: 'Preview at {size} px',
+      previewRing: 'Ring {n}',
       ringSize: 'Ring size',
       resetSize: 'Reset ({size} px)',
       accent: 'Accent color',

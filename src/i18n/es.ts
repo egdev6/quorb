@@ -48,6 +48,7 @@ export const es = {
     look: {
       rings: 'Anillos',
       previewAria: 'Vista previa a {size} px',
+      previewRing: 'Anillo {n}',
       ringSize: 'Tamaño del anillo',
       resetSize: 'Restablecer ({size} px)',
       accent: 'Color de acento',

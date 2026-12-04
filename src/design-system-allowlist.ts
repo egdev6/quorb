@@ -376,6 +376,13 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
   },
   {
     file: 'src/settings/ui.tsx',
+    pattern: '<label className="eg-field eg-field--range">',
+    issue: 'quorb#337',
+    reason:
+      'Raw range row of the shared Field; only the alerts-threshold slider (quorb#337, PR #347 not merged yet) still uses it. Remove when #347 migrates it to the DS `Slider`.',
+  },
+  {
+    file: 'src/settings/ui.tsx',
     pattern: '<small className="q-field-aside" id={asideId}>',
     issue: 'egdev6/egdev-design-system#682',
     kind: 'component-gap',

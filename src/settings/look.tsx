@@ -1,5 +1,4 @@
-import type { CSSProperties } from 'react';
-import { Button, ColorSwatchGroup, Field, FieldMessage, Gauge, Notice, RadioGroup, Slider } from '@egdev/ui';
+import { Button, ColorSwatchGroup, Field, FieldMessage, GaugeGroup, type GaugeGroupItems, Notice, RadioGroup, Slider } from '@egdev/ui';
 import { ProviderLogo } from '../components/ProviderLogo';
 import { t, type MessageKey } from '../i18n';
 import { ACCENT_PRESETS, DEFAULT_ACCENT, derivePalette, normalizeHex } from '../lib/palette';
@@ -38,32 +37,36 @@ export function LookSection({
   const ringSizeLabel = t(locale, 'settings.look.ringSize');
   const opacityLabel = t(locale, 'settings.look.stripOpacity');
   const dockPositionLabel = t(locale, 'settings.look.dockPosition');
-  // TODO(egdev-design-system#677): Gauge admite un solo arco; el anillo interior al 46% se compone a mano.
-  // TODO(egdev-design-system#677): Gauge admite un solo arco; el anillo interior al 31% se compone a mano.
+  const previewLabel = t(locale, 'settings.look.previewAria', { size: cfg.orbSize });
+  // Mismas lecturas que en main: 1 anillo en «Círculos pequeños», 2 con tamaño < 40 y 3 en el resto.
+  const ringValues = cfg.compact ? [82] : cfg.orbSize < 40 ? [82, 46] : [82, 46, 31];
+  const ringItem = (value: number, i: number) => ({ label: t(locale, 'settings.look.previewRing', { n: i + 1 }), value });
+  const ringItems: GaugeGroupItems =
+    ringValues.length === 1
+      ? [ringItem(ringValues[0], 0)]
+      : ringValues.length === 2
+        ? [ringItem(ringValues[0], 0), ringItem(ringValues[1], 1)]
+        : [ringItem(ringValues[0], 0), ringItem(ringValues[1], 1), ringItem(ringValues[2], 2)];
   return (
     <>
       <Section title={t(locale, 'settings.look.rings')}>
         <div className="q-preview">
-          <div className="q-gauge-stack" style={{ '--q-gauge-size': `${cfg.orbSize}px` } as CSSProperties}>
-            <Gauge
-              label={t(locale, 'settings.look.previewAria', { size: cfg.orbSize })}
-              value={82}
-              size={cfg.orbSize}
-              center={
-                <span className="logo q-gauge-logo">
-                  <ProviderLogo id="claude" name="Claude" />
-                </span>
-              }
-            />
-            {/* anillos compuestos a mano: ver TODO(egdev-design-system#677) arriba */}
-            {!cfg.compact && <span aria-hidden="true" className="eg-gauge__ring q-gauge-ring--2" style={{ '--p': 0.46 } as CSSProperties} />}
-            {!cfg.compact && cfg.orbSize >= 40 && (
-              <span aria-hidden="true" className="eg-gauge__ring q-gauge-ring--3" style={{ '--p': 0.31 } as CSSProperties} />
-            )}
+          <GaugeGroup
+            label={previewLabel}
+            items={ringItems}
+            size={cfg.orbSize}
+            hideList
+            center={
+              <span className="logo">
+                <ProviderLogo id="claude" name="Claude" />
+              </span>
+            }
+          />
+          <div className="q-preview-field">
+            <Field className="q-slider-row" label={ringSizeLabel} readout={`${cfg.orbSize} px`}>
+              <Slider label={ringSizeLabel} min={ORB_SIZE.min} max={ORB_SIZE.max} step={2} value={cfg.orbSize} onValueChange={onOrbSize} />
+            </Field>
           </div>
-          <Field className="q-slider-row q-preview-field" label={ringSizeLabel} readout={`${cfg.orbSize} px`}>
-            <Slider label={ringSizeLabel} min={ORB_SIZE.min} max={ORB_SIZE.max} step={2} value={cfg.orbSize} onValueChange={onOrbSize} />
-          </Field>
           <Button variant="neutral" size="sm" onClick={() => onOrbSize(ORB_SIZE.default)}>
             {t(locale, 'settings.look.resetSize', { size: ORB_SIZE.default })}
           </Button>
