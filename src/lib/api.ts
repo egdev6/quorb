@@ -107,6 +107,8 @@ export const api = {
   setWidgetBounds: (placement: WidgetPlacementRequest) => invoke<WidgetPlacementReport>('set_widget_bounds', { bounds: placement }),
   /** Cancela la colocación pendiente: el usuario empezó a arrastrar la tira (#179). */
   cancelWidgetPlacement: () => invoke<void>('cancel_widget_placement'),
+  /** Avisa al backend de que la persona está arrastrando la tira (#314). */
+  setDragActive: (active: boolean) => invoke<void>('set_drag_active', { active }),
   setSurfaceClip: (clip: SurfaceClip, backdrop = true) => invoke<void>('set_surface_clip', { clip, backdrop }),
   setTrayTooltip: (text: string) => invoke<void>('set_tray_tooltip', { text }),
   getHistory: (provider: string, hours: number) => invoke<Sample[]>('get_history', { provider, hours }),

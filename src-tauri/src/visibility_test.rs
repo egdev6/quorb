@@ -1,4 +1,4 @@
-//! Contrato de la regla pura de visibilidad (#314, PR2).
+//! Contrato de la regla pura de visibilidad (#314).
 //!
 //! La regla se prueba sin ventana, sin SO y sin frames: sólo números. Los
 //! casos del compositor (bajo XWayland el marco del sistema no es el que ve
@@ -196,8 +196,7 @@ fn only_the_screens_the_measured_displacement_reaches_are_reachable() {
 
 // ───── la pantalla dueña ─────
 //
-// La dueña es la pantalla que tiene la ventana encima; se usa para **avisar**
-// cuando la persona mueve la ventana a otra pantalla. Sin dueña no hay a qué
+// La dueña es la pantalla que tiene la ventana encima. Sin dueña no hay a qué
 // pantalla volver, así que en el vacío la respuesta es «ninguna».
 
 #[test]
