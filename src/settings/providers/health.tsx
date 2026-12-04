@@ -163,7 +163,9 @@ export function HealthStepView({
         : r.message;
 
   return (
-    <li data-done={state === 'ok' || undefined} data-state={state} aria-live="polite">
+    // Sin aria-live en el <li>: el Notice del DS ya deriva role="status"/"alert» y es la
+    // única región viva del paso (añadir aria-live aquí anunciaría el aviso dos veces).
+    <li data-done={state === 'ok' || undefined} data-state={state}>
       <b>{title}</b>
       {state === 'ok' && r && (
         <span>
@@ -173,14 +175,15 @@ export function HealthStepView({
       )}
       {state === 'checking' && <span>{t(locale, 'settings.providers.health.consulting')}</span>}
       {message && state !== 'checking' && (
-        <span className="q-steps__notice">
+        // Notice es un <div>: el envoltorio no puede ser <span>.
+        <div className="q-steps__notice">
           <Notice
             tone={state === 'ok' ? 'info' : state === 'error' ? 'danger' : 'warning'}
             size="sm"
             role={state === 'ok' ? undefined : 'alert'}
             summary={message}
           />
-        </span>
+        </div>
       )}
       {dirty && <span className="q-note">{t(locale, 'settings.providers.health.dirtyNote')}</span>}
       <span className="q-steps__actions">

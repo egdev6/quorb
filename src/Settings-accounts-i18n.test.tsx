@@ -13,7 +13,6 @@ import { CLI_INSTALL, defaultSessionDir } from './lib/accounts';
 import type { CodexInstallController } from './lib/codex-install';
 import type { Account, AccountProvider, Locale } from './lib/types';
 import { AccountEditor, CliConnectView, CliMissing, CliMissingWsl } from './Settings';
-import { copilotPlanOptions, nanPlanOptions } from './settings/providers/accounts';
 
 const noop = () => {};
 
@@ -445,27 +444,6 @@ describe('AccountEditor (SSR, i18n)', () => {
       'en',
     );
   });
-
-  it('covers the Select option labels in es and en via the exported options (Radix portal is not in SSR)', () => {
-    for (const locale of ['es', 'en'] as const) {
-      expect(
-        copilotPlanOptions(locale).map((o) => o.label),
-        `copilot plan options ${locale}`,
-      ).toEqual(
-        locale === 'es'
-          ? ['Free · 50', 'Pro · 300', 'Pro+ · 1500', 'Business · 300', 'Enterprise · 1000', 'Otra cantidad']
-          : ['Free · 50', 'Pro · 300', 'Pro+ · 1500', 'Business · 300', 'Enterprise · 1000', 'Other amount'],
-      );
-      expect(
-        nanPlanOptions().map((o) => o.label),
-        'nan plan options',
-      ).toEqual(['nan_member', 'Gentle', 'Inference', 'Premium', 'Community']);
-      expect(
-        nanPlanOptions().map((o) => o.value),
-        'nan plan values',
-      ).toEqual(['member', 'gentle', 'inference', 'premium', 'community']);
-    }
-  });
 });
 
 // El Select del DS es Radix: en SSR el trigger sale vacío y el portal no se monta, así que
@@ -572,14 +550,17 @@ describe('AccountEditor plan Select (DOM)', () => {
   it('renders the NaN plan listbox options in order when opened', async () => {
     const trigger = renderEditor('es', account('nan', { plan: 'member' }));
     const options = await openListbox(trigger!);
-    expect(options).toEqual(nanPlanOptions().map((o) => o.label));
+    expect(options).toEqual(['nan_member', 'Gentle', 'Inference', 'Premium', 'Community']);
     expect(document.querySelector('[role="listbox"]')).not.toBeNull();
   });
 
-  it('renders the Copilot plan listbox options in order when opened', async () => {
-    const trigger = renderEditor('es', account('copilot', { plan: 'pro' }));
+  it.each([
+    ['es', ['Free · 50', 'Pro · 300', 'Pro+ · 1500', 'Business · 300', 'Enterprise · 1000', 'Otra cantidad']],
+    ['en', ['Free · 50', 'Pro · 300', 'Pro+ · 1500', 'Business · 300', 'Enterprise · 1000', 'Other amount']],
+  ] as const)('renders the Copilot plan listbox options in order when opened (%s)', async (locale, labels) => {
+    const trigger = renderEditor(locale, account('copilot', { plan: 'pro' }));
     const options = await openListbox(trigger!);
-    expect(options).toEqual(copilotPlanOptions('es').map((o) => o.label));
+    expect(options).toEqual(labels);
   });
 });
 

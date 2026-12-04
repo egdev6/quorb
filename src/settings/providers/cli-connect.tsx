@@ -308,9 +308,10 @@ export function CliConnectView({
           </Button>
         </span>
         {loginError && (
-          <span className="q-steps__notice">
+          // Notice es un <div>: el envoltorio no puede ser <span>.
+          <div className="q-steps__notice">
             <Notice tone="warning" size="sm" role="alert" summary={loginError} />
-          </span>
+          </div>
         )}
       </li>
       {persisted ? (
