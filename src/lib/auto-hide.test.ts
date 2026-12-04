@@ -161,7 +161,7 @@ const widgetEffects = vi.hoisted(() => ({
   cancel: vi.fn(async () => {}),
   // La puerta del arrastre (#314): el backend tiene que saber si la persona
   // arrastra.
-  drag: vi.fn(async () => {}),
+  drag: vi.fn(async (_active: boolean) => {}),
   listeners: new Map<string, ((event?: { payload?: unknown }) => void)[]>(),
   // Hook results isolated from the useState slots: text scale (#228) and reveal phase.
   textScale: undefined as number | undefined,
@@ -719,7 +719,11 @@ describe('Widget effect mutation ordering', () => {
     let releasePosition!: () => void;
     const frames = new Map<number, FrameRequestCallback>();
     let frameId = 0;
-    vi.stubGlobal('window', { clearTimeout: vi.fn() });
+    vi.stubGlobal('window', {
+      clearTimeout: vi.fn(),
+      setInterval: vi.fn(() => 0),
+      clearInterval: vi.fn(),
+    });
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       frames.set(++frameId, callback);
       return frameId;
@@ -829,7 +833,11 @@ describe('Widget effect mutation ordering', () => {
     let position = { x: 760, y: 0 };
     const frames = new Map<number, FrameRequestCallback>();
     let frameId = 0;
-    vi.stubGlobal('window', { clearTimeout: vi.fn() });
+    vi.stubGlobal('window', {
+      clearTimeout: vi.fn(),
+      setInterval: vi.fn(() => 0),
+      clearInterval: vi.fn(),
+    });
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       frames.set(++frameId, callback);
       return frameId;
@@ -1423,6 +1431,8 @@ describe('Widget effect mutation ordering', () => {
     vi.stubGlobal('document', { addEventListener: add, removeEventListener: remove });
     vi.stubGlobal('window', {
       clearTimeout: globalThis.clearTimeout,
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
       addEventListener: add,
       removeEventListener: remove,
     });
@@ -1441,12 +1451,59 @@ describe('Widget effect mutation ordering', () => {
     await flush();
     expect(widgetEffects.drag, 'la puerta se arma al empezar el arrastre').toHaveBeenCalledWith(true);
     const red = stubRedDeSeguridad();
-    const efecto = widgetEffects.effects.find((e) => e.name === 'puertaArrastreLifecycle');
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragGateLifecycle');
     expect(efecto, 'la red de seguridad está montada').toBeDefined();
     const cleanup = efecto?.run();
     red.disparar('pointerup', { pointerId: 7 });
     expect(widgetEffects.drag.mock.calls.at(-1), 'la red desarma la puerta').toEqual([false]);
     if (typeof cleanup === 'function') cleanup();
+  });
+
+  it('renews the backend gate while the gesture is active and stops on release (#314)', async () => {
+    // El backend caduca la puerta a los 10 s si el front deja de avisar: si
+    // expirara a mitad de un arrastre largo, el backend empezaría a corregir
+    // la ventana con la persona arrastrándola. El renewal la renueva.
+    vi.useFakeTimers();
+    const f = dragFixture();
+    vi.stubGlobal('window', {
+      clearTimeout: globalThis.clearTimeout,
+      setTimeout: globalThis.setTimeout,
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
+    });
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    const armada = widgetEffects.drag.mock.calls.filter((c) => c[0] === true).length;
+    expect(armada, 'la puerta se arma al empezar el arrastre').toBeGreaterThan(0);
+    // El renewal renueva la puerta antes de que caduque.
+    vi.advanceTimersByTime(3000);
+    expect(widgetEffects.drag.mock.calls.filter((c) => c[0] === true).length, 'la puerta se renueva mientras dura el gesto').toBeGreaterThan(armada);
+    // Al soltar, el renewal se detiene: un desarme fallido no puede dejar la
+    // puerta armada para siempre.
+    await f.grip.onPointerUp(f.pointer(40));
+    const llamadas = widgetEffects.drag.mock.calls.length;
+    vi.advanceTimersByTime(10000);
+    expect(widgetEffects.drag.mock.calls.length, 'el renewal se detiene al soltar').toBe(llamadas);
+  });
+
+  it('stops renewing the gate when the component unmounts (#314)', async () => {
+    // El desmontaje desarma la puerta y para el renewal: si el desarme se
+    // pierde, la puerta caduca sola en el backend, pero el front deja de
+    // renovarla.
+    vi.useFakeTimers();
+    const f = dragFixture();
+    stubRedDeSeguridad();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    expect(widgetEffects.drag.mock.calls.filter((c) => c[0] === true).length).toBeGreaterThan(0);
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragGateLifecycle');
+    expect(efecto, 'la red de seguridad está montada').toBeDefined();
+    const cleanup = efecto?.run();
+    if (typeof cleanup === 'function') cleanup();
+    expect(widgetEffects.drag.mock.calls.at(-1), 'al desmontar, la puerta queda desarmada').toEqual([false]);
+    const llamadas = widgetEffects.drag.mock.calls.length;
+    vi.advanceTimersByTime(10000);
+    expect(widgetEffects.drag.mock.calls.length, 'el renewal se detiene al desmontar').toBe(llamadas);
   });
 
   it('the gate is disarmed when the window loses the focus (#314)', async () => {
@@ -1456,7 +1513,7 @@ describe('Widget effect mutation ordering', () => {
     f.grip.onPointerDown(f.pointer(40));
     await flush();
     const red = stubRedDeSeguridad();
-    const efecto = widgetEffects.effects.find((e) => e.name === 'puertaArrastreLifecycle');
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragGateLifecycle');
     expect(efecto, 'la red de seguridad está montada').toBeDefined();
     const cleanup = efecto?.run();
     red.disparar('blur');
