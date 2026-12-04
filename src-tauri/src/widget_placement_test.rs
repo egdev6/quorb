@@ -1075,11 +1075,11 @@ fn mientras_la_persona_arrastra_la_regla_no_mueve_nada() {
     );
 
     // Con arrastre: la regla no dice nada (la puerta corta antes).
-    set_dragging(true);
+    avisar(true);
     let dragging = crate::widget_placement::decide_visible_bounds(
         requested, &system, None, None, None, None, None,
     );
-    set_dragging(false);
+    avisar(false);
     assert!(
         dragging.is_none(),
         "durante el arrastre la app no corrige nada"
@@ -1606,7 +1606,7 @@ fn la_regla_solo_corrige_el_movimiento_si_nadie_arrastra() {
     let en_el_compositor = Some((520, 500));
 
     // Arrastrando: la app no mueve nada (quien arrastra manda, S11).
-    set_dragging(true);
+    avisar(true);
     let durante = crate::widget_placement::decide_after_move(
         Some(fuera),
         &system,
@@ -1615,7 +1615,7 @@ fn la_regla_solo_corrige_el_movimiento_si_nadie_arrastra() {
         None,
         None,
     );
-    set_dragging(false);
+    avisar(false);
     assert!(
         durante.is_none(),
         "durante el arrastre la app no corrige nada: {durante:?}"
@@ -1708,8 +1708,8 @@ fn los_cables_de_la_regla_estan_puestos() {
         .expect("el comando de la puerta del arrastre existe");
     let cuerpo = bloque_que_abre(source, comando);
     assert!(
-        cuerpo.contains("widget_placement::set_dragging(active)"),
-        "el comando arma la puerta del arrastre: {cuerpo}"
+        cuerpo.contains("widget_placement::set_dragging(active, seq)"),
+        "el comando arma la puerta del arrastre con la secuencia del aviso: {cuerpo}"
     );
     // …y está registrado: un comando que no está en el `invoke_handler` no
     // existe para el frontend (la puerta nunca se armaría y la regla pelearía
@@ -1744,8 +1744,20 @@ fn los_cables_de_la_regla_estan_puestos() {
         .expect("el camino del movimiento existe");
     let bloque = bloque_que_abre(colocacion, movida);
     assert!(
-        bloque.contains("attempt_correction("),
+        bloque.contains("schedule_retry("),
         "el movimiento difiere el intento de corrección: {bloque}"
+    );
+    let programa = colocacion
+        .find("pub(crate) fn schedule_retry(")
+        .expect("el intento programado existe");
+    let bloque = bloque_que_abre(colocacion, programa);
+    assert!(
+        bloque.contains("attempt_correction(&window, attempt)"),
+        "el intento programado lleva su número y corrige: {bloque}"
+    );
+    assert!(
+        bloque.contains("next_attempt()"),
+        "el intento reserva su número al programarse: {bloque}"
     );
     let intento = colocacion
         .find("async fn attempt_correction(")
@@ -1754,6 +1766,10 @@ fn los_cables_de_la_regla_estan_puestos() {
     assert!(
         bloque.contains("recover_after_move("),
         "el intento recupera la ventana con la regla: {bloque}"
+    );
+    assert!(
+        bloque.contains("may_act(Instant::now(), attempt)"),
+        "sólo el intento más reciente de la ventana actúa: {bloque}"
     );
     let recupera = colocacion
         .find("pub(crate) async fn recover_after_move(")
@@ -1778,6 +1794,44 @@ fn los_cables_de_la_regla_estan_puestos() {
     assert!(
         bloque.contains("dock_monitor(window)"),
         "el detalle sale en la pantalla de la tira: {bloque}"
+    );
+}
+
+/// El intento diferido consulta la puerta **antes** de corregir (#314).
+///
+/// `attempt_correction` espera 400 ms a que la ventana se quede quieta: si la
+/// persona vuelve a agarrar la tira dentro de esa espera, el backend corregiría
+/// en mitad del arrastre. La guarda no se puede observar sin una ventana
+/// nativa, así que se fija en el código del intento: es su primera línea.
+#[cfg(target_os = "linux")]
+#[test]
+fn el_intento_consulta_la_puerta_antes_de_corregir() {
+    let source = include_str!("widget_placement.rs");
+    let inicio = source
+        .find("async fn attempt_correction(")
+        .expect("el intento diferido existe");
+    let bloque = bloque_que_abre(source, inicio);
+    let primera = bloque
+        .lines()
+        .map(str::trim)
+        .find(|linea| {
+            !linea.is_empty()
+                && !linea.starts_with("//")
+                && !linea.contains("async fn attempt_correction")
+        })
+        .expect("el intento tiene cuerpo");
+    assert_eq!(
+        primera, "if dragging() {",
+        "la puerta es lo primero que consulta el intento: {primera}"
+    );
+    // Y la corrección viene después: la guarda no queda al final, decorativa.
+    let puerta = bloque.find("if dragging() {").expect("la guarda existe");
+    let corrige = bloque
+        .find("recover_after_move(")
+        .expect("el intento corrige");
+    assert!(
+        puerta < corrige,
+        "la puerta se consulta antes de corregir: {bloque}"
     );
 }
 
@@ -1853,23 +1907,43 @@ fn el_detalle_no_salta_a_la_otra_pantalla() {
 /// para que no se pisen.
 static GATE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// La secuencia de los avisos de prueba: cada aviso es más nuevo que el
+/// anterior, como en el frontend (`setDragActive(active, seq)`).
+static TEST_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Un aviso del frontend con la secuencia siguiente.
+fn avisar(active: bool) {
+    let seq = TEST_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    set_dragging(active, seq);
+}
+
 /// Serializa los tests que tocan la puerta global y la deja desarmada al
-/// terminar, aunque el test falle a medias.
+/// terminar, aunque el test falle a medias. También vacía el estado de
+/// corrección por ventana y los intentos programados: es global, como la
+/// puerta.
 struct GateGuard {
     _lock: std::sync::MutexGuard<'static, ()>,
 }
 
 impl GateGuard {
     fn take() -> Self {
-        Self {
-            _lock: GATE_LOCK.lock().unwrap_or_else(|e| e.into_inner()),
-        }
+        let lock = GATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        // Cada test arranca con la puerta recién creada y sin ventanas
+        // vigiladas: los avisos de uno no pueden descartar los de otro.
+        TEST_SEQ.store(0, std::sync::atomic::Ordering::SeqCst);
+        reset_drag_gate();
+        #[cfg(target_os = "linux")]
+        reset_watches();
+        Self { _lock: lock }
     }
 }
 
 impl Drop for GateGuard {
     fn drop(&mut self) {
-        set_dragging(false);
+        avisar(false);
+        #[cfg(target_os = "linux")]
+        reset_watches();
+        reset_drag_gate();
     }
 }
 
@@ -1882,7 +1956,7 @@ impl Drop for GateGuard {
 fn la_puerta_del_arrastre_caduca_sola() {
     let _guard = GateGuard::take();
     // Recién armada: la puerta está armada.
-    set_dragging(true);
+    avisar(true);
     assert!(dragging(), "recién armada, la puerta está armada");
 
     // Re-armarla renueva el plazo.
@@ -1894,17 +1968,136 @@ fn la_puerta_del_arrastre_caduca_sola() {
     arm_drag_until(std::time::Instant::now() - std::time::Duration::from_secs(1));
     assert!(!dragging(), "pasado el plazo, la puerta se desarma sola");
 
-    set_dragging(false);
+    avisar(false);
 }
 
-/// La corrección espera a que la ventana se quede quieta (#314).
+/// Una renovación que llega **después** del desarme no puede rearmar la puerta
+/// (#314).
+///
+/// `set_drag_active` es asíncrono: una renovación ya en vuelo puede procesarse
+/// después del `false` que desarma. Con la puerta rearmada, la regla se queda
+/// muda hasta el siguiente gesto (o hasta los 10 s del plazo). Por eso cada
+/// aviso lleva su secuencia y uno más viejo que el aplicado se descarta.
+#[test]
+fn un_aviso_tardio_no_rearma_la_puerta_despues_del_desarme() {
+    let _guard = GateGuard::take();
+    // El gesto: armado (1) y renovación (2).
+    set_dragging(true, 1);
+    set_dragging(true, 2);
+    assert!(dragging(), "el gesto armó la puerta");
+
+    // El desarme sale con la secuencia siguiente.
+    set_dragging(false, 3);
+    assert!(!dragging(), "el desarme desarmó la puerta");
+
+    // La renovación (2) llega tarde: es más vieja que el desarme aplicado.
+    set_dragging(true, 2);
+    assert!(
+        !dragging(),
+        "una renovación vieja no rearma la puerta después del desarme"
+    );
+
+    // Y un aviso nuevo sí la arma: los avisos siguientes no quedan mudos.
+    set_dragging(true, 4);
+    assert!(dragging(), "un aviso nuevo sigue armando la puerta");
+    set_dragging(false, 5);
+    assert!(!dragging(), "y el desarme nuevo la desarma");
+}
+
+/// Dos `Moved` en la misma posición programan dos intentos con el mismo
+/// `since`: sólo el más reciente actúa (#314).
+///
+/// Sin esto, los dos pasan `ready()`, corrigen a la vez y se pisan el
+/// read-back; el número del intento cubre también las lecturas que llegan
+/// desordenadas (gana el programado último, no el que despierta último).
+#[cfg(target_os = "linux")]
+#[test]
+fn solo_el_ultimo_intento_programado_actua() {
+    let mut watch = MoveWatch::default();
+    let base = std::time::Instant::now();
+    let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
+
+    // Dos `Moved` en la misma posición: `since` no cambia.
+    watch.observe(Some(fuera), base);
+    let primero = watch.next_attempt();
+    let segundo = watch.next_attempt();
+    let despues = base + MOVE_STILL_FOR;
+    assert!(
+        watch.ready(despues),
+        "la ventana lleva quieta: los dos intentos pasan `ready`"
+    );
+
+    // Sólo el más reciente actúa; el viejo llegó tarde (su lectura puede
+    // llegar después de la del nuevo).
+    assert!(
+        !watch.may_act(despues, primero),
+        "el intento viejo no actúa aunque despierte el último"
+    );
+    assert!(watch.may_act(despues, segundo), "el más reciente actúa");
+}
+
+/// Un rechazo programa el intento siguiente para cuando termine el
+/// enfriamiento (#314): sin esto, el rechazo dejaba la ventana fuera de
+/// pantalla hasta el siguiente movimiento, y una ventana que no se ve cuesta
+/// de mover.
+#[cfg(target_os = "linux")]
+#[test]
+fn el_rechazo_programa_el_intento_para_cuando_termine_el_enfriamiento() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+
+    // El primer fallo del episodio se avisa…
+    assert!(
+        refuse_watched("widget", base),
+        "el primer fallo del episodio se avisa"
+    );
+    // …y el intento queda programado para el **final** del enfriamiento, no en
+    // el acto: reintentar durante el enfriamiento sólo repite el rechazo.
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_COOLDOWN)],
+        "el intento se programa al terminar el enfriamiento"
+    );
+    // El mismo episodio no avisa dos veces (el aviso no es un acompañamiento
+    // de cada intento programado).
+    assert!(
+        !refuse_watched("widget", base),
+        "el mismo episodio no avisa dos veces"
+    );
+}
+
+/// Al desarmar la puerta, cada ventana vigilada vuelve a intentarlo en el acto
+/// (#314): durante el gesto la regla no dijo nada, así que la ventana que se
+/// soltó fuera de pantalla no vuelve sola.
+#[cfg(target_os = "linux")]
+#[test]
+fn al_desarmar_la_puerta_la_ventana_vigilada_vuelve_a_intentarlo() {
+    let _guard = GateGuard::take();
+    // La ventana ya está vigilada: el `Moved` la anotó y programó su intento.
+    schedule_retry("widget", MOVE_STILL_FOR);
+    // Se olvidan los intentos ya anotados (la vigilancia de la ventana queda).
+    clear_retries();
+
+    // El gesto: la puerta se arma y se desarma.
+    avisar(true);
+    avisar(false);
+
+    // El desarme programa un intento **ya** para la ventana vigilada.
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), std::time::Duration::ZERO)],
+        "el desarme vuelve a intentar la corrección de la ventana vigilada"
+    );
+}
+
+/// La corrección espera a que la ventana se **quede** quieta (#314).
 ///
 /// Mientras la persona la mueve, el gestor de ventanas tiene su propio agarre
 /// e ignora nuestra posición: cada intento se rechaza. La ventana que quedó
 /// fuera y sigue ahí **sí** se corrige, sólo que un momento después.
 #[cfg(target_os = "linux")]
 #[test]
-fn la_correccion_espera_a_que_la_ventana_se_quite() {
+fn la_correccion_espera_a_que_la_ventana_se_quede() {
     let mut watch = MoveWatch::default();
     let base = std::time::Instant::now();
     let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);

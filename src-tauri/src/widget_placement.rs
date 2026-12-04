@@ -106,13 +106,28 @@ pub use crate::visibility::Anchor;
 /// Si la persona está arrastrando la tira ahora mismo (#314): mientras dura,
 /// la app **no corrige nada**.
 ///
+/// Los dos números de la puerta: hasta cuándo vale y cuál fue el último aviso
+/// aplicado.
+///
 /// La puerta no es una bandera, es un **plazo**: cada aviso del front lo
 /// renueva, así que si el desarme se pierde la puerta caduca sola y la regla
 /// no puede quedar muerta hasta el siguiente gesto.
-fn drag_state() -> &'static std::sync::Mutex<Option<std::time::Instant>> {
-    static STATE: std::sync::OnceLock<std::sync::Mutex<Option<std::time::Instant>>> =
-        std::sync::OnceLock::new();
-    STATE.get_or_init(|| std::sync::Mutex::new(None))
+///
+/// El IPC es **asíncrono**: una renovación ya en vuelo puede procesarse
+/// después del desarme y volver a armar la puerta (#314). Por eso cada aviso
+/// lleva su secuencia y uno más viejo que el último aplicado se descarta.
+#[derive(Debug, Default)]
+struct DragGate {
+    /// Hasta cuándo vale el último aviso de arrastre.
+    deadline: Option<std::time::Instant>,
+    /// La secuencia del último aviso **aplicado**.
+    seq: u64,
+}
+
+/// El estado de la puerta del arrastre (#314).
+fn drag_state() -> &'static std::sync::Mutex<DragGate> {
+    static STATE: std::sync::OnceLock<std::sync::Mutex<DragGate>> = std::sync::OnceLock::new();
+    STATE.get_or_init(|| std::sync::Mutex::new(DragGate::default()))
 }
 
 /// Cuánto vive la puerta sin que el front la renueve (#314).
@@ -124,19 +139,46 @@ pub(crate) const DRAG_GATE_TTL: Duration = Duration::from_secs(10);
 /// Arma la puerta hasta `deadline`.
 ///
 /// Es el seam que permite probar la caducidad sin esperar: la puerta se
-/// puede armar con un plazo vencido.
+/// puede armar con un plazo vencido. Sólo lo usan las pruebas.
+#[cfg(test)]
 pub(crate) fn arm_drag_until(deadline: std::time::Instant) {
-    *drag_state().lock().unwrap_or_else(|e| e.into_inner()) = Some(deadline);
+    drag_state()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .deadline = Some(deadline);
 }
 
 /// La puerta la arma el frontend (`set_drag_active`): cada aviso renueva el
-/// plazo.
-pub(crate) fn set_dragging(active: bool) {
-    if active {
-        arm_drag_until(std::time::Instant::now() + DRAG_GATE_TTL);
-    } else {
-        *drag_state().lock().unwrap_or_else(|e| e.into_inner()) = None;
+/// plazo y lleva la secuencia con la que se emitió.
+///
+/// Un aviso cuya secuencia es **más vieja** que la del último aplicado se
+/// descarta: llegó tarde (el comando es asíncrono) y no puede rearmar la
+/// puerta que un desarme posterior ya bajó. Desarmar la puerta que estaba
+/// armada vuelve a intentar la corrección de cada ventana vigilada: durante el
+/// gesto la regla no dijo nada, así que la ventana pudo quedar fuera de
+/// pantalla.
+pub(crate) fn set_dragging(active: bool, seq: u64) {
+    let disarmed = {
+        let mut gate = drag_state().lock().unwrap_or_else(|e| e.into_inner());
+        if seq < gate.seq {
+            // Un aviso viejo no puede rearmar la puerta (ni desarmar la nueva).
+            return;
+        }
+        gate.seq = seq;
+        let was_armed = gate.deadline.is_some();
+        gate.deadline = active.then(|| std::time::Instant::now() + DRAG_GATE_TTL);
+        was_armed && !active
+    };
+    if disarmed {
+        retry_watched_windows();
     }
+}
+
+/// Deja la puerta como recién arrancada, para las pruebas: sin plazo y con la
+/// secuencia a cero (los avisos de un test no pueden descartar los del otro).
+#[cfg(test)]
+pub(crate) fn reset_drag_gate() {
+    *drag_state().lock().unwrap_or_else(|e| e.into_inner()) = DragGate::default();
 }
 
 /// La puerta es una **bandera global**: se consulta desde cualquier hilo, no
@@ -146,11 +188,11 @@ pub(crate) fn set_dragging(active: bool) {
 /// regla sin corregir hasta el siguiente gesto.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(crate) fn dragging() -> bool {
-    let mut state = drag_state().lock().unwrap_or_else(|e| e.into_inner());
-    match *state {
+    let mut gate = drag_state().lock().unwrap_or_else(|e| e.into_inner());
+    match gate.deadline {
         Some(deadline) if std::time::Instant::now() < deadline => true,
         Some(_) => {
-            *state = None;
+            gate.deadline = None;
             false
         }
         None => false,
@@ -414,26 +456,44 @@ async fn move_window_to(window: &tauri::WebviewWindow, bounds: crate::detail_geo
     };
     let mut surface = UiSurface::new(window.clone(), scale, generation).await;
     let report = drive(&mut surface, &placement, || superseded(generation)).await;
-    let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
-    let watch = watches.entry(window.label().to_string()).or_default();
+    let label = window.label().to_string();
     if report.status != Status::Applied {
         // Un rechazo significa que otro tiene el control de la ventana (el
         // gestor de ventanas la está arrastrando): no se reintenta hasta que
-        // pasa el enfriamiento.
-        watch.refuse(Instant::now());
-        // El aviso no se repite dentro del mismo episodio: el motivo se dice
-        // una vez, no en cada intento.
-        if watch.warn_refusal() {
+        // pasa el enfriamiento; pasado, se vuelve a intentar (una ventana que
+        // no se ve es difícil de mover). El aviso no se repite dentro del
+        // mismo episodio: el motivo se dice una vez, no en cada intento.
+        if refuse_watched(&label, Instant::now()) {
             eprintln!(
                 "quorb:#314: la ventana fuera de pantalla no se pudo devolver: {:?}",
                 report.reason
             );
         }
     } else {
-        // La ventana volvió a una pantalla: el episodio se cierra y el próximo
-        // fallo volvería a avisar.
-        watch.close_episode();
+        // La ventana volvió a una pantalla: el episodio se cierra, el próximo
+        // fallo volvería a avisar y no queda ningún intento pendiente.
+        let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+        watches.entry(label).or_default().close_episode();
     }
+}
+
+/// Anota el rechazo de una ventana vigilada y **programa** el intento
+/// siguiente para cuando termine el enfriamiento (#314): un rechazo no es el
+/// final, la ventana sigue sin verse.
+///
+/// Devuelve si toca avisar del fallo: el motivo se dice una vez por episodio.
+#[cfg(target_os = "linux")]
+pub(crate) fn refuse_watched(label: &str, now: Instant) -> bool {
+    let (warn, delay) = {
+        let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+        let watch = watches.entry(label.to_string()).or_default();
+        watch.refuse(now);
+        (watch.warn_refusal(), watch.retry_in(now))
+    };
+    if let Some(delay) = delay {
+        schedule_retry(label, delay);
+    }
+    warn
 }
 
 /// La ventana se movió (#314): se anota dónde está y se difiere la corrección.
@@ -451,34 +511,92 @@ pub(crate) async fn on_window_moved(window: &tauri::WebviewWindow) {
     let current = read_window_rect(window).await;
     {
         let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
-        watches
-            .entry(label)
-            .or_default()
-            .observe(current, Instant::now());
+        let watch = watches.entry(label.clone()).or_default();
+        // El vigía guarda la ventana: el intento programado la necesita.
+        watch.track(window);
+        watch.observe(current, Instant::now());
     }
     // El intento se difiere: si la ventana se mueve otra vez, el siguiente
-    // movimiento vuelve a diferirlo.
-    let target = window.clone();
+    // movimiento vuelve a diferirlo **y deja a éste sin actuar** (sólo el
+    // intento más reciente manda).
+    schedule_retry(&label, MOVE_STILL_FOR);
+}
+
+/// Programa un intento de corrección para una ventana vigilada dentro de
+/// `delay` (#314).
+///
+/// El intento reserva su número: si se programa otro después, éste ya no actúa
+/// (sólo el más reciente manda, aunque su lectura de la ventana llegue tarde y
+/// el más viejo despierte el último).
+///
+/// En las pruebas no se duerme ni se toca una ventana nativa: el intento se
+/// anota, para comprobar **qué** se programó y **cuándo**.
+#[cfg(target_os = "linux")]
+pub(crate) fn schedule_retry(label: &str, delay: Duration) {
+    let (window, attempt) = {
+        let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+        let watch = watches.entry(label.to_string()).or_default();
+        (watch.window.clone(), watch.next_attempt())
+    };
+    #[cfg(test)]
+    retries()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push((label.to_string(), delay));
+    let Some(window) = window else {
+        // Sin la ventana anotada no hay a quién corregir.
+        return;
+    };
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(MOVE_STILL_FOR).await;
-        attempt_correction(&target).await;
+        tokio::time::sleep(delay).await;
+        attempt_correction(&window, attempt).await;
     });
 }
 
+/// Tras desarmar la puerta, cada ventana vigilada vuelve a intentarlo en el
+/// acto (#314): durante el gesto la regla no dijo nada y la ventana pudo
+/// quedar fuera de pantalla.
+#[cfg(target_os = "linux")]
+fn retry_watched_windows() {
+    let now = Instant::now();
+    let retries: Vec<(String, Duration)> = {
+        let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+        watches
+            .iter_mut()
+            .filter_map(|(label, watch)| {
+                watch.release(now);
+                watch.retry_in(now).map(|delay| (label.clone(), delay))
+            })
+            .collect()
+    };
+    for (label, delay) in retries {
+        schedule_retry(&label, delay);
+    }
+}
+
+/// Fuera de Linux no hay corrección que reintentar.
+#[cfg(not(target_os = "linux"))]
+fn retry_watched_windows() {}
+
 /// El intento diferido: si la ventana ha podido quedar quieta, se corrige.
 #[cfg(target_os = "linux")]
-async fn attempt_correction(window: &tauri::WebviewWindow) {
+async fn attempt_correction(window: &tauri::WebviewWindow, attempt: u64) {
+    // La persona volvió a agarrar la tira dentro de la espera: la app no
+    // corrige en mitad de un arrastre (#314).
+    if dragging() {
+        return;
+    }
     let label = window.label().to_string();
     let ready = {
         let watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
         watches
             .get(&label)
-            .map(|w| w.ready(Instant::now()))
+            .map(|w| w.may_act(Instant::now(), attempt))
             .unwrap_or(false)
     };
     if !ready {
-        // La ventana sigue moviéndose (o hay enfriamiento): el próximo
-        // movimiento lo intentará de nuevo.
+        // La ventana sigue moviéndose, hay enfriamiento o este intento ya fue
+        // sustituido por otro más reciente: el próximo lo intentará de nuevo.
         return;
     }
     let anchor = dock_anchor(window);
@@ -512,6 +630,8 @@ pub(crate) const MOVE_COOLDOWN: Duration = Duration::from_secs(2);
 #[cfg(target_os = "linux")]
 #[derive(Debug, Default)]
 pub(crate) struct MoveWatch {
+    /// La ventana que se vigila: el intento programado la necesita.
+    window: Option<tauri::WebviewWindow>,
     /// La posición en la que se la vio por última vez.
     last: Option<crate::visibility::Rect>,
     /// Desde cuándo lleva esa posición.
@@ -519,12 +639,38 @@ pub(crate) struct MoveWatch {
     /// Hasta cuándo no se intenta corregir: tras un rechazo, otro tiene el
     /// control de la ventana.
     cooldown_until: Option<Instant>,
+    /// Cuándo toca el intento programado (#314): al terminar el enfriamiento
+    /// de un rechazo o, si la puerta se desarmó, en el acto.
+    retry_at: Option<Instant>,
+    /// El número del último intento programado (#314).
+    attempt: u64,
     /// Si ya se avisó del fallo de este episodio.
     warned: bool,
 }
 
 #[cfg(target_os = "linux")]
 impl MoveWatch {
+    /// Anota la ventana que se vigila: el intento programado la necesita.
+    pub(crate) fn track(&mut self, window: &tauri::WebviewWindow) {
+        self.window = Some(window.clone());
+    }
+
+    /// Reserva el número del próximo intento (#314).
+    ///
+    /// Dos `Moved` en la misma posición dejan el mismo `since` y los dos
+    /// intentos pasan `ready`: con el número, el que se programó primero deja
+    /// de actuar en cuanto se programa el siguiente (y también si su lectura
+    /// llega desordenada respecto de la del más reciente).
+    pub(crate) fn next_attempt(&mut self) -> u64 {
+        self.attempt += 1;
+        self.attempt
+    }
+
+    /// Si este intento toca ahora **y** sigue siendo el más reciente.
+    pub(crate) fn may_act(&self, now: Instant, attempt: u64) -> bool {
+        self.attempt == attempt && self.ready(now)
+    }
+
     /// Anota la posición en la que está la ventana ahora.
     pub(crate) fn observe(&mut self, current: Option<crate::visibility::Rect>, now: Instant) {
         if current != self.last {
@@ -548,9 +694,25 @@ impl MoveWatch {
         }
     }
 
-    /// Anota un rechazo: no se reintenta hasta que pase el enfriamiento.
+    /// Anota un rechazo: no se reintenta hasta que pase el enfriamiento y, al
+    /// terminarse, queda programado el intento siguiente (#314).
     pub(crate) fn refuse(&mut self, now: Instant) {
-        self.cooldown_until = Some(now + MOVE_COOLDOWN);
+        let until = now + MOVE_COOLDOWN;
+        self.cooldown_until = Some(until);
+        // Un rechazo no es el final: la ventana sigue fuera y hay que volver a
+        // intentarlo en cuanto el gestor nos deje.
+        self.retry_at = Some(until);
+    }
+
+    /// La puerta se desarmó: el arrastre terminó y la ventana pudo quedar fuera
+    /// de pantalla, así que el intento toca ya (#314).
+    pub(crate) fn release(&mut self, now: Instant) {
+        self.retry_at = Some(now);
+    }
+
+    /// Lo que falta para el intento programado; `None` si no hay ninguno.
+    pub(crate) fn retry_in(&self, now: Instant) -> Option<Duration> {
+        self.retry_at.map(|at| at.saturating_duration_since(now))
     }
 
     /// Si hay que avisar del fallo de este episodio: dentro del mismo
@@ -563,9 +725,13 @@ impl MoveWatch {
         true
     }
 
-    /// El episodio se cierra: el próximo fallo vuelve a avisar.
+    /// El episodio se cierra: el próximo fallo vuelve a avisar y el intento
+    /// programado se cancela (la ventana ya está donde debía: sin esto, el
+    /// reintento volvería a corregirla para siempre).
     pub(crate) fn close_episode(&mut self) {
         self.warned = false;
+        self.cooldown_until = None;
+        self.retry_at = None;
     }
 }
 
@@ -575,6 +741,38 @@ fn window_watches() -> &'static Mutex<HashMap<String, MoveWatch>> {
     static STATE: std::sync::OnceLock<Mutex<HashMap<String, MoveWatch>>> =
         std::sync::OnceLock::new();
     STATE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Los intentos que se programaron, para las pruebas: en vez de dormir y tocar
+/// una ventana nativa, el programa anota `(ventana, espera)`.
+#[cfg(all(test, target_os = "linux"))]
+fn retries() -> &'static Mutex<Vec<(String, Duration)>> {
+    static RETRIES: std::sync::OnceLock<Mutex<Vec<(String, Duration)>>> =
+        std::sync::OnceLock::new();
+    RETRIES.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// Los intentos programados hasta ahora.
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn scheduled_retries() -> Vec<(String, Duration)> {
+    retries().lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// Olvida los intentos anotados (no las ventanas vigiladas), para las pruebas.
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn clear_retries() {
+    retries().lock().unwrap_or_else(|e| e.into_inner()).clear();
+}
+
+/// Deja el estado de corrección como recién arrancado, para las pruebas: sin
+/// ventanas vigiladas y sin intentos programados.
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn reset_watches() {
+    window_watches()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clear();
+    clear_retries();
 }
 
 /// El anclaje que dice la configuración: el borde al que la tira está pegada.
