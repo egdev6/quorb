@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Button, Notice } from '@egdev/ui';
 import { t, type MessageKey } from '../../i18n';
 import { api } from '../../lib/api';
 import { declaredLabel, formatMoney, formatPercent, isStaleSpend, peakMeter, planLabel } from '../../lib/format';
@@ -162,7 +163,9 @@ export function HealthStepView({
         : r.message;
 
   return (
-    <li data-done={state === 'ok' || undefined} data-state={state} aria-live="polite">
+    // Sin aria-live en el <li>: el Notice del DS ya deriva role="status"/"alert» y es la
+    // única región viva del paso (añadir aria-live aquí anunciaría el aviso dos veces).
+    <li data-done={state === 'ok' || undefined} data-state={state}>
       <b>{title}</b>
       {state === 'ok' && r && (
         <span>
@@ -172,28 +175,31 @@ export function HealthStepView({
       )}
       {state === 'checking' && <span>{t(locale, 'settings.providers.health.consulting')}</span>}
       {message && state !== 'checking' && (
-        <span
-          className={`eg-notice eg-notice--sm eg-notice--${state === 'ok' ? 'info' : state === 'error' ? 'danger' : 'warning'} q-steps__notice`}
-          role={state === 'ok' ? undefined : 'alert'}
-        >
-          <span className="eg-notice__text">{message}</span>
-        </span>
+        // Notice es un <div>: el envoltorio no puede ser <span>.
+        <div className="q-steps__notice">
+          <Notice
+            tone={state === 'ok' ? 'info' : state === 'error' ? 'danger' : 'warning'}
+            size="sm"
+            role={state === 'ok' ? undefined : 'alert'}
+            summary={message}
+          />
+        </div>
       )}
       {dirty && <span className="q-note">{t(locale, 'settings.providers.health.dirtyNote')}</span>}
       <span className="q-steps__actions">
         {dirty ? (
-          <button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" disabled={busy || saving} onClick={onSave}>
+          <Button variant="secondary" size="sm" disabled={busy || saving} onClick={onSave}>
             {t(locale, 'settings.providers.health.saveAndCheck')}
-          </button>
+          </Button>
         ) : (
-          <button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" disabled={state === 'checking'} onClick={onRun}>
+          <Button variant="neutral" size="sm" disabled={state === 'checking'} onClick={onRun}>
             {t(locale, 'settings.providers.health.checkNow')}
-          </button>
+          </Button>
         )}
         {state === 'warn' && r?.status === 'needsLogin' && onLogin && (
-          <button type="button" className="eg-btn eg-btn--primary eg-btn--sm" disabled={busy || saving || loginBusy} onClick={onLogin}>
+          <Button variant="primary" size="sm" disabled={busy || saving || loginBusy} onClick={onLogin}>
             {t(locale, 'settings.providers.health.login')}
-          </button>
+          </Button>
         )}
       </span>
     </li>

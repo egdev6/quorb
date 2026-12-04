@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Badge, Button, Field, FieldMessage, Input } from '@egdev/ui';
 import { t } from '../../i18n';
 import { secretKey } from '../../lib/accounts';
 import { api } from '../../lib/api';
@@ -27,13 +28,13 @@ export function NanConnect({ locale = 'es', connected, onChange, account }: { lo
   if (connected) {
     return (
       <div className="q-inline">
-        <span className="eg-status eg-status--success">
+        <Badge tone="success">
           {t(locale, 'settings.providers.nanConnect.connectedAccount')}
           {msg ? ` · ${msg}` : ''}
-        </span>
-        <button
-          type="button"
-          className="eg-btn eg-btn--destructive eg-btn--sm"
+        </Badge>
+        <Button
+          variant="neutral"
+          size="sm"
           disabled={busy}
           onClick={() =>
             run(async () => {
@@ -43,25 +44,29 @@ export function NanConnect({ locale = 'es', connected, onChange, account }: { lo
           }
         >
           {t(locale, 'settings.providers.nanConnect.disconnect')}
-        </button>
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="eg-field">
-      <span className="eg-field__label">{t(locale, 'settings.providers.nanConnect.label')}</span>
-      {step === 'email' ? (
-        <div className="q-inline">
-          <input
+    <>
+      <Field label={t(locale, 'settings.providers.nanConnect.label')} hint={msg ?? t(locale, 'settings.providers.nanConnect.hint')}>
+        {step === 'email' ? (
+          <Input
             type="email"
             placeholder={t(locale, 'settings.providers.nanConnect.emailPlaceholder')}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-          <button
-            type="button"
-            className="eg-btn eg-btn--primary"
+        ) : (
+          <Input type="text" spellCheck={false} placeholder="https://…nan.builders/…" value={link} onChange={(e) => setLink(e.target.value)} />
+        )}
+      </Field>
+      <div className="q-inline">
+        {step === 'email' ? (
+          <Button
+            variant="primary"
             disabled={busy || !email.includes('@')}
             onClick={() =>
               run(async () => {
@@ -72,33 +77,30 @@ export function NanConnect({ locale = 'es', connected, onChange, account }: { lo
             }
           >
             {t(locale, 'settings.providers.nanConnect.sendLink')}
-          </button>
-        </div>
-      ) : (
-        <div className="q-inline">
-          <input type="text" spellCheck={false} placeholder="https://…nan.builders/…" value={link} onChange={(e) => setLink(e.target.value)} />
-          <button
-            type="button"
-            className="eg-btn eg-btn--primary"
-            disabled={busy || !link.trim()}
-            onClick={() =>
-              run(async () => {
-                const who = await api.nanLoginComplete(link, account);
-                setMsg(t(locale, 'settings.providers.nanConnect.connectedAs', { who }));
-                setLink('');
-                onChange();
-              })
-            }
-          >
-            {t(locale, 'settings.providers.connect')}
-          </button>
-          <button type="button" className="eg-btn eg-btn--ghost" disabled={busy} onClick={() => setStep('email')}>
-            {t(locale, 'settings.providers.nanConnect.back')}
-          </button>
-        </div>
-      )}
-      <small className="eg-field__hint">{msg ?? t(locale, 'settings.providers.nanConnect.hint')}</small>
-    </div>
+          </Button>
+        ) : (
+          <>
+            <Button
+              variant="primary"
+              disabled={busy || !link.trim()}
+              onClick={() =>
+                run(async () => {
+                  const who = await api.nanLoginComplete(link, account);
+                  setMsg(t(locale, 'settings.providers.nanConnect.connectedAs', { who }));
+                  setLink('');
+                  onChange();
+                })
+              }
+            >
+              {t(locale, 'settings.providers.connect')}
+            </Button>
+            <Button variant="neutral" disabled={busy} onClick={() => setStep('email')}>
+              {t(locale, 'settings.providers.nanConnect.back')}
+            </Button>
+          </>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -109,9 +111,8 @@ export function NanProbe({ locale = 'es' }: { locale?: Locale } = {}) {
   return (
     <details className="q-details">
       <summary>{t(locale, 'settings.providers.nanProbe.title')}</summary>
-      <button
-        type="button"
-        className="eg-btn eg-btn--ghost"
+      <Button
+        variant="neutral"
         disabled={busy}
         onClick={async () => {
           setBusy(true);
@@ -125,7 +126,7 @@ export function NanProbe({ locale = 'es' }: { locale?: Locale } = {}) {
         }}
       >
         {busy ? t(locale, 'settings.providers.nanProbe.checking') : t(locale, 'settings.providers.nanProbe.run')}
-      </button>
+      </Button>
       {out && <pre className="q-pre">{out}</pre>}
     </details>
   );
@@ -176,7 +177,7 @@ export function NineRouterConnect({
         {connected ? t(locale, 'settings.providers.nineRouterConnect.connectedSummary') : t(locale, 'settings.providers.nineRouterConnect.connectSummary')}
       </summary>
       <div className="q-inline">
-        <input
+        <Input
           type="password"
           autoComplete="off"
           spellCheck={false}
@@ -188,22 +189,16 @@ export function NineRouterConnect({
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <button type="button" className="eg-btn eg-btn--primary" disabled={busy || !password.trim()} onClick={() => save(password)}>
+        <Button variant="primary" disabled={busy || !password.trim()} onClick={() => save(password)}>
           {t(locale, 'settings.providers.nineRouterConnect.saveAndTest')}
-        </button>
+        </Button>
         {connected && (
-          <button
-            type="button"
-            className="eg-btn eg-btn--destructive"
-            disabled={busy}
-            onClick={() => save('')}
-            title={t(locale, 'settings.providers.nineRouterConnect.removeTitle')}
-          >
+          <Button variant="neutral" disabled={busy} onClick={() => save('')} title={t(locale, 'settings.providers.nineRouterConnect.removeTitle')}>
             {t(locale, 'settings.providers.nineRouterConnect.remove')}
-          </button>
+          </Button>
         )}
       </div>
-      <small className="eg-field__hint">{msg ?? t(locale, 'settings.providers.nineRouterConnect.hint')}</small>
+      <FieldMessage>{msg ?? t(locale, 'settings.providers.nineRouterConnect.hint')}</FieldMessage>
       {out && <pre className="q-pre">{out}</pre>}
     </details>
   );
