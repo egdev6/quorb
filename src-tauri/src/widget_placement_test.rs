@@ -1047,3 +1047,791 @@ fn settle(ms: u64) {
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
 }
+
+/// La puerta de arrastre (#314): mientras la persona arrastra la tira, la
+/// regla **no corrige nada**.
+///
+/// Sin la puerta, la app pelea con la persona: durante el arrastre la ventana
+/// desaparece de la lista del compositor, la regla cree que está en el vacío
+/// y la devuelve a la pantalla anterior.
+#[cfg(target_os = "linux")]
+#[test]
+fn mientras_la_persona_arrastra_la_regla_no_mueve_nada() {
+    // La ventana está fuera de toda pantalla del sistema.
+    let system = [crate::visibility::Monitor {
+        name: Some("eDP-1".to_string()),
+        rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+    }];
+    let requested = crate::visibility::Rect::new(5000, 500, 64, 64);
+
+    // Sin arrastre: la ventana que quedó fuera vuelve a su pantalla.
+    let libre = crate::widget_placement::decide_visible_bounds(
+        requested, &system, None, None, None, None, None,
+    );
+    assert!(
+        libre.is_some(),
+        "sin arrastre, la ventana fuera vuelve a su pantalla"
+    );
+
+    // Con arrastre: la regla no dice nada (la puerta corta antes).
+    set_dragging(true);
+    let dragging = crate::widget_placement::decide_visible_bounds(
+        requested, &system, None, None, None, None, None,
+    );
+    set_dragging(false);
+    assert!(
+        dragging.is_none(),
+        "durante el arrastre la app no corrige nada"
+    );
+}
+
+// ───── la regla de visibilidad, por el camino vivo (#314) ─────
+//
+// Se prueban por la regla viva (`decide_visible_bounds_unchecked`, la misma
+// que usan `decide_visible_bounds` y `decide_after_move`).
+//
+// Números medidos el 2026-11-29: X, eDP-1 0..1920 y HDMI-A-1 1920..4480;
+// compositor, eDP-1 0..1920 y HDMI-A-1 −2560..0. El desplazamiento entre los
+// dos marcos es global: 4480 px.
+
+/// El marco del sistema (X) de la máquina del owner: dos pantallas en fila.
+#[cfg(target_os = "linux")]
+fn pantallas_del_sistema() -> [crate::visibility::Monitor; 2] {
+    [
+        crate::visibility::Monitor {
+            name: Some("eDP-1".to_string()),
+            rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+        },
+        crate::visibility::Monitor {
+            name: Some("HDMI-A-1".to_string()),
+            rect: crate::visibility::Rect::new(1920, 0, 2560, 1080),
+        },
+    ]
+}
+
+/// El marco del compositor: la pantalla grande está a la izquierda.
+#[cfg(target_os = "linux")]
+fn pantallas_del_compositor() -> [crate::visibility::Monitor; 2] {
+    [
+        crate::visibility::Monitor {
+            name: Some("eDP-1".to_string()),
+            rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+        },
+        crate::visibility::Monitor {
+            name: Some("HDMI-A-1".to_string()),
+            rect: crate::visibility::Rect::new(-2560, 0, 2560, 1080),
+        },
+    ]
+}
+
+/// ¿La ventana, en el marco del sistema, cae dentro de alguna pantalla del
+/// compositor con el corrimiento medido?
+#[cfg(target_os = "linux")]
+fn visible_in_the_compositor(x: i32, y: i32, w: u32, h: u32, offset: i32) -> bool {
+    let rect = crate::visibility::Rect::new(x - offset, y, w, h);
+    pantallas_del_compositor()
+        .iter()
+        .any(|m| m.rect.contains(&rect))
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_window_the_compositor_sees_in_the_void_is_clipped_into_a_reachable_screen() {
+    let system = pantallas_del_sistema();
+    let compositor = pantallas_del_compositor();
+    // Medido el 2026-11-29: la ventana está en X (0, 468) y el compositor la
+    // ve en (−4480, 468). El desplazamiento medido es 4480 y el compositor la
+    // ve en el vacío (−4480..−2560 no tiene ninguna pantalla).
+    let ventana = crate::visibility::Rect::new(0, 468, 48, 194);
+    let corregida = crate::widget_placement::decide_visible_bounds_unchecked(
+        ventana,
+        &system,
+        Some(&compositor),
+        Some(ventana),
+        Some((-4480, 468)),
+        None,
+        None,
+    )
+    .expect("la ventana en el vacío vuelve a una pantalla alcanzable");
+    // El destino es el borde izquierdo de la única pantalla alcanzable (el
+    // HDMI-A-1 del compositor, −2560), que en el marco del sistema es 1920.
+    // Antes iba a (0, 468): en el compositor, el vacío.
+    assert_eq!(
+        corregida,
+        Bounds {
+            x: 1920,
+            y: 468,
+            w: 48,
+            h: 194
+        }
+    );
+    assert!(visible_in_the_compositor(
+        corregida.x,
+        corregida.y,
+        48,
+        194,
+        4480
+    ));
+}
+
+/// La ventana está ahora en la región de X que cae en el vacío (0, 468) y la
+/// petición es para la región alcanzable (1920, 468): el compositor ve la
+/// petición en −2560, dentro del HDMI-A-1, así que la ventana termina en esa
+/// pantalla.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_placement_that_targets_the_reachable_screen_is_placed_in_that_screen() {
+    let system = pantallas_del_sistema();
+    let compositor = pantallas_del_compositor();
+    let pedida = crate::visibility::Rect::new(1920, 468, 48, 194);
+    let actual = crate::visibility::Rect::new(0, 468, 48, 194);
+    let corregida = crate::widget_placement::decide_visible_bounds_unchecked(
+        pedida,
+        &system,
+        Some(&compositor),
+        Some(actual),
+        Some((-4480, 468)),
+        None,
+        None,
+    )
+    .expect("la colocación cae en la pantalla alcanzable");
+    assert_eq!(
+        corregida,
+        Bounds {
+            x: 1920,
+            y: 468,
+            w: 48,
+            h: 194
+        }
+    );
+    assert!(visible_in_the_compositor(
+        corregida.x,
+        corregida.y,
+        48,
+        194,
+        4480
+    ));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_window_the_compositor_sees_inside_is_not_touched() {
+    let system = pantallas_del_sistema();
+    let compositor = pantallas_del_compositor();
+    // Con el desplazamiento 0 los dos marcos coinciden: la ventana que el
+    // compositor ve dentro del eDP-1 no se toca. La persona la movió a
+    // propósito y la app no pelea con el compositor.
+    let ventana = crate::visibility::Rect::new(0, 468, 48, 194);
+    let decision = crate::widget_placement::decide_visible_bounds_unchecked(
+        ventana,
+        &system,
+        Some(&compositor),
+        Some(ventana),
+        Some((0, 468)),
+        None,
+        None,
+    );
+    assert!(
+        decision.is_none(),
+        "dentro de una pantalla, la ventana no se toca: {decision:?}"
+    );
+}
+
+/// El panel de detalle no lleva anclaje (tiene su propia dueña): por eso la
+/// decisión va sin anclaje.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_detail_in_the_void_comes_back_to_a_reachable_screen() {
+    let system = pantallas_del_sistema();
+    let compositor = pantallas_del_compositor();
+    // Medido el 2026-11-29: el detalle está en X (1843, 525) y el compositor
+    // lo ve en (−2637, 525). El desplazamiento medido es 4480 y el compositor
+    // lo ve en el vacío (a la izquierda del HDMI-A-1, que acaba en −2560).
+    let ventana = crate::visibility::Rect::new(1843, 525, 77, 80);
+    let corregida = crate::widget_placement::decide_visible_bounds_unchecked(
+        ventana,
+        &system,
+        Some(&compositor),
+        Some(ventana),
+        Some((-2637, 525)),
+        None,
+        None,
+    )
+    .expect("el detalle en el vacío vuelve a una pantalla alcanzable");
+    // Al borde izquierdo del HDMI-A-1 del compositor (−2560), que en el marco
+    // del sistema es 1920.
+    assert_eq!(
+        corregida,
+        Bounds {
+            x: 1920,
+            y: 525,
+            w: 77,
+            h: 80
+        }
+    );
+    assert!(visible_in_the_compositor(
+        corregida.x,
+        corregida.y,
+        77,
+        80,
+        4480
+    ));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn without_a_compositor_the_rule_decides_in_the_system_frame() {
+    let system = pantallas_del_sistema();
+    let ventana = crate::visibility::Rect::new(4403, 192, 48, 194);
+    // Sin compositor no hay con qué decidir en su marco: la decisión sigue
+    // siendo la del sistema, como siempre.
+    let decision = crate::widget_placement::decide_visible_bounds_unchecked(
+        ventana,
+        &system,
+        None,
+        None,
+        None,
+        Some(Anchor::Right),
+        None,
+    );
+    assert!(
+        decision.is_none(),
+        "en el marco del sistema la ventana está dentro: no se toca: {decision:?}"
+    );
+    // Y la regla del sistema, sin cambios: en su marco la ventana está dentro
+    // del HDMI-A-1 de X.
+    assert_eq!(
+        crate::visibility::contain(&ventana, &system, Some(Anchor::Right)),
+        crate::visibility::Verdict::Visible
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn without_a_reachable_screen_nothing_is_moved() {
+    let system = pantallas_del_sistema();
+    let compositor = pantallas_del_compositor();
+    // El desplazamiento medido (3000) no lleva a ninguna pantalla del
+    // compositor a una pantalla del sistema: no hay destino y no se mueve
+    // nada.
+    let ventana = crate::visibility::Rect::new(0, 468, 48, 194);
+    let decision = crate::widget_placement::decide_visible_bounds_unchecked(
+        ventana,
+        &system,
+        Some(&compositor),
+        Some(ventana),
+        Some((-3000, 468)),
+        None,
+        None,
+    );
+    assert!(
+        decision.is_none(),
+        "sin pantalla alcanzable no se mueve nada: {decision:?}"
+    );
+}
+
+/// Sin la posición de la ventana en el compositor no hay desplazamiento
+/// medido; sin read-back no hay posición real; y sin monitores no hay con
+/// qué decidir.
+#[cfg(target_os = "linux")]
+#[test]
+fn without_data_nothing_is_moved() {
+    let system = pantallas_del_sistema();
+    let compositor = pantallas_del_compositor();
+    let ventana = crate::visibility::Rect::new(0, 468, 48, 194);
+    // Sin la posición de la ventana en el compositor.
+    let sin_posicion = crate::widget_placement::decide_visible_bounds_unchecked(
+        ventana,
+        &system,
+        Some(&compositor),
+        Some(ventana),
+        None,
+        None,
+        None,
+    );
+    assert!(
+        sin_posicion.is_none(),
+        "sin la posición en el compositor no se mueve nada: {sin_posicion:?}"
+    );
+    // Y en la colocación, sin read-back, tampoco.
+    let sin_readback = crate::widget_placement::decide_visible_bounds_unchecked(
+        ventana,
+        &system,
+        Some(&compositor),
+        None,
+        None,
+        None,
+        None,
+    );
+    assert!(
+        sin_readback.is_none(),
+        "sin read-back no se mueve nada: {sin_readback:?}"
+    );
+    // Y sin monitores del sistema tampoco.
+    let sin_monitores: [crate::visibility::Monitor; 0] = [];
+    let sin_sistema = crate::widget_placement::decide_visible_bounds_unchecked(
+        ventana,
+        &sin_monitores,
+        Some(&compositor),
+        Some(ventana),
+        Some((-4480, 468)),
+        None,
+        None,
+    );
+    assert!(
+        sin_sistema.is_none(),
+        "sin monitores no se mueve nada: {sin_sistema:?}"
+    );
+}
+
+/// Pegada al borde derecho pero colgando por abajo: vuelve al borde derecho,
+/// que es el que tenía. El anclaje es el que dice la configuración
+/// (`dock_edge`), no una suposición de la regla.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_window_outside_its_monitor_comes_back_to_the_edge_it_was_glued_to() {
+    let system = [crate::visibility::Monitor {
+        name: Some("eDP-1".to_string()),
+        rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+    }];
+    let ventana = crate::visibility::Rect::new(1820, 1000, 100, 200);
+    let corregida = crate::widget_placement::decide_visible_bounds_unchecked(
+        ventana,
+        &system,
+        None,
+        None,
+        None,
+        Some(Anchor::Right),
+        None,
+    )
+    .expect("hay corrección");
+    assert_eq!((corregida.x, corregida.y), (1820, 880));
+}
+
+/// Una ventana más grande que su monitor, en la esquina: el recorte es el
+/// monitor entero, o sea **la misma posición**. Moverla ahí no la mueve y
+/// vuelve a disparar el evento de movimiento: el ciclo se repetiría.
+///
+/// En el camino vivo la regla **no mueve** la ventana (lo que se recorta es el
+/// tamaño). Y cuando la ventana ya está donde tiene que estar, la regla no
+/// propone nada: `None`.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_correction_that_would_not_move_the_window_is_not_a_correction() {
+    let system = [crate::visibility::Monitor {
+        name: Some("eDP-1".to_string()),
+        rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+    }];
+    let ventana = crate::visibility::Rect::new(0, 0, 3000, 2000);
+    let corregida = crate::widget_placement::decide_visible_bounds_unchecked(
+        ventana,
+        &system,
+        None,
+        None,
+        None,
+        Some(Anchor::Left),
+        None,
+    )
+    .expect("la ventana más grande que su monitor se recorta");
+    assert_eq!(
+        (corregida.x, corregida.y),
+        (0, 0),
+        "la corrección no mueve la ventana: {corregida:?}"
+    );
+    // Y una vez dentro, la regla no propone nada (`None`): moverla donde ya
+    // está no la movería y volvería a disparar el evento de movimiento.
+    let dentro = crate::visibility::Rect::new(0, 0, 1920, 1080);
+    let quieta = crate::widget_placement::decide_visible_bounds_unchecked(
+        dentro,
+        &system,
+        None,
+        None,
+        None,
+        Some(Anchor::Left),
+        None,
+    );
+    assert!(
+        quieta.is_none(),
+        "la ventana ya está donde tiene que estar: no hay corrección: {quieta:?}"
+    );
+}
+
+/// La ventana que quedó fuera vuelve a una pantalla alcanzable; una segunda
+/// pasada —la que dispara el `Moved` de esa vuelta— **no** vuelve a mover:
+/// sin eso, la regla entra en bucle (medido: 2.929 eventos de movimiento).
+///
+/// Se prueba también con la lectura del compositor **tardía** (todavía la
+/// posición vieja), **corrida** (la de antes del arrastre) o **ausente**: la
+/// idempotencia no puede depender de que la lectura llegue a tiempo.
+#[cfg(target_os = "linux")]
+#[test]
+fn la_correccion_por_movimiento_es_un_punto_fijo() {
+    let system = [
+        crate::visibility::Monitor {
+            name: Some("eDP-1".to_string()),
+            rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+        },
+        crate::visibility::Monitor {
+            name: Some("HDMI-A-1".to_string()),
+            rect: crate::visibility::Rect::new(1920, 0, 2560, 1080),
+        },
+    ];
+    let compositor = [
+        crate::visibility::Monitor {
+            name: Some("eDP-1".to_string()),
+            rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+        },
+        crate::visibility::Monitor {
+            name: Some("HDMI-A-1".to_string()),
+            rect: crate::visibility::Rect::new(-2560, 0, 2560, 1080),
+        },
+    ];
+
+    // La ventana quedó fuera de toda pantalla del sistema (5000, 500) y el
+    // compositor la ve en (520, 500): el desplazamiento medido es 4480.
+    let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
+    let primera = crate::widget_placement::decide_after_move(
+        Some(fuera),
+        &system,
+        Some(&compositor),
+        Some((520, 500)),
+        None,
+        None,
+    )
+    .expect("fuera de toda pantalla, la ventana vuelve a una alcanzable");
+    assert_ne!(
+        (primera.x, primera.y),
+        (fuera.x, fuera.y),
+        "la corrección mueve la ventana de verdad: {primera:?}"
+    );
+
+    // La segunda pasada: la ventana ya está donde la dejó la corrección y el
+    // compositor ya la ve allí (4416 − 4480 = −64). La regla dice «no se toca
+    // nada»: sin esto, el `Moved` de la vuelta volvería a corregir, y otra
+    // vez, y otra vez.
+    let ya_dentro = crate::visibility::Rect::new(primera.x, primera.y, 64, 64);
+    let segunda = crate::widget_placement::decide_after_move(
+        Some(ya_dentro),
+        &system,
+        Some(&compositor),
+        Some((primera.x - 4480, primera.y)),
+        None,
+        None,
+    );
+    assert!(
+        segunda.is_none(),
+        "la segunda pasada no vuelve a mover: {segunda:?}"
+    );
+
+    // Con la lectura del compositor tardía (todavía la posición vieja),
+    // corrida (la de antes del arrastre) o ausente, tampoco hay segunda
+    // vuelta: la idempotencia no depende de que la lectura llegue a tiempo.
+    for (nombre, posicion) in [
+        ("tardía", Some((520, 500))),
+        ("corrida", Some((0, 464))),
+        ("ausente", None),
+    ] {
+        let segunda = crate::widget_placement::decide_after_move(
+            Some(ya_dentro),
+            &system,
+            Some(&compositor),
+            posicion,
+            None,
+            None,
+        );
+        assert!(
+            segunda.is_none(),
+            "con la lectura {nombre} no hay segunda vuelta: {segunda:?}"
+        );
+    }
+
+    // Y sin compositor (la degradación): la corrección es la del marco del
+    // sistema, y tampoco se repite.
+    let primera_sin_compositor =
+        crate::widget_placement::decide_after_move(Some(fuera), &system, None, None, None, None)
+            .expect("sin compositor, la ventana vuelve a una pantalla del sistema");
+    let segunda_sin_compositor = crate::widget_placement::decide_after_move(
+        Some(crate::visibility::Rect::new(
+            primera_sin_compositor.x,
+            primera_sin_compositor.y,
+            64,
+            64,
+        )),
+        &system,
+        None,
+        None,
+        None,
+        None,
+    );
+    assert!(
+        segunda_sin_compositor.is_none(),
+        "sin compositor tampoco hay segunda vuelta: {segunda_sin_compositor:?}"
+    );
+}
+
+/// La ventana se queda fuera de toda pantalla y nadie la devuelve. Con la
+/// persona arrastrando, la app no toca nada.
+#[cfg(target_os = "linux")]
+#[test]
+fn la_regla_solo_corrige_el_movimiento_si_nadie_arrastra() {
+    let system = [
+        crate::visibility::Monitor {
+            name: Some("eDP-1".to_string()),
+            rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+        },
+        crate::visibility::Monitor {
+            name: Some("HDMI-A-1".to_string()),
+            rect: crate::visibility::Rect::new(1920, 0, 2560, 1080),
+        },
+    ];
+    let compositor = [
+        crate::visibility::Monitor {
+            name: Some("eDP-1".to_string()),
+            rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+        },
+        crate::visibility::Monitor {
+            name: Some("HDMI-A-1".to_string()),
+            rect: crate::visibility::Rect::new(-2560, 0, 2560, 1080),
+        },
+    ];
+
+    // La ventana quedó fuera de toda pantalla del sistema (5000, 500) y el
+    // compositor la ve en (520, 500): el desplazamiento medido es 4480.
+    let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
+    let en_el_compositor = Some((520, 500));
+
+    // Arrastrando: la app no mueve nada (quien arrastra manda, S11).
+    set_dragging(true);
+    let durante = crate::widget_placement::decide_after_move(
+        Some(fuera),
+        &system,
+        Some(&compositor),
+        en_el_compositor,
+        None,
+        None,
+    );
+    set_dragging(false);
+    assert!(
+        durante.is_none(),
+        "durante el arrastre la app no corrige nada: {durante:?}"
+    );
+
+    // Sin arrastrar y fuera de pantalla: vuelve a una **alcanzable**. Con el
+    // desplazamiento 4480 sólo el HDMI-A-1 del compositor es alcanzable (el
+    // eDP-1 cae en el vacío), así que la ventana vuelve a (4416, 500) en el
+    // marco del sistema: dentro del HDMI-A-1 (1920..4480).
+    let corregido = crate::widget_placement::decide_after_move(
+        Some(fuera),
+        &system,
+        Some(&compositor),
+        en_el_compositor,
+        None,
+        None,
+    )
+    .expect("fuera de toda pantalla, la ventana vuelve a una alcanzable");
+    assert_eq!(
+        corregido,
+        crate::detail_geometry::Bounds {
+            x: 4416,
+            y: 500,
+            w: 64,
+            h: 64
+        }
+    );
+
+    // Sin arrastrar y **dentro** de una pantalla: no se mueve nada.
+    let dentro = crate::visibility::Rect::new(100, 100, 64, 64);
+    let quieta = crate::widget_placement::decide_after_move(
+        Some(dentro),
+        &system,
+        Some(&compositor),
+        Some((100, 100)),
+        None,
+        None,
+    );
+    assert!(
+        quieta.is_none(),
+        "dentro de una pantalla, la ventana no se mueve: {quieta:?}"
+    );
+}
+
+// ───── los cables de la regla (#314) ─────
+
+/// El bloque que abre a partir de `desde`: del texto hasta la llave que lo
+/// cierra.
+#[cfg(target_os = "linux")]
+fn bloque_que_abre(source: &str, desde: usize) -> &str {
+    let resto = &source[desde..];
+    let inicio = resto.find('{').expect("el bloque abre");
+    let mut nivel = 0i32;
+    for (i, c) in resto[inicio..].char_indices() {
+        match c {
+            '{' => nivel += 1,
+            '}' => {
+                nivel -= 1;
+                if nivel == 0 {
+                    return &resto[..inicio + i + 1];
+                }
+            }
+            _ => {}
+        }
+    }
+    resto
+}
+
+/// Estructural a propósito: el `Moved` y el `invoke_handler` son **cables**, no
+/// valores: no hay forma de observarlos desde una prueba de comportamiento.
+#[cfg(target_os = "linux")]
+#[test]
+fn los_cables_de_la_regla_estan_puestos() {
+    let source = include_str!("lib.rs");
+
+    // (A) El bloque `Moved` llama a la regla de visibilidad: sin este cable,
+    // la ventana que queda fuera de pantalla no vuelve nunca.
+    let moved = source
+        .find("if let WindowEvent::Moved(position) = event")
+        .expect("el evento de movimiento se atiende");
+    let bloque = bloque_que_abre(source, moved);
+    assert!(
+        bloque.contains("widget_placement::on_window_moved"),
+        "el `Moved` llama a la regla: sin este cable, la ventana fuera de pantalla no vuelve"
+    );
+
+    // (B) El comando de la puerta del arrastre existe…
+    let comando = source
+        .find("async fn set_drag_active(")
+        .expect("el comando de la puerta del arrastre existe");
+    let cuerpo = bloque_que_abre(source, comando);
+    assert!(
+        cuerpo.contains("widget_placement::set_dragging(active)"),
+        "el comando arma la puerta del arrastre: {cuerpo}"
+    );
+    // …y está registrado: un comando que no está en el `invoke_handler` no
+    // existe para el frontend (la puerta nunca se armaría y la regla pelearía
+    // con la persona).
+    let handler = source
+        .find("invoke_handler(tauri::generate_handler![")
+        .expect("el manejador de comandos existe");
+    let fin = source[handler..]
+        .find(']')
+        .expect("la lista de comandos cierra");
+    let lista = &source[handler..=handler + fin];
+    assert!(
+        lista.contains("set_drag_active"),
+        "el comando está registrado en el `invoke_handler`"
+    );
+
+    // (C) La regla se aplica en el funnel de colocación de la tira.
+    let colocacion = include_str!("widget_placement.rs");
+    let place = colocacion
+        .find("pub async fn place(")
+        .expect("la colocación de la tira existe");
+    let bloque = bloque_que_abre(colocacion, place);
+    assert!(
+        bloque.contains("visible_bounds_chosen("),
+        "la colocación consulta la regla: sin este cable, la tira puede quedar fuera"
+    );
+
+    // (D) Y el camino del movimiento llega a la misma regla: el `Moved`
+    // observa la ventana, la decisión se toma y la ventana se devuelve.
+    let movida = colocacion
+        .find("pub(crate) async fn on_window_moved(")
+        .expect("el camino del movimiento existe");
+    let bloque = bloque_que_abre(colocacion, movida);
+    assert!(
+        bloque.contains("recover_after_move("),
+        "el movimiento recupera la ventana con la regla: {bloque}"
+    );
+    let recupera = colocacion
+        .find("pub(crate) async fn recover_after_move(")
+        .expect("la recuperación existe");
+    let bloque = bloque_que_abre(colocacion, recupera);
+    assert!(
+        bloque.contains("decide_after_move("),
+        "la recuperación decide con la regla: {bloque}"
+    );
+
+    // (E) Y en el del detalle: la misma regla, sin copia, y con la pantalla
+    // de la tira como destino.
+    let detalle = include_str!("detail_placement.rs");
+    let place = detalle
+        .find("pub async fn place(")
+        .expect("la colocación del detalle existe");
+    let bloque = bloque_que_abre(detalle, place);
+    assert!(
+        bloque.contains("widget_placement::visible_bounds_chosen("),
+        "el detalle consulta la misma regla: sin este cable, el panel puede quedar fuera"
+    );
+    assert!(
+        bloque.contains("dock_monitor(window)"),
+        "el detalle sale en la pantalla de la tira: {bloque}"
+    );
+}
+
+/// Con **dos** pantallas alcanzables, el detalle va a la pantalla de la tira y
+/// no a la de mayor solape (#314): el panel cuelga de la eDP-1, pero la
+/// pantalla de la tira es el HDMI-A-1.
+#[cfg(target_os = "linux")]
+#[test]
+fn el_detalle_no_salta_a_la_otra_pantalla() {
+    let system = [
+        crate::visibility::Monitor {
+            name: Some("eDP-1".to_string()),
+            rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+        },
+        crate::visibility::Monitor {
+            name: Some("HDMI-A-1".to_string()),
+            rect: crate::visibility::Rect::new(1920, 0, 2560, 1080),
+        },
+    ];
+    // El compositor coincide con el sistema (desplazamiento 0): las dos
+    // pantallas son alcanzables.
+    let compositor = system.clone();
+
+    // El panel cuelga del borde derecho de la eDP-1: no cabe en ella.
+    let ventana = crate::visibility::Rect::new(1800, 525, 200, 80);
+    let en_el_compositor = Some((1800, 525));
+
+    // Sin preferencia: el respaldo es la pantalla de más solape (la eDP-1).
+    let sin_preferido = crate::widget_placement::decide_visible_bounds_unchecked(
+        ventana,
+        &system,
+        Some(&compositor),
+        Some(ventana),
+        en_el_compositor,
+        None,
+        None,
+    )
+    .expect("sin preferencia hay respaldo");
+    assert_eq!(
+        (sin_preferido.x, sin_preferido.y),
+        (1720, 525),
+        "el respaldo es la pantalla de más solape: {sin_preferido:?}"
+    );
+
+    // Con la pantalla de la tira (el HDMI-A-1): el panel se recorta dentro de
+    // ella y no salta a la otra.
+    let con_tira = crate::widget_placement::decide_visible_bounds_unchecked(
+        ventana,
+        &system,
+        Some(&compositor),
+        Some(ventana),
+        en_el_compositor,
+        None,
+        Some("HDMI-A-1"),
+    )
+    .expect("con la pantalla de la tira hay destino");
+    assert_eq!(
+        (con_tira.x, con_tira.y),
+        (1920, 525),
+        "el panel entra en la pantalla de la tira: {con_tira:?}"
+    );
+    assert!(
+        con_tira.x + con_tira.w as i32 <= 4480,
+        "el panel no se sale de la pantalla elegida: {con_tira:?}"
+    );
+    assert_ne!(
+        con_tira.x, sin_preferido.x,
+        "la preferencia cambia el destino: {con_tira:?} vs {sin_preferido:?}"
+    );
+}

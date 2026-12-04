@@ -111,6 +111,71 @@ async function resolveGeo(name: string | null): Promise<Geo | null> {
   return m ? geoOf(m) : null;
 }
 
+/**
+ * Avisa al backend de que la persona está arrastrando la tira (#314): mientras
+ * dura el arrastre el backend **no corrige nada**.
+ */
+function avisarArrastre(active: boolean): void {
+  void api.setDragActive(active).catch((e) => {
+    console.warn('quorb: no se pudo avisar al backend del arrastre', e);
+  });
+}
+
+/**
+ * La puerta del arrastre (#314): una **bandera global** del backend.
+ *
+ * `dragging()` vive en el backend, así que la puerta no puede ser un estado del
+ * componente: si queda armada, la regla deja de corregir nada durante el resto
+ * de la sesión. Aquí se lleva la cuenta de si está armada y con qué puntero.
+ */
+const puertaArrastre = { armada: false, puntero: -1 };
+
+function armarPuertaArrastre(pointerId: number): void {
+  puertaArrastre.armada = true;
+  puertaArrastre.puntero = pointerId;
+  avisarArrastre(true);
+}
+
+/** Desarma la puerta (idempotente). */
+function desarmarPuertaArrastre(): void {
+  if (!puertaArrastre.armada) return;
+  puertaArrastre.armada = false;
+  avisarArrastre(false);
+}
+
+/**
+ * La red de seguridad de la puerta (#314): además del `finally` del gesto, una
+ * red a nivel de documento, porque el `pointerup` puede no llegar al grip (la
+ * persona soltó fuera de la ventana, o el compositor se quedó con el puntero).
+ * El `blur` de la ventana y el desmontaje también la desarman.
+ */
+function puertaArrastreLifecycle() {
+  const desarmar = (event?: Event) => {
+    // Otro puntero (un segundo botón del ratón): no es el gesto de la tira.
+    const puntero = (event as { pointerId?: number } | undefined)?.pointerId;
+    if (puntero !== undefined && puntero !== puertaArrastre.puntero) return;
+    desarmarPuertaArrastre();
+  };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('pointerup', desarmar);
+    document.addEventListener('pointercancel', desarmar);
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('blur', desarmar);
+  }
+  return () => {
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('pointerup', desarmar);
+      document.removeEventListener('pointercancel', desarmar);
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('blur', desarmar);
+    }
+    // Al desmontar, la puerta no puede quedar armada (#314).
+    desarmarPuertaArrastre();
+  };
+}
+
 /** Campos que, si cambian, obligan a volver a pedir datos. */
 
 // Pequeñas preferencias locales del widget (no críticas).
@@ -1353,6 +1418,9 @@ export function Widget() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentional dependency list; adding the reported values would change when this hook re-runs.
   useEffect(dragMountLifecycle, []);
 
+  // La red de seguridad de la puerta (#314): vive fuera del componente, como la puerta.
+  useEffect(puertaArrastreLifecycle, []);
+
   // La red de seguridad (mostrar la ventana a los 2,5 s si sigue pendiente)
   // vive en `useWidgetStartup` (#271): el hook llama `onReadyToShow` y aquí se
   // respeta la visibilidad del usuario (#179). La colocación normal también
@@ -1372,6 +1440,8 @@ export function Widget() {
     const mode = currentDragMode();
     if (mode == null) return;
     e.preventDefault();
+    // Quien arrastra manda: el backend no corrige nada mientras dura (#314).
+    armarPuertaArrastre(e.pointerId);
     if (mode === 'compositor') {
       // Compositor branch: the drag is delegated to the compositor via the
       // xdg-shell move gesture. startDragging() consumes the pointerdown
@@ -1447,16 +1517,21 @@ export function Widget() {
     // position, so this is minimal cleanup only — mirror of the `finally`
     // below, minus the native snap/persist work: no outerPosition(), no
     // nearestEdge(), no patchConfig(), no resolveGeo(). In this mode we set
-    // up no pointer capture, no rAF and no `drag.current`, so there is
-    // genuinely nothing else to release; a persisted edge computed from
-    // untrustworthy coordinates would corrupt the config.json that X11
-    // sessions also read.
+    // up no pointer capture, no rAF and no `drag.current`; a persisted edge
+    // computed from untrustworthy coordinates would corrupt the config.json
+    // that X11 sessions also read.
     if (currentDragMode() === 'compositor') {
       setDragging(false);
+      // El arrastre terminó: el backend vuelve a decidir (#314).
+      desarmarPuertaArrastre();
       return;
     }
     const d = drag.current;
-    if (!d || d.ending || e.pointerId !== d.pointerId) return;
+    if (!d || d.ending || e.pointerId !== d.pointerId) {
+      // No hay un gesto que cerrar: la puerta no puede quedar armada (#314).
+      if (!d || d.ending) desarmarPuertaArrastre();
+      return;
+    }
     d.ending = true;
     const current = () => dragMounted.current && drag.current === d;
     const grip = (e.target as HTMLElement).closest('.strip__grip')?.getBoundingClientRect();
@@ -1500,6 +1575,9 @@ export function Widget() {
         drag.current = null;
         setDragging(false);
       }
+      // Si el componente se desmonta a mitad del arrastre, el `current()` es
+      // falso: la puerta se desarma igual, o quedaría armada para siempre.
+      desarmarPuertaArrastre();
     }
   };
 

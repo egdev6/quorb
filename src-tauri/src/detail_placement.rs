@@ -350,7 +350,27 @@ pub async fn place(
         let transport = crate::widget_placement::transport_on_ui(window).await;
         if route_of(transport) == Route::X11Cycle {
             let mut surface = UiSurface::new(window.clone(), generation);
-            return Ok(drive(&mut surface, bounds, || superseded(generation)).await);
+            let report = drive(&mut surface, bounds, || superseded(generation)).await;
+            // La misma regla que la tira (#314): el detalle también tiene que
+            // quedar dentro de una pantalla. No lleva anclaje: se lo desplaza
+            // lo mínimo para que quepa.
+            let requested = crate::visibility::Rect::new(bounds.x, bounds.y, bounds.w, bounds.h);
+            // El detalle es de la tira: sale en **la pantalla de la tira**, no
+            // en la de mayor solape. Si no, aparecería donde la persona no
+            // está mirando.
+            let elegido = crate::widget_placement::dock_monitor(window);
+            if let Some(corrected) = crate::widget_placement::visible_bounds_chosen(
+                window,
+                requested,
+                None,
+                elegido.as_deref(),
+            )
+            .await
+            {
+                let mut surface = UiSurface::new(window.clone(), generation);
+                return Ok(drive(&mut surface, corrected, || superseded(generation)).await);
+            }
+            return Ok(report);
         }
         // Wayland nativo (#250): las pistas de tamaño antes de aplicar la
         // petición, sólo si el plan del compositor las pide. La escala sale

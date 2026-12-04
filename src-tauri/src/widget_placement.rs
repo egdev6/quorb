@@ -93,14 +93,340 @@ pub struct Report {
     pub read_back: bool,
 }
 
-/// Borde del área de trabajo al que la tira está anclada.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Anchor {
-    Top,
-    Bottom,
-    Left,
-    Right,
+/// El anclaje: el borde del área de trabajo al que la ventana está pegada. Es el
+/// **mismo** tipo que el de la regla pura: un solo vocabulario (#314).
+pub use crate::visibility::Anchor;
+
+/// Si la persona está arrastrando la tira ahora mismo (#314): mientras dura,
+/// la app **no corrige nada**.
+fn drag_state() -> &'static std::sync::atomic::AtomicBool {
+    static STATE: std::sync::OnceLock<std::sync::atomic::AtomicBool> = std::sync::OnceLock::new();
+    STATE.get_or_init(|| std::sync::atomic::AtomicBool::new(false))
+}
+
+/// La puerta la arma el frontend (`set_drag_active`).
+pub(crate) fn set_dragging(active: bool) {
+    drag_state().store(active, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// La puerta es una **bandera global**: se consulta desde cualquier hilo, no
+/// desde el componente.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn dragging() -> bool {
+    drag_state().load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Los monitores conectados, en el marco del sistema (la lista del frontend).
+#[cfg(target_os = "linux")]
+fn system_monitors(window: &tauri::WebviewWindow) -> Option<Vec<crate::visibility::Monitor>> {
+    Some(
+        window
+            .available_monitors()
+            .ok()?
+            .iter()
+            .map(|m| {
+                let position = m.position();
+                let size = m.size();
+                crate::visibility::Monitor {
+                    name: m.name().cloned(),
+                    rect: crate::visibility::Rect::new(
+                        position.x,
+                        position.y,
+                        size.width,
+                        size.height,
+                    ),
+                }
+            })
+            .collect(),
+    )
+}
+
+/// La geometría real de la ventana en el marco del sistema (el read-back de
+/// X11). `None` si todavía no se puede leer: sin posición real no se puede
+/// medir el desplazamiento.
+#[cfg(target_os = "linux")]
+async fn read_window_rect(window: &tauri::WebviewWindow) -> Option<crate::visibility::Rect> {
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let mut surface = UiSurface::new(window.clone(), scale, current_generation()).await;
+    let geometry = surface.read_geometry().await.ok()??;
+    Some(crate::visibility::Rect::new(
+        geometry.origin.0,
+        geometry.origin.1,
+        geometry.size.0.max(0) as u32,
+        geometry.size.1.max(0) as u32,
+    ))
+}
+
+/// La decisión de la regla, sin la ventana: se puede probar sola.
+///
+/// `current` es la posición real de la ventana en el marco del sistema y
+/// `compositor_position` la misma ventana en el marco del compositor.
+#[cfg(target_os = "linux")]
+pub(crate) fn decide_visible_bounds(
+    requested: crate::visibility::Rect,
+    system: &[crate::visibility::Monitor],
+    compositor_monitors: Option<&[crate::visibility::Monitor]>,
+    current: Option<crate::visibility::Rect>,
+    compositor_position: Option<(i32, i32)>,
+    anchor: Option<crate::visibility::Anchor>,
+    elegido: Option<&str>,
+) -> Option<crate::detail_geometry::Bounds> {
+    // Mientras la persona arrastra, la app no corrige nada (#314).
+    if dragging() {
+        return None;
+    }
+    decide_visible_bounds_unchecked(
+        requested,
+        system,
+        compositor_monitors,
+        current,
+        compositor_position,
+        anchor,
+        elegido,
+    )
+}
+
+/// La misma decisión **sin** la puerta del arrastre: la pregunta «¿manda la
+/// persona ahora mismo?» la hace el que la invoca, no la regla.
+///
+/// `elegido` es el monitor que la persona eligió (#314, S3): si está
+/// disponible en el marco en el que se decide, la contención se resuelve
+/// **contra ese monitor** (no salta a otro); si no, es lo de siempre.
+#[cfg(target_os = "linux")]
+pub(crate) fn decide_visible_bounds_unchecked(
+    requested: crate::visibility::Rect,
+    system: &[crate::visibility::Monitor],
+    compositor_monitors: Option<&[crate::visibility::Monitor]>,
+    current: Option<crate::visibility::Rect>,
+    compositor_position: Option<(i32, i32)>,
+    anchor: Option<crate::visibility::Anchor>,
+    elegido: Option<&str>,
+) -> Option<crate::detail_geometry::Bounds> {
+    use crate::visibility::{self, Verdict};
+
+    // Con compositor: la comparación es en su marco (el que ve la persona) y la
+    // vuelta al del sistema usa el desplazamiento **medido** de esta ventana.
+    if let (Some(compositor_monitors), Some(current)) = (compositor_monitors, current) {
+        if let Some(position) = compositor_position {
+            let frames = crate::compositor::Frames::new(system, compositor_monitors);
+            let measured = crate::compositor::Offset::measured((current.x, current.y), position);
+            let reachable = frames.reachable(measured);
+            if !reachable.is_empty() {
+                let current_in_compositor =
+                    crate::visibility::Rect::new(position.0, position.1, current.w, current.h);
+                // Los candidatos son las pantallas alcanzables del compositor: el
+                // monitor elegido se busca en esta lista, no en la del sistema.
+                match visibility::contain_elegido(
+                    &current_in_compositor,
+                    &reachable,
+                    anchor,
+                    elegido,
+                ) {
+                    Verdict::Corrected(corrected) => {
+                        let (x, y) = measured.to_system((corrected.x, corrected.y));
+                        return Some(crate::detail_geometry::Bounds {
+                            x,
+                            y,
+                            w: requested.w,
+                            h: requested.h,
+                        });
+                    }
+                    Verdict::Visible => return None,
+                    Verdict::NoMonitor => {}
+                }
+            }
+        }
+    }
+
+    // Sin compositor (o sin con qué decidir en el suyo): el marco del sistema.
+    match visibility::contain_elegido(&requested, system, anchor, elegido) {
+        Verdict::Visible | Verdict::NoMonitor => None,
+        Verdict::Corrected(r) => Some(crate::detail_geometry::Bounds {
+            x: r.x,
+            y: r.y,
+            w: r.w,
+            h: r.h,
+        }),
+    }
+}
+
+/// Los números que necesita la regla, leídos del sistema y del compositor.
+///
+/// Se leen **una vez**: el movimiento y la colocación consultan los mismos
+/// números.
+#[cfg(target_os = "linux")]
+struct RuleInputs {
+    /// Los monitores del sistema (el marco de la petición).
+    system: Vec<crate::visibility::Monitor>,
+    /// Los monitores del compositor (el marco de lo que ve la persona).
+    compositor_monitors: Option<Vec<crate::visibility::Monitor>>,
+    /// La posición real de la ventana en el marco del sistema (read-back).
+    current: Option<crate::visibility::Rect>,
+    compositor_position: Option<(i32, i32)>,
+}
+#[cfg(target_os = "linux")]
+async fn rule_inputs(window: &tauri::WebviewWindow) -> Option<RuleInputs> {
+    let system = system_monitors(window)?;
+    let frame = crate::compositor::frame();
+    let compositor_monitors = frame.monitors();
+    let current = read_window_rect(window).await;
+    let compositor_position =
+        current.and_then(|c| frame.window_position(crate::compositor::APP_CLASS, c.w, c.h));
+    Some(RuleInputs {
+        system,
+        compositor_monitors,
+        current,
+        compositor_position,
+    })
+}
+
+/// La contención de la ventana, con el monitor que la persona eligió (#314, S3).
+/// `elegido` es el nombre del monitor que se respeta: si está **disponible**
+/// en el marco en el que se decide, la contención se resuelve contra él.
+#[cfg(target_os = "linux")]
+pub(crate) async fn visible_bounds_chosen(
+    window: &tauri::WebviewWindow,
+    requested: crate::visibility::Rect,
+    anchor: Option<crate::visibility::Anchor>,
+    elegido: Option<&str>,
+) -> Option<crate::detail_geometry::Bounds> {
+    let inputs = rule_inputs(window).await?;
+    decide_visible_bounds(
+        requested,
+        &inputs.system,
+        inputs.compositor_monitors.as_deref(),
+        inputs.current,
+        inputs.compositor_position,
+        anchor,
+        elegido,
+    )
+}
+
+/// La puerta del arrastre se consulta **aquí**: con la persona arrastrando la
+/// app no corrige nada (S11).
+///
+/// La ventana que se movió es la que se **pide**: su rectángulo real es el que
+/// se compara.
+#[cfg(target_os = "linux")]
+pub(crate) fn decide_after_move(
+    current: Option<crate::visibility::Rect>,
+    system: &[crate::visibility::Monitor],
+    compositor_monitors: Option<&[crate::visibility::Monitor]>,
+    compositor_position: Option<(i32, i32)>,
+    anchor: Option<crate::visibility::Anchor>,
+    elegido: Option<&str>,
+) -> Option<crate::detail_geometry::Bounds> {
+    // Quien arrastra manda: durante el arrastre no se corrige nada.
+    if dragging() {
+        return None;
+    }
+    let current = current?;
+    decide_visible_bounds_unchecked(
+        current,
+        system,
+        compositor_monitors,
+        Some(current),
+        compositor_position,
+        anchor,
+        elegido,
+    )
+}
+
+/// Por el camino de la colocación: la misma regla, el mismo ciclo y la misma
+/// generación (una colocación posterior cancela a esta).
+#[cfg(target_os = "linux")]
+pub(crate) async fn recover_after_move(
+    window: &tauri::WebviewWindow,
+    anchor: Option<crate::visibility::Anchor>,
+) {
+    let Some(inputs) = rule_inputs(window).await else {
+        return;
+    };
+    // El monitor preferido de este camino es el del **config** (`dock_monitor`).
+    let elegido = dock_monitor(window);
+    let Some(corrected) = decide_after_move(
+        inputs.current,
+        &inputs.system,
+        inputs.compositor_monitors.as_deref(),
+        inputs.compositor_position,
+        anchor,
+        elegido.as_deref(),
+    ) else {
+        return;
+    };
+    move_window_to(window, corrected).await;
+}
+
+/// Mueve la ventana al punto corregido (#314), por el camino de la colocación.
+#[cfg(target_os = "linux")]
+async fn move_window_to(window: &tauri::WebviewWindow, bounds: crate::detail_geometry::Bounds) {
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let generation = current_generation();
+    let placement = Placement {
+        bounds,
+        // El punto corregido es exacto: no hay borde al que re-anclar.
+        anchor: crate::visibility::Anchor::Top,
+        scale,
+    };
+    let mut surface = UiSurface::new(window.clone(), scale, generation).await;
+    let report = drive(&mut surface, &placement, || superseded(generation)).await;
+    if report.status != Status::Applied {
+        eprintln!(
+            "quorb:#314: la ventana fuera de pantalla no se pudo devolver: {:?}",
+            report.reason
+        );
+    }
+}
+
+/// La ventana se movió (#314): se observa su posición real, la regla decide y
+/// la ventana vuelve a una pantalla si quedó fuera.
+#[cfg(target_os = "linux")]
+pub(crate) async fn on_window_moved(window: &tauri::WebviewWindow) {
+    if dragging() {
+        return;
+    }
+    let anchor = dock_anchor(window);
+    recover_after_move(window, Some(anchor)).await;
+}
+
+/// El anclaje que dice la configuración: el borde al que la tira está pegada.
+/// La ventana que quedó fuera vuelve pegada al **mismo** borde, no a uno
+/// arbitrario.
+#[cfg(target_os = "linux")]
+fn dock_anchor(window: &tauri::WebviewWindow) -> crate::visibility::Anchor {
+    use tauri::Manager;
+    let Some(state) = window.app_handle().try_state::<crate::AppState>() else {
+        return crate::visibility::Anchor::Top;
+    };
+    let edge = {
+        let guard = state.config.lock().unwrap_or_else(|e| e.into_inner());
+        guard.dock_edge.clone()
+    };
+    anchor_for_edge(&edge)
+}
+
+/// El monitor donde vive la tira, según el config: el destino preferido de los
+/// caminos que no tienen `Placement` (el del movimiento y el del detalle —el
+/// panel es de la tira y sale en su pantalla—).
+///
+/// La preferencia sale del **config**; cuando exista la dueña observada, la
+/// sustituye.
+#[cfg(target_os = "linux")]
+pub(crate) fn dock_monitor(window: &tauri::WebviewWindow) -> Option<String> {
+    use tauri::Manager;
+    let state = window.app_handle().try_state::<crate::AppState>()?;
+    let guard = state.config.lock().unwrap_or_else(|e| e.into_inner());
+    guard.dock_monitor.clone()
+}
+
+#[cfg(target_os = "linux")]
+pub fn anchor_for_edge(edge: &str) -> crate::visibility::Anchor {
+    match edge {
+        "bottom" => crate::visibility::Anchor::Bottom,
+        "left" => crate::visibility::Anchor::Left,
+        "right" => crate::visibility::Anchor::Right,
+        _ => crate::visibility::Anchor::Top,
+    }
 }
 
 /// Lo que pide el frontend: el rectángulo, el borde anclado y el factor con el
@@ -551,6 +877,13 @@ pub fn next_generation() -> u64 {
     GENERATION.fetch_add(1, Ordering::SeqCst) + 1
 }
 
+/// La generación vigente: la corrección de visibilidad la usa para no
+/// cancelar una colocación más nueva.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn current_generation() -> u64 {
+    GENERATION.load(Ordering::SeqCst)
+}
+
 /// Cancela la colocación pendiente (el usuario empezó a arrastrar la tira).
 pub fn cancel() {
     GENERATION.fetch_add(1, Ordering::SeqCst);
@@ -580,7 +913,42 @@ pub async fn place(
         let transport = transport_on_ui(window).await;
         if transport == Transport::X11 {
             let mut surface = UiSurface::new(window.clone(), placement.scale, generation).await;
-            return Ok(drive(&mut surface, &placement, || superseded(generation)).await);
+            let report = drive(&mut surface, &placement, || superseded(generation)).await;
+            // La regla de visibilidad (#314): si el rectángulo pedido no cabe en
+            // una pantalla, se repite la colocación con el rectángulo corregido.
+            // La comparación va en el marco del compositor si lo hay (el que ve
+            // la persona) y, sin él, en el del sistema. El gate de #180 no se
+            // toca: aquí no se lee la posición nativa del front.
+            let requested = crate::visibility::Rect::new(
+                placement.bounds.x,
+                placement.bounds.y,
+                placement.bounds.w,
+                placement.bounds.h,
+            );
+            // El monitor que se respeta es el del **config** (`dock_monitor`): el
+            // frontend no lo manda.
+            let elegido = dock_monitor(window);
+            if let Some(corrected) = visible_bounds_chosen(
+                window,
+                requested,
+                Some(placement.anchor),
+                elegido.as_deref(),
+            )
+            .await
+            {
+                let mut surface = UiSurface::new(window.clone(), placement.scale, generation).await;
+                let corrected = Placement {
+                    bounds: crate::detail_geometry::Bounds {
+                        x: corrected.x,
+                        y: corrected.y,
+                        w: corrected.w,
+                        h: corrected.h,
+                    },
+                    ..placement
+                };
+                return Ok(drive(&mut surface, &corrected, || superseded(generation)).await);
+            }
+            return Ok(report);
         }
         // Wayland nativo (#250): los compositores que no respetan el tamaño de
         // la ventana reciben aquí las pistas que el ciclo X11 sí manda, antes

@@ -1,10 +1,8 @@
-//! La regla pura de visibilidad de la ventana (#314, PR2).
+//! La regla pura de visibilidad de la ventana (#314).
 //!
 //! Una sola pregunta: ¿el rectángulo pedido cabe dentro de algún monitor
-//! conectado? Si no, el rectángulo corregido.
-//!
-//! Aquí no hay sistema operativo, ni GDK, ni frames: son números en píxeles
-//! físicos. Los números los trae el funnel de colocación; la regla sólo
+//! conectado? Si no, el rectángulo corregido. Sin sistema operativo, sin GDK
+//! y sin frames: los números los trae el funnel de colocación, la regla sólo
 //! decide.
 
 use serde::Deserialize;
@@ -28,12 +26,11 @@ impl Rect {
         self.x as i64 + self.w as i64
     }
 
-    /// Borde inferior, en i64 para no desbordar con coordenadas negativas.
+    /// Borde inferior (i64, como `right`).
     pub fn bottom(&self) -> i64 {
         self.y as i64 + self.h as i64
     }
 
-    /// ¿`other` cabe entero dentro de este rectángulo?
     pub fn contains(&self, other: &Rect) -> bool {
         other.x >= self.x
             && other.y >= self.y
@@ -41,7 +38,6 @@ impl Rect {
             && other.bottom() <= self.bottom()
     }
 
-    /// Área de solape con `other` (0 si no se tocan).
     pub fn overlap(&self, other: &Rect) -> i64 {
         let w = (self.right().min(other.right()) - self.x.max(other.x) as i64).max(0);
         let h = (self.bottom().min(other.bottom()) - self.y.max(other.y) as i64).max(0);
@@ -49,11 +45,8 @@ impl Rect {
     }
 }
 
-/// Borde del área de trabajo al que la ventana está anclada: decide hacia
-/// qué borde se recorta cuando la ventana no cabe.
-///
-/// Es el mismo tipo que la colocación ya usaba (se reexporta desde
-/// `widget_placement`): un solo vocabulario para el anclaje.
+/// El borde al que la ventana está anclada: decide hacia qué lado se recorta
+/// cuando no cabe. Es el mismo tipo que la colocación ya usaba.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Anchor {
@@ -63,7 +56,7 @@ pub enum Anchor {
     Right,
 }
 
-/// El monitor que el sistema dice que es el dueño de la ventana.
+/// Un monitor conectado: su nombre (opcional) y su rectángulo.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Monitor {
     pub name: Option<String>,
@@ -80,11 +73,9 @@ pub enum Verdict {
     NoMonitor,
 }
 
-/// El monitor con más solape con un rectángulo, y cuánto solapa.
-///
-/// A igualdad de solape gana **el primero de la lista**: el proveedor la
-/// ordena por preferencia (el primario primero), así que el desempate es
-/// estable (#113).
+/// El monitor con más solape. A igualdad gana **el primero de la lista**: el
+/// proveedor la ordena por preferencia (el primario primero), así que el
+/// desempate es estable (#113).
 fn best_overlap<'a>(rect: &Rect, monitors: &'a [Monitor]) -> Option<(&'a Monitor, i64)> {
     let mut best: Option<(&Monitor, i64)> = None;
     for monitor in monitors {
@@ -96,11 +87,10 @@ fn best_overlap<'a>(rect: &Rect, monitors: &'a [Monitor]) -> Option<(&'a Monitor
     best
 }
 
-/// La pantalla dueña de un rectángulo: la que lo tiene encima.
+/// La pantalla que tiene el rectángulo encima.
 ///
-/// Si el rectángulo no toca ninguna pantalla (está en el vacío) **no hay
-/// dueña**: no hay a qué pantalla volver, y esa es justamente la situación en
-/// la que hay que recolocar.
+/// Si el rectángulo está en el vacío **no hay dueña**: no hay a qué pantalla
+/// volver, y ese es justamente el caso en el que hay que recolocar.
 pub fn owner_of<'a>(rect: &Rect, monitors: &'a [Monitor]) -> Option<&'a Monitor> {
     match best_overlap(rect, monitors) {
         Some((monitor, overlap)) if overlap > 0 => Some(monitor),
@@ -109,26 +99,19 @@ pub fn owner_of<'a>(rect: &Rect, monitors: &'a [Monitor]) -> Option<&'a Monitor>
 }
 
 /// La regla pura: el rectángulo pedido tiene que caber dentro de **algún**
-/// monitor conectado.
-///
-/// Si no cabe —el monitor se desconectó, cambió de resolución, o la petición
-/// quedó en un sitio que ya no existe— el rectángulo se recorta dentro del
-/// monitor de destino: el que más solape tiene con la petición, y a igualdad
-/// el primero de la lista.
+/// monitor conectado; si no cabe (el monitor se desconectó, cambió de
+/// resolución, o la petición quedó en un sitio que ya no existe), se recorta
+/// dentro del monitor de destino: el de más solape con la petición.
 ///
 /// El anclaje decide hacia qué borde se pega la ventana al corregirla; sin
-/// anclaje (el panel de detalle no lo lleva) se la desplaza lo mínimo para
-/// que quepa.
+/// anclaje (el panel de detalle no lo lleva) se la desplaza lo mínimo.
 pub fn contain(requested: &Rect, monitors: &[Monitor], anchor: Option<Anchor>) -> Verdict {
     if monitors.is_empty() {
         return Verdict::NoMonitor;
     }
-    // ¿Cabe en alguno de los monitores conectados?
     if monitors.iter().any(|m| m.rect.contains(requested)) {
         return Verdict::Visible;
     }
-    // El destino: el que más solape tiene; a igualdad, el primero de la lista
-    // (orden estable).
     let target = best_overlap(requested, monitors)
         .map(|(monitor, _)| monitor)
         .or_else(|| monitors.first());
@@ -145,9 +128,10 @@ pub fn contain(requested: &Rect, monitors: &[Monitor], anchor: Option<Anchor>) -
 /// nombre se busca **en esa lista**, nunca en la del otro marco, para que el
 /// destino sea siempre un rectángulo de ese marco.
 ///
-/// `None` cuando el nombre no está en la lista: el monitor elegido no está
-/// disponible (no está conectado, o no es alcanzable) y la decisión cae al
-/// respaldo de siempre.
+/// El nombre se casa **por nombre de conector**: hace falta que el compositor y
+/// el sistema lo llamen igual (medido: sí). Si no coincidieran, el elegido se
+/// trataría como no disponible y se caería al respaldo: seguro por diseño, pero
+/// con la intención perdida.
 pub fn monitor_elegido<'a>(nombre: Option<&str>, monitores: &'a [Monitor]) -> Option<&'a Monitor> {
     let nombre = nombre?;
     monitores.iter().find(|m| m.name.as_deref() == Some(nombre))
@@ -156,11 +140,8 @@ pub fn monitor_elegido<'a>(nombre: Option<&str>, monitores: &'a [Monitor]) -> Op
 /// La regla, contra el monitor que la persona eligió (#314, S3).
 ///
 /// El monitor elegido es **el destino**: si la ventana no cabe en él, se
-/// recorta para caber **dentro de él**: no salta a otra pantalla.
-///
-/// Sólo si el monitor elegido **no está disponible** (no aparece en la lista
-/// de candidatos del marco en el que se compara) la decisión es la de
-/// siempre.
+/// recorta para caber **dentro de él**: no salta a otra pantalla. Sólo si no
+/// está disponible la decisión es la de siempre.
 pub fn contain_elegido(
     requested: &Rect,
     monitors: &[Monitor],
@@ -168,14 +149,11 @@ pub fn contain_elegido(
     elegido: Option<&str>,
 ) -> Verdict {
     match monitor_elegido(elegido, monitors) {
-        // El elegido está disponible: la contención se resuelve contra él.
         Some(monitor) => contain(requested, std::slice::from_ref(monitor), anchor),
-        // No está (o no vino): el respaldo de siempre.
         None => contain(requested, monitors, anchor),
     }
 }
 
-/// Recorta el rectángulo pedido dentro del monitor, respetando el anclaje.
 fn clip(requested: &Rect, bounds: &Rect, anchor: Option<Anchor>) -> Rect {
     // Una ventana más grande que su monitor no cabe: el resultado es el
     // monitor entero.

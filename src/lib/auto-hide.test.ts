@@ -159,6 +159,9 @@ const widgetEffects = vi.hoisted(() => ({
   patch: vi.fn(),
   stateWrite: vi.fn(),
   cancel: vi.fn(async () => {}),
+  // La puerta del arrastre (#314): el backend tiene que saber si la persona
+  // arrastra.
+  drag: vi.fn(async () => {}),
   listeners: new Map<string, ((event?: { payload?: unknown }) => void)[]>(),
   // Hook results isolated from the useState slots: text scale (#228) and reveal phase.
   textScale: undefined as number | undefined,
@@ -224,6 +227,7 @@ vi.mock('./api', () => ({
     setSurfaceClip: widgetEffects.clip,
     patchConfig: widgetEffects.patch,
     cancelWidgetPlacement: widgetEffects.cancel,
+    setDragActive: widgetEffects.drag,
     getConfig: widgetEffects.getConfig,
     openSettings: widgetEffects.openSettings,
   },
@@ -1373,6 +1377,91 @@ describe('Widget effect mutation ordering', () => {
     // La apertura pendiente se cancela: el panel no se abre.
     await vi.advanceTimersByTimeAsync(2000);
     expect(widgetEffects.states[SLOT.panel]).toEqual({ providerId: null, anchored: false });
+  });
+
+  // ───── la puerta del arrastre (#314) ─────
+  //
+  // Estos tests fijan que la puerta se arma al empezar el arrastre y que
+  // **todos** los caminos de salida la desarman.
+
+  it('arms the backend gate on a native drag and disarms it on release (#314)', async () => {
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    expect(widgetEffects.drag, 'la puerta se arma al empezar el arrastre').toHaveBeenCalledWith(true);
+    await f.grip.onPointerUp(f.pointer(40));
+    expect(widgetEffects.drag.mock.calls.at(-1), 'la puerta se desarma al soltar').toEqual([false]);
+  });
+
+  it('disarms the gate even when the component is already gone (#314)', async () => {
+    // El desarme no puede depender del guard `current()`: la puerta es una
+    // bandera global del backend, no un estado del componente. Aquí la suelta
+    // empieza y el componente se va mientras el gesto acaba.
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    expect(widgetEffects.drag, 'la puerta se arma al empezar el arrastre').toHaveBeenCalledWith(true);
+    const suelta = f.grip.onPointerUp(f.pointer(40));
+    if (typeof f.unmount === 'function') f.unmount();
+    await suelta;
+    expect(widgetEffects.drag.mock.calls.at(-1), 'la puerta se desarma aunque el componente ya no esté montado').toEqual([false]);
+  });
+
+  // La red de seguridad de la puerta: listeners a nivel de documento. El
+  // entorno de test no tiene DOM, así que se stubbea lo justo.
+  const stubRedDeSeguridad = () => {
+    const oyentes = new Map<string, ((event?: unknown) => void)[]>();
+    const add = (name: string, fn: (event?: unknown) => void) => {
+      oyentes.set(name, [...(oyentes.get(name) ?? []), fn]);
+    };
+    const remove = (name: string, fn: (event?: unknown) => void) => {
+      oyentes.set(
+        name,
+        (oyentes.get(name) ?? []).filter((f) => f !== fn),
+      );
+    };
+    vi.stubGlobal('document', { addEventListener: add, removeEventListener: remove });
+    vi.stubGlobal('window', {
+      clearTimeout: globalThis.clearTimeout,
+      addEventListener: add,
+      removeEventListener: remove,
+    });
+    return {
+      disparar: (name: string, event?: unknown) => {
+        for (const fn of oyentes.get(name) ?? []) fn(event);
+      },
+    };
+  };
+
+  it('the safety net disarms the gate when the release never reaches the grip (#314)', async () => {
+    // Si el `pointerup` no llega al grip, la puerta no puede quedar armada:
+    // la red de seguridad la desarma.
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    expect(widgetEffects.drag, 'la puerta se arma al empezar el arrastre').toHaveBeenCalledWith(true);
+    const red = stubRedDeSeguridad();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'puertaArrastreLifecycle');
+    expect(efecto, 'la red de seguridad está montada').toBeDefined();
+    const cleanup = efecto?.run();
+    red.disparar('pointerup', { pointerId: 7 });
+    expect(widgetEffects.drag.mock.calls.at(-1), 'la red desarma la puerta').toEqual([false]);
+    if (typeof cleanup === 'function') cleanup();
+  });
+
+  it('the gate is disarmed when the window loses the focus (#314)', async () => {
+    // La ventana que pierde el foco deja de ser la de la persona: la puerta
+    // se desarma, o la regla quedaría muerta para el resto de la sesión.
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    const red = stubRedDeSeguridad();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'puertaArrastreLifecycle');
+    expect(efecto, 'la red de seguridad está montada').toBeDefined();
+    const cleanup = efecto?.run();
+    red.disparar('blur');
+    expect(widgetEffects.drag.mock.calls.at(-1), 'la red desarma la puerta').toEqual([false]);
+    if (typeof cleanup === 'function') cleanup();
   });
 });
 

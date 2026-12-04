@@ -1,8 +1,8 @@
 mod channel;
 mod cli_process;
 mod codex_setup;
-// El marco del compositor (#314): los números que ve la persona, no los que ve
-// el sistema. Se compila en todos los sistemas; solo Linux tiene compositor.
+// El marco del compositor (#314): los números que ve la persona. Se compila en
+// todos los sistemas; sólo Linux tiene compositor.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod compositor;
 mod config;
@@ -32,8 +32,7 @@ mod secrets;
 mod shortcuts;
 mod uninstall;
 // La regla pura de visibilidad (#314): decide, en píxeles físicos, si el
-// rectángulo de la ventana cabe en algún monitor. Sin sistema operativo, sin
-// GDK y sin frames: son números.
+// rectángulo de la ventana cabe en algún monitor. Sin SO, sin GDK y sin frames.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod visibility;
 #[cfg(test)]
@@ -167,6 +166,13 @@ async fn set_widget_bounds(
 #[tauri::command]
 async fn cancel_widget_placement() {
     widget_placement::cancel();
+}
+
+/// La persona empezó a arrastrar la tira, o terminó de arrastrarla (#314).
+/// Mientras dura el arrastre el backend **no corrige nada**: quien arrastra manda.
+#[tauri::command]
+async fn set_drag_active(active: bool) {
+    widget_placement::set_dragging(active);
 }
 
 /// Atajos registrados → acción, y errores y avisos del último registro
@@ -1958,6 +1964,28 @@ pub fn run() {
                         window.emit_to(WIDGET, FOCUS_EVENT, (window.label().to_string(), focused));
                 }
             }
+            // La ventana se movió (#314): es el gatillo de la regla de visibilidad
+            // (si quedó fuera de toda pantalla, se devuelve a una alcanzable).
+            // Sólo en Linux: allí están el compositor y el read-back.
+            if let WindowEvent::Moved(position) = event {
+                // La posición del evento no se usa: la regla la lee del
+                // read-back de la ventana, que es la fuente de verdad (#314).
+                let _ = position;
+                #[cfg(target_os = "linux")]
+                {
+                    // Con la persona arrastrando no se hace nada (S11).
+                    if !widget_placement::dragging() {
+                        let app = window.app_handle().clone();
+                        let label = window.label().to_string();
+                        tauri::async_runtime::spawn(async move {
+                            let Some(moved) = app.get_webview_window(&label) else {
+                                return;
+                            };
+                            widget_placement::on_window_moved(&moved).await;
+                        });
+                    }
+                }
+            }
             // Cerrar el widget lo oculta; la app sigue en la bandeja.
             if window.label() == WIDGET {
                 if let WindowEvent::CloseRequested { api, .. } = event {
@@ -2003,6 +2031,7 @@ pub fn run() {
             set_detail_bounds,
             set_widget_bounds,
             cancel_widget_placement,
+            set_drag_active,
             set_surface_clip,
             set_tray_tooltip,
             get_history,
