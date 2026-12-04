@@ -170,9 +170,15 @@ async fn cancel_widget_placement() {
 
 /// La persona empezó a arrastrar la tira, o terminó de arrastrarla (#314).
 /// Mientras dura el arrastre el backend **no corrige nada**: quien arrastra manda.
+///
+/// `seq` es la secuencia con la que el frontend emitió el aviso. Este comando
+/// es asíncrono, así que una renovación ya en vuelo puede procesarse
+/// **después** del desarme: el backend descarta todo aviso con una secuencia
+/// más vieja que la última aplicada, y una renovación tardía no puede volver a
+/// armar la puerta que ya se desarmó.
 #[tauri::command]
-async fn set_drag_active(active: bool) {
-    widget_placement::set_dragging(active);
+async fn set_drag_active(active: bool, seq: u64) {
+    widget_placement::set_dragging(active, seq);
 }
 
 /// Atajos registrados → acción, y errores y avisos del último registro
