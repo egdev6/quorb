@@ -389,19 +389,6 @@ button.q-provider { display: flex; flex-direction: column; width: 100%; font: in
 .q-moment { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--radius-lg); background: var(--color-surface-0); border: 1px solid var(--color-border-hairline); box-shadow: var(--shadow-well); }
 .q-moment h3 { margin: 0; font: 700 14px/1.2 var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-fg-secondary); }
 
-/* atajos */
-.q-kbd-btn { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px; border-radius: var(--radius-md); border: 1px dashed transparent; background: none; color: inherit; cursor: pointer; }
-.q-kbd-btn:hover { border-color: var(--color-border-control); }
-.q-kbd-btn[data-recording] { border-color: var(--color-border-brand-strong); color: var(--color-fg-brand-hover); }
-.q-kbd-btn:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
-.eg-table__acts { width: 1%; white-space: nowrap; text-align: right; }
-
-/* actualizaciones */
-.q-update-bar { height: 6px; border-radius: 3px; background: var(--color-surface-0); box-shadow: var(--shadow-well); overflow: hidden; }
-.q-update-bar span { display: block; height: 100%; background: var(--gradient-progress); transition: width 0.2s; }
-.q-update-bar span[data-indeterminate] { width: 30% !important; animation: upd-slide 1.2s ease-in-out infinite; }
-@keyframes upd-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
-
 /* pie fijo con «Guardar cambios» */
 .q-foot {
   position: sticky;

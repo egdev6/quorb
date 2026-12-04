@@ -77,3 +77,39 @@ export function prettyCombo(combo: string, mac: boolean = isMacLike()): string {
     .map((k) => (k === 'Super' ? 'Win' : k))
     .join(' + ');
 }
+
+// ── Conversión con el formato normalizado del ShortcutRecorder del DS ──
+// El DS guarda { modifiers: ['ctrl','alt',…], key } (tecla de e.key: letras en
+// minúscula, ' ' → 'Space', teclas nombradas sin tocar); Quorb guarda «Ctrl+Alt+U».
+// La conversión vive del lado de la app, como indica la doc del componente.
+
+import type { ShortcutModifier, ShortcutRecorderValue } from '@egdev/ui';
+
+const MOD_TO_RECORDER: Record<string, ShortcutModifier> = { Ctrl: 'ctrl', Alt: 'alt', Shift: 'shift', Super: 'meta', Win: 'meta' };
+const RECORDER_TO_MOD: Record<ShortcutModifier, string> = { ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', meta: 'Super' };
+// El DS nombra las flechas «ArrowUp»; el formato de Quorb (vía e.code) usa «Up».
+const REC_KEY_TO_QUORB: Record<string, string> = { ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right' };
+const QUORB_KEY_TO_REC: Record<string, string> = { Up: 'ArrowUp', Down: 'ArrowDown', Left: 'ArrowLeft', Right: 'ArrowRight' };
+
+/** «Ctrl+Alt+U» → { modifiers: ['ctrl','alt'], key: 'u' }. null si no hay modificador
+ *  (el recorder exige al menos uno; un F1–F24 suelto no se puede representar). */
+export function comboToRecorder(combo: string): ShortcutRecorderValue | null {
+  if (!combo) return null;
+  const parts = combo.split('+');
+  const key = parts[parts.length - 1];
+  const modifiers = parts
+    .slice(0, -1)
+    .map((m) => MOD_TO_RECORDER[m])
+    .filter((m): m is ShortcutModifier => Boolean(m));
+  if (modifiers.length === 0) return null;
+  const recKey = QUORB_KEY_TO_REC[key] ?? (/^[A-Z]$/.test(key) ? key.toLowerCase() : key);
+  return { modifiers: modifiers as [ShortcutModifier, ...ShortcutModifier[]], key: recKey };
+}
+
+/** Inverso de comboToRecorder: { modifiers: ['ctrl'], key: 'ArrowUp' } → «Ctrl+Up». null → '' (borrado). */
+export function recorderToCombo(value: ShortcutRecorderValue | null): string {
+  if (!value) return '';
+  const mods = value.modifiers.map((m) => RECORDER_TO_MOD[m]);
+  const key = REC_KEY_TO_QUORB[value.key] ?? (/^[a-z]$/.test(value.key) ? value.key.toUpperCase() : value.key);
+  return [...mods, key].join('+');
+}

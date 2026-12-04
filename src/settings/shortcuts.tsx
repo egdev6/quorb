@@ -1,7 +1,6 @@
-import { useState } from 'react';
-import { Button, FieldMessage, Kbd, Notice, Table, type TableColumn, type TableRow } from '@egdev/ui';
+import { Button, FieldMessage, Notice, ShortcutRecorder, Table, type ShortcutModifier, type TableColumn, type TableRow } from '@egdev/ui';
 import { t } from '../i18n';
-import { comboFromEvent, prettyCombo } from '../lib/shortcuts';
+import { comboToRecorder, isMacLike, recorderToCombo } from '../lib/shortcuts';
 import type { Locale, ShortcutsConfig } from '../lib/types';
 import { Rows, Section, Toggle } from './ui';
 
@@ -11,57 +10,33 @@ type ShortcutEntry = TableRow & {
   onChange: (v: string) => void;
 };
 
-/** Celda de atajo: pulsa el botón (o «Cambiar») y teclea la combinación nueva. */
-export function ShortcutRow({
-  id,
-  label,
-  value,
-  rec,
-  onRecord,
-  onChange,
-  locale = 'es',
-}: {
-  id: string;
-  label: string;
-  value: string;
-  rec: boolean;
-  onRecord: (id: string) => void;
-  onChange: (v: string) => void;
-  locale?: Locale;
-}) {
+// Etiquetas de modificador para las keycaps del ShortcutRecorder: en macOS los
+// símbolos del sistema (igual que prettyCombo); fuera, «Win» en vez de «Super».
+const MOD_LABELS: Record<ShortcutModifier, string> = { ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', meta: 'Win' };
+const MAC_MOD_LABELS: Record<ShortcutModifier, string> = { ctrl: '⌃', alt: '⌥', shift: '⇧', meta: '⌘' };
+
+/** Celda de atajo: `ShortcutRecorder` del DS. La conversión al formato guardado
+ *  («Ctrl+Alt+U») vive aquí, del lado de la app; el componente graba, valida,
+ *  cancela con Esc o al perder el foco, y anuncia los cambios a lectores de
+ *  pantalla. El `id` recae en el botón de grabar para que «Cambiar» lo active. */
+export function ShortcutRow({ id, value, onChange, locale = 'es' }: { id: string; value: string; onChange: (v: string) => void; locale?: Locale }) {
+  const mac = isMacLike();
   return (
-    <Button asChild variant="neutral" size="sm">
-      <button
-        id={`q-kbd-btn-${id}`}
-        type="button"
-        className="q-kbd-btn"
-        data-recording={rec || undefined}
-        aria-label={t(locale, 'settings.shortcuts.rowAria', { label, value: value ? prettyCombo(value) : t(locale, 'settings.shortcuts.missing') })}
-        onClick={() => onRecord(id)}
-        onBlur={() => onRecord('')}
-        onKeyDown={(e) => {
-          if (!rec) return;
-          e.preventDefault();
-          if (e.key === 'Escape') {
-            onRecord('');
-            return;
-          }
-          const combo = comboFromEvent(e);
-          if (combo) {
-            onChange(combo);
-            onRecord('');
-          }
-        }}
-      >
-        {rec
-          ? t(locale, 'settings.shortcuts.recording')
-          : value
-            ? prettyCombo(value)
-                .split(' + ')
-                .map((k) => <Kbd key={k}>{k}</Kbd>)
-            : t(locale, 'settings.shortcuts.none')}
-      </button>
-    </Button>
+    <ShortcutRecorder
+      id={`q-rec-${id}`}
+      value={comboToRecorder(value)}
+      onValueChange={(v) => onChange(recorderToCombo(v))}
+      messages={{
+        record: t(locale, 'settings.shortcuts.record'),
+        clear: t(locale, 'settings.common.remove'),
+        empty: t(locale, 'settings.shortcuts.none'),
+        recording: t(locale, 'settings.shortcuts.recording'),
+        invalid: t(locale, 'settings.shortcuts.invalid'),
+        canceled: t(locale, 'settings.shortcuts.canceled'),
+        captured: t(locale, 'settings.shortcuts.captured'),
+        modifierLabel: (m) => (mac ? MAC_MOD_LABELS[m] : MOD_LABELS[m]),
+      }}
+    />
   );
 }
 
@@ -98,7 +73,6 @@ export function ShortcutsSection({
   errors: string[];
   warnings: string[];
 }) {
-  const [recId, setRecId] = useState('');
   const rows: ShortcutEntry[] = [
     { id: 'toggle', label: t(locale, 'settings.shortcuts.toggleStrip'), value: shortcuts.toggle, onChange: (v) => onShortcuts({ toggle: v }) },
     { id: 'openPeak', label: t(locale, 'settings.shortcuts.openPeak'), value: shortcuts.openPeak, onChange: (v) => onShortcuts({ openPeak: v }) },
@@ -109,7 +83,7 @@ export function ShortcutsSection({
     {
       id: 'shortcut',
       header: t(locale, 'settings.shortcuts.colShortcut'),
-      cell: (r) => <ShortcutRow id={r.id} label={r.label} value={r.value} rec={recId === r.id} onRecord={setRecId} onChange={r.onChange} locale={locale} />,
+      cell: (r) => <ShortcutRow id={r.id} value={r.value} onChange={r.onChange} locale={locale} />,
     },
     {
       id: 'actions',
@@ -122,8 +96,8 @@ export function ShortcutsSection({
             variant="neutral"
             size="sm"
             onClick={() => {
-              setRecId(r.id);
-              document.getElementById(`q-kbd-btn-${r.id}`)?.focus();
+              // El id del ShortcutRecorder recae en su botón de grabar.
+              document.getElementById(`q-rec-${r.id}`)?.click();
             }}
           >
             {t(locale, 'settings.shortcuts.change')}

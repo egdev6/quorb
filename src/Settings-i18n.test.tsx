@@ -260,12 +260,11 @@ describe('ShortcutsSection (SSR, i18n)', () => {
       'Mostrar u ocultar la tira',
       'Abrir el más cargado',
       'Actualizar ahora',
-      'Pulsa para cambiarlo',
-      ': sin atajo.',
+      'Grabar atajo',
       'Sin atajo',
       'Cambiar',
       'Quitar',
-      'Pulsa un atajo o «Cambiar» y teclea la combinación. Se aplican al guardar.',
+      'Pulsa «Grabar atajo» y teclea la combinación. Se aplican al guardar.',
     ]) {
       expect(html, `falta «${text}» en es`).toContain(text);
     }
@@ -284,12 +283,11 @@ describe('ShortcutsSection (SSR, i18n)', () => {
       'Show or hide the strip',
       'Open the most loaded',
       'Refresh now',
-      'Press to change it',
-      'no shortcut.',
+      'Record shortcut',
       'No shortcut',
       'Change',
       'Remove',
-      'Press a shortcut or “Change” and type the combination. They apply when you save.',
+      'Press “Record shortcut” and type the combination. They apply when you save.',
     ]) {
       expect(html, `falta «${text}» en en`).toContain(text);
     }
@@ -301,10 +299,11 @@ describe('ShortcutsSection (SSR, i18n)', () => {
       'Mostrar u ocultar la tira',
       'Abrir el más cargado',
       'Actualizar ahora',
+      'Grabar atajo',
       'Sin atajo',
       'Cambiar',
       'Quitar',
-      'Pulsa un atajo o «Cambiar» y teclea la combinación. Se aplican al guardar.',
+      'Pulsa «Grabar atajo» y teclea la combinación. Se aplican al guardar.',
     ]) {
       expect(html, `sobra «${text}» en en`).not.toContain(text);
     }
