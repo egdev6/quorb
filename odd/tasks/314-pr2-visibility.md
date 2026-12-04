@@ -47,6 +47,17 @@
 - **D7**: tras una corrección rechazada hay un enfriamiento de 2 s (`MOVE_COOLDOWN`) antes de volver a intentarlo: un rechazo significa que otro tiene el control de la ventana.
 - **D8**: con el marco del compositor delante pero nuestra ventana **no** en él, no se mueve nada: «no está en el compositor» no es «está en el vacío», y sin compositor la regla sigue decidiendo en el marco del sistema.
 - **D9**: el aviso de fallo se emite **una vez por episodio** de corrección, no en cada intento: el motivo se dice una vez.
+- **D10**: la puerta se desarma en los **dos caminos que terminaban el arrastre sin desarmarla**: el fallback del modo compositor (`pointermove` con `buttons === 0`) y el `catch` de `startDragging()`. Sin eso el front seguía renovando cada 3 s y la regla quedaba muda hasta el siguiente clic o el `blur`.
+- **D11**: un rechazo y un desarme **programan un intento nuevo por ventana vigilada** — al terminar el enfriamiento y en el acto del desarme, respectivamente. Antes, la ventana fuera de las pantallas sólo se reintentaba si volvía a moverse, y una ventana que no se ve cuesta de mover.
+- **D12**: el intento de corrección **consulta la puerta antes de corregir**: agarrar el grip dentro de los 400 ms de espera ya no produce una corrección en mitad del arrastre.
+- **D13**: `MoveWatch` lleva un **número de intento por ventana**: si dos `Moved` en la misma posición lanzan dos tareas, sólo actúa la más reciente, y una lectura que llega desordenada respecto de la del intento más nuevo se descarta.
+- **D14**: `set_drag_active` lleva **número de secuencia** y el backend descarta los avisos con una secuencia más vieja que la última aplicada: una renovación ya en vuelo no puede rearmar la puerta después de un desarme.
+
+Límites conocidos de esta ronda (D10-D14):
+
+- Un rechazo reintenta cada `MOVE_COOLDOWN` mientras el gestor siga rechazando: el aviso sigue siendo una vez por episodio (no hace ruido), pero los intentos se repiten mientras la ventana no se pueda mover.
+- La caducidad del TTL (cuando `dragging()` descubre el plazo vencido) no programa reintento: sólo el desarme explícito o un `Moved` nuevo lo hacen.
+- Un reintento que despierta con la puerta armada se descarta sin reprogramarse: lo cubren el siguiente `Moved` o el desarme.
 
 ## Mecanismo (medido)
 
@@ -146,8 +157,8 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 
 ## El corte de esta PR1
 
-- PR1 es **una** unidad de trabajo: los commits `ca519a3` (la regla pura), `a7ed34b` (aplicarla en los dos funnels y en el movimiento), `6c23067` (este documento), `1e313bd` (el inventario) y `41cbc64` (la puerta que caduca y la corrección que no pelea con quien mueve la ventana), más el commit de documentación que lleva este documento y el inventario de i18n.
-- Su diff contra `upstream/main` es **+2823/−20**: producción +1121/−15, tests +1452/−2, docs +250/−3.
+- PR1 es **una** unidad de trabajo: los commits `ca519a3` (la regla pura), `a7ed34b` (aplicarla en los dos funnels y en el movimiento), `6c23067` (este documento), `1e313bd` (el inventario), `41cbc64` (la puerta que caduca y la corrección que no pelea con quien mueve la ventana), `b7eda9e` (el documento y el inventario tras el re-corte) y `9ebb9f7` (los caminos de fallo de la puerta y del reintento), más el commit de documentación que lleva las decisiones de la segunda ronda y el inventario regenerado.
+- Su diff contra `upstream/main` es **+3366/−23**: producción +1353/−18, tests +1729/−2, docs +284/−3.
 - Pasa a propósito de la referencia de ~400 líneas del mantenedor: pidió que PR1 aplicara la regla en los funnels de Linux de la tira **y** del panel de detalle **y** en `WindowEvent::Moved`, y con `WindowEvent::Moved` la puerta de arrastre es obligatoria (sin ella el backend mueve la ventana mientras la persona arrastra).
 - Fuera de Linux no cambia ningún comportamiento, y el cambio del front es sólo lógica (una llamada nueva, `setDragActive`): sin markup, sin estilos y sin componentes del sistema de diseño.
 
@@ -165,6 +176,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T10 | S11 | inline | hecho | — — la puerta de arrastre en el backend (`set_drag_active`) y en el front (`onGripDown`/`onGripUp`), con red de seguridad.
 - T21 | S11 | inline | hecho | — — la puerta caduca sola a los 10 s y el front la renueva cada 3 s mientras dura el gesto.
 - T22 | S11 | inline | hecho | — — la corrección no pelea con quien mueve la ventana: difiere 400 ms, enfriamiento de 2 s tras un rechazo, nada se mueve si el compositor no lista la ventana y el aviso sale una vez por episodio.
+- T28 | S11 | inline | hecho | `9ebb9f7` — la puerta se desarma en todos sus caminos de salida, el rechazo y el desarme programan el intento siguiente, el intento consulta la puerta y lleva número (sólo el más reciente actúa) y el IPC del arrastre se ordena por secuencia (D10-D14).
 - T11 | S12 | inline | pendiente | — — la reconciliación del config con la dueña real (escritura atómica + `config-changed`).
 - T12 | S1-S13 | inline | hecho | — — checks: `cargo test --locked --lib`, `npm test`, `npx biome ci`, `node scripts/i18n-inventory.mjs --check`, `cargo fmt --all -- --check`.
 - T13 | S11 | inline | pendiente | — — validar en vivo el arrastre cruzando de pantalla: durante el arrastre la regla no dice nada; al soltar, la tira queda en la pantalla nueva. Los ids del compositor: **0 = eDP-1 (la chica)**, **1 = HDMI-A-1 (la grande)**.
