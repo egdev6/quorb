@@ -1,4 +1,4 @@
-<!-- Generated from EGDEV design system 2a393b5; regenerate: `egdev-system-md --write`. -->
+<!-- Generated from EGDEV design system bbccac2; regenerate: `egdev-system-md --write`. -->
 
 ## Composition guide
 
@@ -21,7 +21,7 @@ Schema: 1.0.0 (schemaVersion)
 | Package | Version | Source |
 | --- | --- | --- |
 | @egdev/tokens | 0.12.0 | packages[] · packages/tokens/package.json |
-| @egdev/ui | 0.19.0 | packages[] · packages/ui/package.json |
+| @egdev/ui | 0.22.0 | packages[] · packages/ui/package.json |
 Re-run: `pnpm exec egdev-system-md --write`
 
 ## Typography roles
@@ -440,7 +440,7 @@ Keep level 1 as the solid card fallback; use the alpha fill only on approved con
 ### AppShell
 catalog[] · docs/catalog.json · @egdev/ui · template · —
 - AppShell (components[] · packages/ui/src/templates/app-shell/types.ts)
-  - Catalog composition / slots: Sidebar, ModuleRail, TabBar (catalog[] · docs/catalog.json)
+  - Catalog composition / slots: Sidebar, TabBar (catalog[] · docs/catalog.json)
   - Composes: Button (packages/ui/src/templates/app-shell/AppShell.tsx)
   - Visual anatomy (source classes; unresolved is not a guessed value):
     - appShellBodyVariants base: flex →
@@ -736,27 +736,6 @@ catalog[] · docs/catalog.json · @egdev/ui · organism · —
   - media: ReactNode; Decorative, non-focusable media, never interactive or the sole source of meaning. (components[] · packages/ui/src/organisms/lab-stage/types.ts)
   - title: string; Main heading text; supply trailing whitespace before an accent when needed. (components[] · packages/ui/src/organisms/lab-stage/types.ts)
   - titleVariant: enum; Display recipe of the scene's own heading: `hero` (default) or the smaller `show` step, so a long title can fit its column. Independent of `level`; the accent glows only with `hero`. (components[] · packages/ui/src/organisms/lab-stage/types.ts)
-### ModuleRail
-catalog[] · docs/catalog.json · @egdev/ui · organism · Tooltip + VisuallyHidden
-- ModuleRail (components[] · packages/ui/src/organisms/module-rail/types.ts)
-  - Catalog composition / slots: Icon, IconButton, StatusDot, Surface recipe; consumer identity (catalog[] · docs/catalog.json)
-  - Composes: Icon (packages/ui/src/organisms/module-rail/ModuleRail.tsx), IconButton (packages/ui/src/organisms/module-rail/ModuleRail.tsx), StatusDot (packages/ui/src/organisms/module-rail/ModuleRail.tsx), Tooltip (packages/ui/src/organisms/module-rail/ModuleRail.tsx), VisuallyHidden (packages/ui/src/organisms/module-rail/ModuleRail.tsx)
-  - Visual anatomy (source classes; unresolved is not a guessed value):
-    - moduleRailVariants base: gap-2 → --spacing-2
-    - moduleRailVariants base: py-4 → --spacing-4
-    - railLinkVariants base: rounded-md → --radius-md
-    - railLinkVariants base: focus-visible:shadow-focus → --shadow-focus
-    - railListVariants base: gap-2 → --spacing-2
-    - railListVariants base: p-0 → --spacing-0
-    - surfaceVariants({ tone: 'surface-1', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/organisms/module-rail/useModuleRail.ts; see Surface anatomy
-    - surfaceVariants({ tone: 'surface-3', elevation: 1, padding: 'none', radius: 'md' }) · packages/ui/src/organisms/module-rail/useModuleRail.ts; see Surface anatomy
-  - endItems: ModuleRailLink[]; Pinned destinations after the add action. (components[] · packages/ui/src/organisms/module-rail/types.ts)
-  - items: ModuleRailEntry[]; Ordered destinations and separators. (components[] · packages/ui/src/organisms/module-rail/types.ts)
-  - label: string; Accessible navigation landmark name. (components[] · packages/ui/src/organisms/module-rail/types.ts)
-  - messages: ModuleRailMessages; Localized add and state words. (components[] · packages/ui/src/organisms/module-rail/types.ts)
-  - onAdd: ((event: MouseEvent<HTMLButtonElement, MouseEvent>) => void); Requests creation; omitted when creation is unavailable. (components[] · packages/ui/src/organisms/module-rail/types.ts)
-  - onNavigate: ((item: ModuleRailLink, event: MouseEvent<HTMLAnchorElement, MouseEvent>) => void); Called on native link click; the consumer owns routing. (components[] · packages/ui/src/organisms/module-rail/types.ts)
-  - product: ProductIdentity; Consumer artwork and optional product home. (components[] · packages/ui/src/organisms/module-rail/types.ts)
 ### NotesBoard
 catalog[] · docs/catalog.json · @egdev/ui · organism · — (native ordered list)
 - NotesBoard (components[] · packages/ui/src/organisms/notes-board/types.ts)
@@ -980,31 +959,32 @@ catalog[] · docs/catalog.json · @egdev/ui · organism · ScrollArea
   - Visual anatomy (source classes; unresolved is not a guessed value):
     - sidebarContentVariants base: px-3 → --spacing-3
     - sidebarContentVariants base: pb-4 → --spacing-4
-    - sidebarContentVariants base: group-data-[state=collapsed]/sidebar:px-2 → --spacing-2
+    - sidebarContentVariants header=false: pt-4 → --spacing-4
     - sidebarFooterVariants base: gap-5 → --spacing-5
-    - sidebarFooterVariants base: px-4 → --spacing-4
+    - sidebarFooterVariants base: px-[calc(var(--space-3)_-_var(--border-width))] → --space-3, --border-width
     - sidebarFooterVariants base: py-3 → --spacing-3
     - sidebarFooterVariants base: font-sans → --font-sans
     - sidebarFooterVariants base: text-label-default → --text-label-default
-    - sidebarFooterVariants base: group-data-[state=collapsed]/sidebar:px-2 → --spacing-2
     - sidebarHeaderVariants base: gap-3 → --spacing-3
-    - sidebarHeaderVariants base: px-4 → --spacing-4
+    - sidebarHeaderVariants base: px-3 → --spacing-3
     - sidebarHeaderVariants base: pt-5 → --spacing-5
     - sidebarHeaderVariants base: pb-4 → --spacing-4
-    - sidebarHeaderVariants base: group-data-[state=collapsed]/sidebar:px-2 → --spacing-2
     - sidebarNameVariants base: font-display → --font-display
     - sidebarNameVariants base: text-heading-small → --text-heading-small
     - sidebarScrollbarVariants base: p-0.5 → --spacing
     - sidebarThumbVariants base: rounded-full → --radius-full
+    - sidebarToggleRowVariants base: px-2 → --spacing-2
+    - sidebarToggleRowVariants base: pt-2 → --spacing-2
+    - sidebarToggleRowVariants base: pb-4 → --spacing-4
     - surfaceVariants({ tone: 'surface-0', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/organisms/sidebar/useSidebar.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-1', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/organisms/sidebar/useSidebar.ts; see Surface anatomy
   - children: ReactNode; In-flow content, including independently labelled NavLists. They present icons, dots and group dividers in the collapsed panel; other children do not change automatically. (components[] · packages/ui/src/organisms/sidebar/types.ts)
   - collapsed: boolean; Controlled icon-rail state. When supplied, it wins over defaultCollapsed. Do not switch control mode while mounted. (components[] · packages/ui/src/organisms/sidebar/types.ts)
   - defaultCollapsed: boolean; Initial uncontrolled icon-rail state, read only on mount. (components[] · packages/ui/src/organisms/sidebar/types.ts)
-  - footer: ReactNode; Optional pinned utility and metadata content, not navigation. The footer gap clears adjacent md/md targets under default tokens; supply extra clearance for sm/md (gap-6) and sm/sm (gap-7). The footer does not wrap; direct items stack in the rail, where consumers must supply content that fits. Reserve clearance from other controls and clipping. (components[] · packages/ui/src/organisms/sidebar/types.ts)
+  - footer: ReactNode; Optional pinned utility and metadata content, not navigation. It sits below the built-in toggle row. The footer gap clears adjacent md/md targets under default tokens; supply extra clearance for sm/md (gap-6) and sm/sm (gap-7). The footer does not wrap; direct items stack at the inline start in the rail, on the navigation icon column, where consumers must supply content that fits (an md control is centered). Reserve clearance from other controls and clipping. (components[] · packages/ui/src/organisms/sidebar/types.ts)
   - messages: SidebarMessages; Localized toggle labels. Missing or blank entries fall back independently to the English labels. (components[] · packages/ui/src/organisms/sidebar/types.ts)
   - onCollapsedChange: ((collapsed: boolean) => void); Requests the next collapsed state on toggle activation. Incoming prop updates do not emit it. (components[] · packages/ui/src/organisms/sidebar/types.ts)
-  - product: ProductIdentity; Optional product name and consumer artwork, optionally linked to its home. Blank names omit the header. (components[] · packages/ui/src/organisms/sidebar/types.ts)
+  - product: ProductIdentity; Optional product name and consumer artwork, optionally linked to its home. Blank names omit the header. The artwork starts at the same inline edge in both widths; a 10-step (32px) mark is centered in the rail. (components[] · packages/ui/src/organisms/sidebar/types.ts)
 ### TabBar
 catalog[] · docs/catalog.json · @egdev/ui · organism · — (native navigation)
 - TabBar (components[] · packages/ui/src/organisms/tab-bar/types.ts)
@@ -1402,7 +1382,7 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · Label + Slot
     - fieldVariants layout=choice-trailing: gap-x-4 → --spacing-4
     - fieldVariants layout=choice-trailing: gap-y-1 → --spacing-1
   - aside: ReactNode; Secondary description content, visible even with an error. Interactive content stays separately focusable after the control; never put the only route to an action here. (components[] · packages/ui/src/molecules/field/types.ts)
-  - children: ReactElement<unknown, string \| JSXElementConstructor<any>>; Exactly one Input, Textarea, Select, Slider, Checkbox or Switch element; no Fragment. Slot preserves child-first description ids and explicit child aria-invalid precedence. With an error, omit aria-invalid entirely or supply true/'true'; explicit undefined, null, false and other conflicting values are unsupported. Slider also needs its own label. (components[] · packages/ui/src/molecules/field/types.ts)
+  - children: ReactElement<unknown, string \| JSXElementConstructor<any>>; Exactly one compatible control element; no Fragment. Stacked supports Input, Textarea, Select, Slider, Checkbox, Switch and ShortcutRecorder. Choice layouts are for Checkbox or Switch. Slot preserves child-first description ids and explicit child aria-invalid precedence. With an error, omit aria-invalid entirely or supply true/'true'; explicit undefined, null, false and other conflicting values are unsupported. Slider also needs its own label. (components[] · packages/ui/src/molecules/field/types.ts)
   - counter: FieldCounter; Consumer-derived length and limit, shown alone on the stacked bottom row; never invents an error. (components[] · packages/ui/src/molecules/field/types.ts)
   - error: string; Consumer validation message; a non-empty string marks the compatible control invalid. No live announcement or validation logic; an empty string is treated as absent. (components[] · packages/ui/src/molecules/field/types.ts)
   - hideLabel: boolean; Keep the required label accessible while removing it from visual layout. (components[] · packages/ui/src/molecules/field/types.ts)
@@ -1611,10 +1591,11 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · Collapsible
     - navListCaptionVariants base: font-[var(--text-label-eyebrow--font-weight)] → --text-label-eyebrow--font-weight
     - navListCompactDotVariants base: rounded-full → --radius-full
     - navListCompactRowVariants base: gap-0 → --spacing-0
-    - navListCompactRowVariants base: p-0 → --spacing-0
     - navListCountVariants base: font-mono → --font-mono
     - navListCountVariants base: text-nav-count → --text-nav-count
     - navListCountVariants base: font-[var(--text-label-default--font-weight)] → --text-label-default--font-weight
+    - navListDividerVariants kind=group: py-[calc((var(--text-nav-group)*var(--text-nav-group--line-height)_-_var(--border-width))_/_2)] → --text-nav-group, --text-nav-group--line-height, --border-width
+    - navListDividerVariants kind=collapsible-group: py-[calc((var(--text-nav-group)*var(--text-nav-group--line-height)_+_var(--space-1)*3.125_-_var(--border-width))_/_2)] → --text-nav-group, --text-nav-group--line-height, --space-1, --border-width
     - navListLinkVariants base: rounded-md → --radius-md
     - navListLinkVariants base: gap-[calc(var(--space-1)*3.125)] → --space-1
     - navListLinkVariants base: px-[calc(var(--space-1)*2.5)] → --space-1
@@ -1623,7 +1604,7 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · Collapsible
     - navListLinkVariants base: text-nav-row → --text-nav-row
     - navListLinkVariants base: font-[var(--text-body-muted--font-weight)] → --text-body-muted--font-weight
     - navListListVariants base: p-0 → --spacing-0
-    - navListListVariants base: gap-0 → --spacing-0
+    - navListListVariants base: gap-1 → --spacing-1
     - navListMarkerVariants base: rounded-md → --radius-md
     - navListMetadataVariants base: gap-2 → --spacing-2
     - navListTriggerVariants base: gap-2 → --spacing-2
@@ -1883,6 +1864,19 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · RadioGroup.Item / Tog
   - type: enum; Single radio choice or independent multiple toggles. (components[] · packages/ui/src/molecules/select-tile/types.ts)
   - value: string \| string[]; Authoritative selection; an empty string clears without an event on prop updates. Authoritative selection in Radix activation order; an empty array clears. (components[] · packages/ui/src/molecules/select-tile/types.ts)
   - variant: enum; Use text-only for media-less radio cards, or default for media cards. Multiple choices default to the media presentation and support no other variant. (components[] · packages/ui/src/molecules/select-tile/types.ts)
+### ShortcutRecorder
+catalog[] · docs/catalog.json · @egdev/ui · molecule · — (native buttons)
+- ShortcutRecorder (components[] · packages/ui/src/molecules/shortcut-recorder/types.ts)
+  - Visual anatomy (source classes; unresolved is not a guessed value):
+    - shortcutRecorderActionsVariants base: gap-3 → --spacing-3
+    - shortcutRecorderKeysVariants base: gap-1 → --spacing-1
+    - shortcutRecorderStatusVariants base: gap-2 → --spacing-2
+    - shortcutRecorderVariants base: gap-4 → --spacing-4
+  - defaultValue: ShortcutRecorderValue \| null; Initial normalized value when uncontrolled, read once. Ignored in controlled mode. (components[] · packages/ui/src/molecules/shortcut-recorder/types.ts)
+  - error: string; Consumer validation text for the record button; empty or omitted means no local error. (components[] · packages/ui/src/molecules/shortcut-recorder/types.ts)
+  - messages: Partial<ShortcutRecorderMessages>; Optional text and keycap formatter overrides; omitted entries use the English defaults. (components[] · packages/ui/src/molecules/shortcut-recorder/types.ts)
+  - onValueChange: ((value: ShortcutRecorderValue \| null) => void); Receives each successful capture or null on clear, never a prop update or canceled attempt. (components[] · packages/ui/src/molecules/shortcut-recorder/types.ts)
+  - value: ShortcutRecorderValue \| null; Controlled normalized shortcut; null means none. Omit for an uncontrolled recorder. (components[] · packages/ui/src/molecules/shortcut-recorder/types.ts)
 ### SocialLinks
 catalog[] · docs/catalog.json · @egdev/ui · molecule · — (native anchors; atom-owned Slot + AccessibleIcon)
 - SocialLinks (components[] · packages/ui/src/molecules/social-links/types.ts)
@@ -2320,7 +2314,7 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · AccessibleIcon
     - No statically extracted anatomy.
   - filled: boolean; Fills the glyph with currentColor in addition to its stroke, e.g. a solid play triangle. (components[] · packages/ui/src/atoms/icon/types.ts)
   - label: string; Accessible name for an informative icon, exposed through Radix AccessibleIcon. When omitted or empty, the icon is decorative and hidden from assistive technology. (components[] · packages/ui/src/atoms/icon/types.ts)
-  - name: enum; Glyph to draw from the closed 52-name system icon set. (components[] · packages/ui/src/atoms/icon/types.ts)
+  - name: enum; Glyph to draw from the closed 54-name system icon set. (components[] · packages/ui/src/atoms/icon/types.ts)
   - size: enum; Preset square size: sm 12.8px (size-4), md 16px (--icon-size), lg 22.4px (size-7). Containers needing other sizes pass a spacing-scale size-* utility in className, which wins over the preset. (components[] · packages/ui/src/atoms/icon/types.ts)
 ### IconButton
 catalog[] · docs/catalog.json · @egdev/ui · atom · Slot + AccessibleIcon
@@ -2911,8 +2905,6 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · Slot
     - surfaceVariants({ padding: 'none' }) · packages/ui/src/organisms/live-band/useLiveBand.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-2', elevation: 0, padding: 'none', radius: 'full' }) · packages/ui/src/organisms/live-band/useLiveBand.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-2', elevation: 0, padding: 'none', radius: 'md' }) · packages/ui/src/organisms/live-band/useLiveBand.ts; see Surface anatomy
-    - surfaceVariants({ tone: 'surface-1', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/organisms/module-rail/useModuleRail.ts; see Surface anatomy
-    - surfaceVariants({ tone: 'surface-3', elevation: 1, padding: 'none', radius: 'md' }) · packages/ui/src/organisms/module-rail/useModuleRail.ts; see Surface anatomy
     - surfaceVariants({ tone: 'well', padding: 'none', radius: 'lg' }) · packages/ui/src/organisms/preview-frame/usePreviewFrame.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-0', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/organisms/sidebar/useSidebar.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-1', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/organisms/sidebar/useSidebar.ts; see Surface anatomy
@@ -3640,8 +3632,6 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · VisuallyHidden
     - surfaceVariants({ padding: 'none' }) · packages/ui/src/organisms/live-band/useLiveBand.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-2', elevation: 0, padding: 'none', radius: 'full' }) · packages/ui/src/organisms/live-band/useLiveBand.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-2', elevation: 0, padding: 'none', radius: 'md' }) · packages/ui/src/organisms/live-band/useLiveBand.ts; see Surface anatomy
-    - surfaceVariants({ tone: 'surface-1', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/organisms/module-rail/useModuleRail.ts; see Surface anatomy
-    - surfaceVariants({ tone: 'surface-3', elevation: 1, padding: 'none', radius: 'md' }) · packages/ui/src/organisms/module-rail/useModuleRail.ts; see Surface anatomy
     - surfaceVariants({ tone: 'well', padding: 'none', radius: 'lg' }) · packages/ui/src/organisms/preview-frame/usePreviewFrame.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-0', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/organisms/sidebar/useSidebar.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-1', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/organisms/sidebar/useSidebar.ts; see Surface anatomy
@@ -3826,13 +3816,6 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · VisuallyHidden
     - menuVariants base: font-sans → --font-sans
     - surfaceVariants({ tone: 'surface-1', elevation: 1, padding: 'none', radius: 'full' }) · packages/ui/src/molecules/menu/types.ts; see Surface anatomy
     - surfaceVariants({ tone: 'overlay', padding: 'none', radius: 'xl' }) · packages/ui/src/molecules/menu/useMenu.ts; see Surface anatomy
-### moduleRailVariants
-- moduleRailVariants (components[] · packages/ui/src/organisms/module-rail/types.ts · @egdev/ui)
-  - Visual anatomy (source classes; unresolved is not a guessed value):
-    - moduleRailVariants base: gap-2 → --spacing-2
-    - moduleRailVariants base: py-4 → --spacing-4
-    - surfaceVariants({ tone: 'surface-1', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/organisms/module-rail/useModuleRail.ts; see Surface anatomy
-    - surfaceVariants({ tone: 'surface-3', elevation: 1, padding: 'none', radius: 'md' }) · packages/ui/src/organisms/module-rail/useModuleRail.ts; see Surface anatomy
 ### navListVariants
 - navListVariants (components[] · packages/ui/src/molecules/nav-list/types.ts · @egdev/ui)
   - Visual anatomy (source classes; unresolved is not a guessed value):
@@ -3952,6 +3935,7 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · VisuallyHidden
     - No statically extracted anatomy.
 Not exported:
 - LiveBand (catalog[] · docs/catalog.json)
+- ModuleRail (catalog[] · docs/catalog.json)
 - GaugeDock (catalog[] · docs/catalog.json)
 - HoverCard (catalog[] · docs/catalog.json)
 - ListItem row variant (catalog[] · docs/catalog.json)
@@ -3970,11 +3954,11 @@ Not exported:
 - absolute-deadline-text: deadlineText; approved; Countdown (propNaming[] · skills/_shared/prop-naming.json)
 - accent-line-break: accentBreak; approved; Heading, SectionHeader, Text (propNaming[] · skills/_shared/prop-naming.json)
 - accepted-file-types: acceptedTypes; approved; AttachmentField (propNaming[] · skills/_shared/prop-naming.json)
-- accessible-name: label; approved; AppIcon, AttachmentField, Avatar, Breadcrumb, BreadcrumbItem, ButtonGroup, CalendarGrid, Carousel, CarouselItem, ChipGroup, ChipGroupOption, ColorSwatchGroup, ColorSwatchGroupOption, CommandPalette, CommandPaletteItem, Countdown, Dropzone, Embed, Field, FooterNavigation, FooterNavigationItem, Gauge, GaugeGroup, GaugeGroupRing, Icon, IconButton, Kbd, LanguageSwitcher, LanguageSwitcherItem, Logo, MeterRow, ModuleRail, NavList, NavListAction, NowStrip, Pagination, PopoverContent, ProgressBar, ProjectCardCode, RadioGroup, SearchTrigger, SectionNav, SelectTile, SelectTileOption, Slider, SocialLinkItem, SocialLinks, Spinner, Stat, StepMeter, TabBar, Table, Tabs, TerminalCard, Timeline, ToastProvider, Toggle, TopBar, TopBarMobileNavigation (propNaming[] · skills/_shared/prop-naming.json)
+- accessible-name: label; approved; AppIcon, AttachmentField, Avatar, Breadcrumb, BreadcrumbItem, ButtonGroup, CalendarGrid, Carousel, CarouselItem, ChipGroup, ChipGroupOption, ColorSwatchGroup, ColorSwatchGroupOption, CommandPalette, CommandPaletteItem, Countdown, Dropzone, Embed, Field, FooterNavigation, FooterNavigationItem, Gauge, GaugeGroup, GaugeGroupRing, Icon, IconButton, Kbd, LanguageSwitcher, LanguageSwitcherItem, Logo, MeterRow, NavList, NavListAction, NowStrip, Pagination, PopoverContent, ProgressBar, ProjectCardCode, RadioGroup, SearchTrigger, SectionNav, SelectTile, SelectTileOption, Slider, SocialLinkItem, SocialLinks, Spinner, Stat, StepMeter, TabBar, Table, Tabs, TerminalCard, Timeline, ToastProvider, Toggle, TopBar, TopBarMobileNavigation (propNaming[] · skills/_shared/prop-naming.json)
 - action-alternative-text: actionAltText; approved; Toast (propNaming[] · skills/_shared/prop-naming.json)
 - active-row: activeRowId; approved; Table (propNaming[] · skills/_shared/prop-naming.json)
 - active-section-id: activeId; approved; SectionNav (propNaming[] · skills/_shared/prop-naming.json)
-- add-request: onAdd; approved; CalendarGrid, ModuleRail (propNaming[] · skills/_shared/prop-naming.json)
+- add-request: onAdd; approved; CalendarGrid (propNaming[] · skills/_shared/prop-naming.json)
 - anchor-corner-position: position; approved; Indicator (propNaming[] · skills/_shared/prop-naming.json)
 - anchor-zone-binding: zone; approved;  (propNaming[] · skills/_shared/prop-naming.json)
 - animation-paused: animationPaused; approved;  (propNaming[] · skills/_shared/prop-naming.json)
@@ -3995,7 +3979,7 @@ Not exported:
 - collapsed-change: onCollapsedChange; approved; Sidebar (propNaming[] · skills/_shared/prop-naming.json)
 - collapsed-state: collapsed; approved; Sidebar (propNaming[] · skills/_shared/prop-naming.json)
 - collection-filtering: filtering; approved; CommandPalette (propNaming[] · skills/_shared/prop-naming.json)
-- collection-items: items; approved; Breadcrumb, CalendarGrid, Carousel, CommandPalette, FooterNavigation, GaugeGroup, LanguageSwitcher, Menu, MenuSubmenuItem, ModuleRail, NavList, ProjectCardCode, ProjectCardTags, SectionNav, SocialLinks, TabBar, Tabs, TerminalCardList, Timeline, TopBar (propNaming[] · skills/_shared/prop-naming.json)
+- collection-items: items; approved; Breadcrumb, CalendarGrid, Carousel, CommandPalette, FooterNavigation, GaugeGroup, LanguageSwitcher, Menu, MenuSubmenuItem, NavList, ProjectCardCode, ProjectCardTags, SectionNav, SocialLinks, TabBar, Tabs, TerminalCardList, Timeline, TopBar (propNaming[] · skills/_shared/prop-naming.json)
 - committed-value-change: onValueCommit; approved; Slider (propNaming[] · skills/_shared/prop-naming.json)
 - compact-presentation: compact; approved; SearchTrigger (propNaming[] · skills/_shared/prop-naming.json)
 - condition-description: stateText; approved; Gauge, GaugeGroupRing (propNaming[] · skills/_shared/prop-naming.json)
@@ -4028,13 +4012,13 @@ Not exported:
 - effect-profile: profile; approved;  (propNaming[] · skills/_shared/prop-naming.json)
 - effect-progress: progress; approved;  (propNaming[] · skills/_shared/prop-naming.json)
 - effect-scene: scene; approved;  (propNaming[] · skills/_shared/prop-naming.json)
-- end-items: endItems; approved; ModuleRail (propNaming[] · skills/_shared/prop-naming.json)
+- end-items: endItems; approved;  (propNaming[] · skills/_shared/prop-naming.json)
 - entrance-delay: delay; approved;  (propNaming[] · skills/_shared/prop-naming.json)
 - entry-action-select: onSelect; approved; Menu, NavListAction (propNaming[] · skills/_shared/prop-naming.json)
 - expired-deadline-message: expiredText; approved; Countdown (propNaming[] · skills/_shared/prop-naming.json)
 - external-links: links; approved; DetailHeader (propNaming[] · skills/_shared/prop-naming.json)
 - field-aside: aside; approved; Field (propNaming[] · skills/_shared/prop-naming.json)
-- field-error: error; approved; Field (propNaming[] · skills/_shared/prop-naming.json)
+- field-error: error; approved; Field, ShortcutRecorder (propNaming[] · skills/_shared/prop-naming.json)
 - field-guidance-tone: hintTone; proposed; Field (propNaming[] · skills/_shared/prop-naming.json)
 - field-hint: hint; approved; Field (propNaming[] · skills/_shared/prop-naming.json)
 - field-message-content: children; proposed; FieldMessage (propNaming[] · skills/_shared/prop-naming.json)
@@ -4069,7 +4053,7 @@ Not exported:
 - initial-uncontrolled-open: defaultOpen; approved; AlertDialog, Collapsible, CommandPalette, Dialog, Menu, NavList, Popover, SectionNav (propNaming[] · skills/_shared/prop-naming.json)
 - initial-uncontrolled-pressed: defaultPressed; approved; Chip, Toggle (propNaming[] · skills/_shared/prop-naming.json)
 - initial-uncontrolled-sort: defaultSort; approved; Table (propNaming[] · skills/_shared/prop-naming.json)
-- initial-uncontrolled-value: defaultValue; approved; AttachmentField, Carousel, ChipGroup, RadioGroup, Select, SelectTile, Slider, Table, Tabs (propNaming[] · skills/_shared/prop-naming.json)
+- initial-uncontrolled-value: defaultValue; approved; AttachmentField, Carousel, ChipGroup, RadioGroup, Select, SelectTile, ShortcutRecorder, Slider, Table, Tabs (propNaming[] · skills/_shared/prop-naming.json)
 - inline-caption-layout: inline; approved; SocialLinks (propNaming[] · skills/_shared/prop-naming.json)
 - inner-padding: padding; approved; CollapsibleContent, DialogContent, Surface (propNaming[] · skills/_shared/prop-naming.json)
 - interaction-drag-rotate: dragRotate; approved;  (propNaming[] · skills/_shared/prop-naming.json)
@@ -4077,7 +4061,7 @@ Not exported:
 - interaction-interactive-mode: interactive; approved;  (propNaming[] · skills/_shared/prop-naming.json)
 - interaction-modality: modal; approved; Popover (propNaming[] · skills/_shared/prop-naming.json)
 - interaction-pose-change: onPoseChange; approved;  (propNaming[] · skills/_shared/prop-naming.json)
-- interactive-value-change: onValueChange; approved; AttachmentField, Carousel, ChipGroup, ColorSwatchGroup, RadioGroup, Select, SelectTile, Slider, Table, Tabs (propNaming[] · skills/_shared/prop-naming.json)
+- interactive-value-change: onValueChange; approved; AttachmentField, Carousel, ChipGroup, ColorSwatchGroup, RadioGroup, Select, SelectTile, ShortcutRecorder, Slider, Table, Tabs (propNaming[] · skills/_shared/prop-naming.json)
 - isotipo-placement: isotipoPlacement; approved;  (propNaming[] · skills/_shared/prop-naming.json)
 - item-presentation-status: status; approved; CalendarGridEntry, ListItem, ModuleCard (propNaming[] · skills/_shared/prop-naming.json)
 - keyboard-shortcut-hint: shortcut; approved; CommandPaletteItem, MenuEntry, SearchTrigger (propNaming[] · skills/_shared/prop-naming.json)
@@ -4086,21 +4070,21 @@ Not exported:
 - layout-collapse-below: collapseBelow; approved; Grid (propNaming[] · skills/_shared/prop-naming.json)
 - layout-gap: gap; approved; Cluster, Grid, SocialLinks, Stack (propNaming[] · skills/_shared/prop-naming.json)
 - layout-orientation: orientation; approved; Divider, RadioGroup (propNaming[] · skills/_shared/prop-naming.json)
-- leading-icon: icon; approved; Badge, Button, Chip, ChipGroupOption, CommandPaletteItem, EmptyState, FieldMessage, IconButton, Input, LanguageSwitcherItem, MenuEntry, ModuleCard, ModuleRail, NavList, NavListAction, Notice, SocialLinkItem, TabBarItem, Timeline, Toast, Toggle (propNaming[] · skills/_shared/prop-naming.json)
+- leading-icon: icon; approved; Badge, Button, Chip, ChipGroupOption, CommandPaletteItem, EmptyState, FieldMessage, IconButton, Input, LanguageSwitcherItem, MenuEntry, ModuleCard, NavList, NavListAction, Notice, SocialLinkItem, TabBarItem, Timeline, Toast, Toggle (propNaming[] · skills/_shared/prop-naming.json)
 - leading-status-badge: statusBadge; approved; NowCard, ProjectCard (propNaming[] · skills/_shared/prop-naming.json)
 - leading-status-presentation: statusPresentation; approved; NowCard (propNaming[] · skills/_shared/prop-naming.json)
 - line-particle-direction: lineDirection; approved;  (propNaming[] · skills/_shared/prop-naming.json)
 - live-presentation: live; approved; SelectTileOption (propNaming[] · skills/_shared/prop-naming.json)
-- localized-messages: messages; approved; AppShell, AttachmentField, CalendarGrid, Carousel, CommandPalette, DetailHeader, MeterRow, ModuleCard, ModuleRail, Pagination, Sidebar, TabBar, Table, Timeline, WebTemplate (propNaming[] · skills/_shared/prop-naming.json)
+- localized-messages: messages; approved; AppShell, AttachmentField, CalendarGrid, Carousel, CommandPalette, DetailHeader, MeterRow, ModuleCard, Pagination, ShortcutRecorder, Sidebar, TabBar, Table, Timeline, WebTemplate (propNaming[] · skills/_shared/prop-naming.json)
 - main-axis-distribution: justifyContent; approved; Cluster, Stack (propNaming[] · skills/_shared/prop-naming.json)
 - max-file-bytes: maxFileBytes; approved; AttachmentField (propNaming[] · skills/_shared/prop-naming.json)
 - max-file-count: maxFiles; approved; AttachmentField (propNaming[] · skills/_shared/prop-naming.json)
 - measurement-text-equivalent: valueText; approved; Gauge, GaugeGroupRing, MeterRow, ProgressBar, Slider (propNaming[] · skills/_shared/prop-naming.json)
-- menu-entry-kind: kind; approved; MenuEntry, ModuleRail, NavList (propNaming[] · skills/_shared/prop-naming.json)
+- menu-entry-kind: kind; approved; MenuEntry, NavList (propNaming[] · skills/_shared/prop-naming.json)
 - message-summary: summary; approved; Notice, Toast (propNaming[] · skills/_shared/prop-naming.json)
 - modal-action-pending: pending; approved; AlertDialog, Dialog (propNaming[] · skills/_shared/prop-naming.json)
 - move-intent: onMove; approved; CalendarGrid (propNaming[] · skills/_shared/prop-naming.json)
-- navigation-intent: onNavigate; approved; Breadcrumb, CalendarGrid, Menu, ModuleRail, NavList, Pagination, SectionNav, TabBar, TopBar (propNaming[] · skills/_shared/prop-naming.json)
+- navigation-intent: onNavigate; approved; Breadcrumb, CalendarGrid, Menu, NavList, Pagination, SectionNav, TabBar, TopBar (propNaming[] · skills/_shared/prop-naming.json)
 - new-tab-navigation: external; approved; Chip, Link, SocialLinkItem (propNaming[] · skills/_shared/prop-naming.json)
 - new-tab-notice: newTabText; approved; Chip, DetailHeader, Link, SocialLinks (propNaming[] · skills/_shared/prop-naming.json)
 - numeric-display-help: help; approved; MeterRow (propNaming[] · skills/_shared/prop-naming.json)
@@ -4121,8 +4105,8 @@ Not exported:
 - pressed-change: onPressedChange; approved; Chip, Toggle (propNaming[] · skills/_shared/prop-naming.json)
 - pressed-state: pressed; approved; Chip, Toggle (propNaming[] · skills/_shared/prop-naming.json)
 - preview-thumbnail: thumb; approved; SelectTileOption (propNaming[] · skills/_shared/prop-naming.json)
-- primary-value: value; approved; AttachmentField, Carousel, CarouselItem, ChipGroup, ChipGroupOption, ColorSwatchGroup, ColorSwatchGroupOption, Gauge, GaugeGroupRing, MeterRow, Pagination, ProgressBar, RadioGroup, SectionNav, Select, SelectTile, SelectTileOption, Slider, Stat, StepMeter, Table, Tabs (propNaming[] · skills/_shared/prop-naming.json)
-- product-identity: product; approved; ModuleRail, Sidebar (propNaming[] · skills/_shared/prop-naming.json)
+- primary-value: value; approved; AttachmentField, Carousel, CarouselItem, ChipGroup, ChipGroupOption, ColorSwatchGroup, ColorSwatchGroupOption, Gauge, GaugeGroupRing, MeterRow, Pagination, ProgressBar, RadioGroup, SectionNav, Select, SelectTile, SelectTileOption, ShortcutRecorder, Slider, Stat, StepMeter, Table, Tabs (propNaming[] · skills/_shared/prop-naming.json)
+- product-identity: product; approved; Sidebar (propNaming[] · skills/_shared/prop-naming.json)
 - quotation-source: source; approved; PullQuote (propNaming[] · skills/_shared/prop-naming.json)
 - quotation-text: text; approved; PullQuote (propNaming[] · skills/_shared/prop-naming.json)
 - recording-duration-text: durationText; approved; LiveBandVod (propNaming[] · skills/_shared/prop-naming.json)
