@@ -1057,6 +1057,7 @@ fn settle(ms: u64) {
 #[cfg(target_os = "linux")]
 #[test]
 fn mientras_la_persona_arrastra_la_regla_no_mueve_nada() {
+    let _guard = GateGuard::take();
     // La ventana está fuera de toda pantalla del sistema.
     let system = [crate::visibility::Monitor {
         name: Some("eDP-1".to_string()),
@@ -1466,6 +1467,9 @@ fn a_correction_that_would_not_move_the_window_is_not_a_correction() {
 #[cfg(target_os = "linux")]
 #[test]
 fn la_correccion_por_movimiento_es_un_punto_fijo() {
+    // La puerta es global: este test la consulta, así que comparte el candado
+    // con los tests que la arman.
+    let _guard = GateGuard::take();
     let system = [
         crate::visibility::Monitor {
             name: Some("eDP-1".to_string()),
@@ -1574,6 +1578,7 @@ fn la_correccion_por_movimiento_es_un_punto_fijo() {
 #[cfg(target_os = "linux")]
 #[test]
 fn la_regla_solo_corrige_el_movimiento_si_nadie_arrastra() {
+    let _guard = GateGuard::take();
     let system = [
         crate::visibility::Monitor {
             name: Some("eDP-1".to_string()),
@@ -1733,14 +1738,22 @@ fn los_cables_de_la_regla_estan_puestos() {
     );
 
     // (D) Y el camino del movimiento llega a la misma regla: el `Moved`
-    // observa la ventana, la decisión se toma y la ventana se devuelve.
+    // difiere el intento, el intento decide y la ventana se devuelve.
     let movida = colocacion
         .find("pub(crate) async fn on_window_moved(")
         .expect("el camino del movimiento existe");
     let bloque = bloque_que_abre(colocacion, movida);
     assert!(
+        bloque.contains("attempt_correction("),
+        "el movimiento difiere el intento de corrección: {bloque}"
+    );
+    let intento = colocacion
+        .find("async fn attempt_correction(")
+        .expect("el intento diferido existe");
+    let bloque = bloque_que_abre(colocacion, intento);
+    assert!(
         bloque.contains("recover_after_move("),
-        "el movimiento recupera la ventana con la regla: {bloque}"
+        "el intento recupera la ventana con la regla: {bloque}"
     );
     let recupera = colocacion
         .find("pub(crate) async fn recover_after_move(")
@@ -1834,4 +1847,189 @@ fn el_detalle_no_salta_a_la_otra_pantalla() {
         con_tira.x, sin_preferido.x,
         "la preferencia cambia el destino: {con_tira:?} vs {sin_preferido:?}"
     );
+}
+
+/// La puerta del arrastre es global: los tests que la tocan se serializan
+/// para que no se pisen.
+static GATE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Serializa los tests que tocan la puerta global y la deja desarmada al
+/// terminar, aunque el test falle a medias.
+struct GateGuard {
+    _lock: std::sync::MutexGuard<'static, ()>,
+}
+
+impl GateGuard {
+    fn take() -> Self {
+        Self {
+            _lock: GATE_LOCK.lock().unwrap_or_else(|e| e.into_inner()),
+        }
+    }
+}
+
+impl Drop for GateGuard {
+    fn drop(&mut self) {
+        set_dragging(false);
+    }
+}
+
+/// La puerta del arrastre **caduca sola** (#314).
+///
+/// Si el IPC de desarme se pierde, la bandera se quedaba armada y la regla
+/// dejaba de corregir hasta el siguiente gesto. Con el plazo, la puerta se
+/// desarma sola; el front la renueva mientras dura el gesto.
+#[test]
+fn la_puerta_del_arrastre_caduca_sola() {
+    let _guard = GateGuard::take();
+    // Recién armada: la puerta está armada.
+    set_dragging(true);
+    assert!(dragging(), "recién armada, la puerta está armada");
+
+    // Re-armarla renueva el plazo.
+    arm_drag_until(std::time::Instant::now() + DRAG_GATE_TTL);
+    assert!(dragging(), "la puerta se renueva al re-armarla");
+
+    // Pasado el plazo, la puerta se desarma sola. Sin dormir: el seam permite
+    // armar con un plazo vencido.
+    arm_drag_until(std::time::Instant::now() - std::time::Duration::from_secs(1));
+    assert!(!dragging(), "pasado el plazo, la puerta se desarma sola");
+
+    set_dragging(false);
+}
+
+/// La corrección espera a que la ventana se quede quieta (#314).
+///
+/// Mientras la persona la mueve, el gestor de ventanas tiene su propio agarre
+/// e ignora nuestra posición: cada intento se rechaza. La ventana que quedó
+/// fuera y sigue ahí **sí** se corrige, sólo que un momento después.
+#[cfg(target_os = "linux")]
+#[test]
+fn la_correccion_espera_a_que_la_ventana_se_quite() {
+    let mut watch = MoveWatch::default();
+    let base = std::time::Instant::now();
+    let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
+
+    // Acaba de moverse: no se corrige.
+    watch.observe(Some(fuera), base);
+    assert!(
+        !watch.ready(base),
+        "la ventana se acaba de mover: no se corrige"
+    );
+
+    // Se sigue moviendo (otra posición): el plazo vuelve a empezar.
+    let mas_lejos = crate::visibility::Rect::new(5100, 520, 64, 64);
+    let durante = base + std::time::Duration::from_millis(100);
+    watch.observe(Some(mas_lejos), durante);
+    assert!(
+        !watch.ready(durante),
+        "la ventana se sigue moviendo: no se corrige"
+    );
+
+    // Quieta el tiempo suficiente: se corrige.
+    let quieta = base + std::time::Duration::from_millis(500);
+    watch.observe(Some(mas_lejos), quieta);
+    assert!(watch.ready(quieta), "la ventana lleva quieta: se corrige");
+}
+
+/// Tras un rechazo no se reintenta hasta que pasa el enfriamiento (#314).
+///
+/// Un rechazo significa que otro tiene el control de la ventana (el gestor de
+/// ventanas la está arrastrando): reintentar en seguida sólo repite el
+/// rechazo.
+#[cfg(target_os = "linux")]
+#[test]
+fn tras_un_rechazo_no_se_reintenta_hasta_el_enfriamiento() {
+    let mut watch = MoveWatch::default();
+    let base = std::time::Instant::now();
+    let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
+    watch.observe(Some(fuera), base);
+    watch.refuse(base);
+
+    // Enfriamiento: no se intenta.
+    let durante = base + MOVE_COOLDOWN - std::time::Duration::from_millis(1);
+    assert!(
+        !watch.ready(durante),
+        "en enfriamiento no se reintenta: otro tiene el control de la ventana"
+    );
+
+    // Pasado el enfriamiento, se puede volver a intentarlo.
+    let despues = base + MOVE_COOLDOWN + MOVE_STILL_FOR;
+    assert!(
+        watch.ready(despues),
+        "pasado el enfriamiento se puede reintentar"
+    );
+}
+
+/// Con el compositor delante pero nuestra ventana **no** en él, no se mueve
+/// nada (#314).
+///
+/// Durante un arrastre del compositor la ventana desaparece de su lista: «no
+/// está en el compositor» no es «está en el vacío», y con el vacío tampoco se
+/// sabe dónde está.
+#[cfg(target_os = "linux")]
+#[test]
+fn con_compositor_pero_sin_ventana_en_el_no_se_mueve_nada() {
+    let system = pantallas_del_sistema();
+    let compositor = pantallas_del_compositor();
+    // La ventana está fuera de toda pantalla del sistema (5000, 500) y el
+    // compositor no la lista (durante un arrastre del compositor desaparece).
+    let ventana = crate::visibility::Rect::new(5000, 500, 64, 64);
+    let decision = crate::widget_placement::decide_visible_bounds_unchecked(
+        ventana,
+        &system,
+        Some(&compositor),
+        Some(ventana),
+        None,
+        None,
+        None,
+    );
+    assert!(
+        decision.is_none(),
+        "sin la ventana en el compositor no se mueve nada: {decision:?}"
+    );
+    // El marco del sistema sí la corregiría: lo que se evita es decidir sin
+    // saber en qué marco está la ventana.
+    let en_el_sistema = crate::widget_placement::decide_visible_bounds_unchecked(
+        ventana, &system, None, None, None, None, None,
+    );
+    assert!(
+        en_el_sistema.is_some(),
+        "el marco del sistema la corregiría: {en_el_sistema:?}"
+    );
+}
+
+/// Sin compositor, la regla sigue decidiendo en el marco del sistema (#314).
+#[cfg(target_os = "linux")]
+#[test]
+fn sin_compositor_la_regla_sigue_decidiendo_en_el_marco_del_sistema() {
+    let system = pantallas_del_sistema();
+    // Una ventana fuera de toda pantalla del sistema: sin compositor, la regla
+    // la devuelve a una pantalla del sistema.
+    let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
+    let decision = crate::widget_placement::decide_visible_bounds_unchecked(
+        fuera, &system, None, None, None, None, None,
+    );
+    assert!(
+        decision.is_some(),
+        "sin compositor, la regla decide en el marco del sistema: {decision:?}"
+    );
+}
+
+/// El fallo de un episodio se avisa **una vez** (#314): el motivo se dice una
+/// vez, no en cada intento.
+#[cfg(target_os = "linux")]
+#[test]
+fn el_aviso_del_fallo_no_se_repite_en_el_mismo_episodio() {
+    let mut watch = MoveWatch::default();
+    assert!(
+        watch.warn_refusal(),
+        "el primer fallo del episodio se avisa"
+    );
+    assert!(
+        !watch.warn_refusal(),
+        "el mismo episodio no se avisa dos veces"
+    );
+    // La ventana vuelve: el episodio se cierra y el próximo fallo se avisa.
+    watch.close_episode();
+    assert!(watch.warn_refusal(), "un episodio nuevo vuelve a avisar");
 }
