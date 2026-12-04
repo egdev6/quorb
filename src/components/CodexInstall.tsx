@@ -1,4 +1,5 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { Button, Notice } from '@egdev/ui';
 import { CODEX_PACKAGE, codexInstallActions, codexInstallView, type CodexInstallAction, type CodexInstallController } from '../lib/codex-install';
 import { t } from '../i18n';
 
@@ -35,91 +36,75 @@ export function CodexInstall({ locale = 'es', controller, onRecheck }: { locale?
     onRecheck();
   };
 
+  // Cada estado del aviso se descompone en titular (summary, en negrita dentro
+  // del Notice) y resto del texto (children).
+  const text: { bold: string; rest: ReactNode } =
+    view.kind === 'loading'
+      ? { bold: t(locale, 'settings.providers.codexInstall.loadingBold'), rest: t(locale, 'settings.providers.codexInstall.loadingRest') }
+      : view.kind === 'ready'
+        ? { bold: t(locale, 'settings.providers.codexInstall.readyBold'), rest: t(locale, 'settings.providers.codexInstall.readyRest') }
+        : view.kind === 'installing'
+          ? { bold: t(locale, 'settings.providers.codexInstall.installingBold'), rest: t(locale, 'settings.providers.codexInstall.installingRest') }
+          : view.kind === 'installed'
+            ? view.justInstalled
+              ? { bold: t(locale, 'settings.providers.codexInstall.installedBold'), rest: t(locale, 'settings.providers.codexInstall.installedRest') }
+              : { bold: t(locale, 'settings.providers.codexInstall.installedStaleBold'), rest: t(locale, 'settings.providers.codexInstall.installedStaleRest') }
+            : view.kind === 'cancelled'
+              ? { bold: t(locale, 'settings.providers.codexInstall.cancelledBold'), rest: t(locale, 'settings.providers.codexInstall.cancelledRest') }
+              : view.kind === 'busy'
+                ? { bold: t(locale, 'settings.providers.codexInstall.busyBold'), rest: t(locale, 'settings.providers.codexInstall.busyRest') }
+                : view.kind === 'unsupported'
+                  ? { bold: t(locale, 'settings.providers.codexInstall.unsupportedBold'), rest: t(locale, 'settings.providers.codexInstall.unsupportedRest') }
+                  : view.kind === 'no-node'
+                    ? { bold: t(locale, 'settings.providers.codexInstall.noNodeBold'), rest: t(locale, 'settings.providers.codexInstall.noNodeRest') }
+                    : view.origin === 'read'
+                      ? {
+                          bold: t(locale, 'settings.providers.codexInstall.errorReadBold'),
+                          rest: (
+                            <>
+                              {view.message} {t(locale, 'settings.providers.codexInstall.errorReadRest')}
+                            </>
+                          ),
+                        }
+                      : {
+                          bold: t(locale, 'settings.providers.codexInstall.errorInstallBold'),
+                          rest: (
+                            <>
+                              {view.message} {t(locale, 'settings.providers.codexInstall.errorInstallRest')}
+                            </>
+                          ),
+                        };
+
   return (
-    <div className="eg-notice eg-notice--sm eg-notice--warning q-cli" role="status">
-      <span className="eg-notice__text">
-        {view.kind === 'loading' && (
-          <>
-            <b>{t(locale, 'settings.providers.codexInstall.loadingBold')}</b> {t(locale, 'settings.providers.codexInstall.loadingRest')}
-          </>
-        )}
-        {view.kind === 'ready' && (
-          <>
-            <b>{t(locale, 'settings.providers.codexInstall.readyBold')}</b> {t(locale, 'settings.providers.codexInstall.readyRest')}
-          </>
-        )}
-        {view.kind === 'installing' && (
-          <>
-            <b>{t(locale, 'settings.providers.codexInstall.installingBold')}</b> {t(locale, 'settings.providers.codexInstall.installingRest')}
-          </>
-        )}
-        {view.kind === 'installed' && view.justInstalled && (
-          <>
-            <b>{t(locale, 'settings.providers.codexInstall.installedBold')}</b> {t(locale, 'settings.providers.codexInstall.installedRest')}
-          </>
-        )}
-        {view.kind === 'installed' && !view.justInstalled && (
-          <>
-            <b>{t(locale, 'settings.providers.codexInstall.installedStaleBold')}</b> {t(locale, 'settings.providers.codexInstall.installedStaleRest')}
-          </>
-        )}
-        {view.kind === 'cancelled' && (
-          <>
-            <b>{t(locale, 'settings.providers.codexInstall.cancelledBold')}</b> {t(locale, 'settings.providers.codexInstall.cancelledRest')}
-          </>
-        )}
-        {view.kind === 'busy' && (
-          <>
-            <b>{t(locale, 'settings.providers.codexInstall.busyBold')}</b> {t(locale, 'settings.providers.codexInstall.busyRest')}
-          </>
-        )}
-        {view.kind === 'unsupported' && (
-          <>
-            <b>{t(locale, 'settings.providers.codexInstall.unsupportedBold')}</b> {t(locale, 'settings.providers.codexInstall.unsupportedRest')}
-          </>
-        )}
-        {view.kind === 'no-node' && (
-          <>
-            <b>{t(locale, 'settings.providers.codexInstall.noNodeBold')}</b> {t(locale, 'settings.providers.codexInstall.noNodeRest')}
-          </>
-        )}
-        {view.kind === 'error' && view.origin === 'read' && (
-          <>
-            <b>{t(locale, 'settings.providers.codexInstall.errorReadBold')}</b> {view.message} {t(locale, 'settings.providers.codexInstall.errorReadRest')}
-          </>
-        )}
-        {view.kind === 'error' && view.origin !== 'read' && (
-          <>
-            <b>{t(locale, 'settings.providers.codexInstall.errorInstallBold')}</b> {view.message}{' '}
-            {t(locale, 'settings.providers.codexInstall.errorInstallRest')}
-          </>
-        )}
-      </span>
+    <div className="q-cli">
+      <Notice tone="warning" size="sm" role="status" summary={text.bold}>
+        {text.rest}
+      </Notice>
       <span className="q-cli__cmd">
         {can('install') && (
-          <button type="button" className="eg-btn eg-btn--primary eg-btn--sm" onClick={() => void controller.requestInstall()}>
+          <Button variant="primary" size="sm" onClick={() => void controller.requestInstall()}>
             {t(locale, 'settings.providers.codexInstall.install')}
-          </button>
+          </Button>
         )}
         {view.kind === 'installing' && (
-          <button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" disabled>
+          <Button variant="secondary" size="sm" disabled>
             {t(locale, 'settings.providers.codexInstall.installing')}
-          </button>
+          </Button>
         )}
         {can('retry') && (
-          <button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" onClick={() => void controller.requestInstall()}>
+          <Button variant="secondary" size="sm" onClick={() => void controller.requestInstall()}>
             {t(locale, 'settings.providers.codexInstall.retry')}
-          </button>
+          </Button>
         )}
         {can('recheck') && (
-          <button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" onClick={recheck}>
+          <Button variant="secondary" size="sm" onClick={recheck}>
             {t(locale, 'settings.providers.codexInstall.recheck')}
-          </button>
+          </Button>
         )}
         {can('copy') && (
-          <button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={copyCommand}>
+          <Button variant="neutral" size="sm" onClick={copyCommand}>
             {t(locale, 'settings.providers.codexInstall.copy')}
-          </button>
+          </Button>
         )}
       </span>
       <details className="q-details">

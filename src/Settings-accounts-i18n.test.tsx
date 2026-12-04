@@ -1,11 +1,14 @@
+// @vitest-environment jsdom
 // Corte visible de i18n para los pasos de conexión por CLI (`CliConnect`) y el
 // editor de cuentas adicionales (`AccountEditor`) de Ajustes › Proveedores (#66,
 // T2c slice 2 C1a), renderizados en servidor (renderToStaticMarkup, sin DOM
 // falso) con los literales exactos: en español tal y como estaban en el código y
 // en inglés tras la migración. También cubre `whereKey` de `CLI_INSTALL`: el
 // aviso de `CliMissing` se traduce por clave, no comparando un texto español.
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { CLI_INSTALL, defaultSessionDir } from './lib/accounts';
 import type { CodexInstallController } from './lib/codex-install';
 import type { Account, AccountProvider, Locale } from './lib/types';
@@ -268,12 +271,6 @@ describe('AccountEditor (SSR, i18n)', () => {
         '<b>Usuario y plan de GitHub</b>',
         'Usuario de GitHub',
         'Plan',
-        '>Free · 50<',
-        '>Pro · 300<',
-        '>Pro+ · 1500<',
-        '>Business · 300<',
-        '>Enterprise · 1000<',
-        '>Otra cantidad<',
         'Peticiones premium incluidas al mes',
         '<b>Token de solo lectura</b>',
         'Token de GitHub de esta cuenta (fine-grained)',
@@ -289,24 +286,15 @@ describe('AccountEditor (SSR, i18n)', () => {
         'API key (alternativa)',
         '<b>Plan</b>',
         'La URL base y el resto de ajustes avanzados son los de la cuenta principal.',
-        '>nan_member<',
-        '>Gentle<',
-        '>Inference<',
-        '>Premium<',
-        '>Community<',
       ],
       'es',
     );
     // Las configs guardadas no cambian de `value`: `premium` y `community` siguen siendo
     // los mismos ids. Lo que cambia es el nombre que se ve («GLM Premium» → «Premium»),
     // y se declara en la PR: el plan es el mismo y no se migra nada.
-    const legacy = (plan: string) => editor('es', account('nan', { plan }));
-    expect(legacy('premium')).toContain('<option value="premium" selected');
-    expect(legacy('premium')).toContain('>Premium<');
-    expect(legacy('community')).toContain('<option value="community" selected');
-    expect(legacy('community')).toContain('>Community<');
-    // Un `member` guardado (el nivel) sigue siendo el valor por defecto del desplegable.
-    expect(legacy('member')).toContain('<option value="member" selected');
+    // En SSR el trigger del Select sale vacío (el portal de Radix no se monta), así que
+    // «el plan guardado sigue seleccionado» y «las opciones del listbox» se comprueban
+    // con DOM en el bloque «AccountEditor plan Select (DOM)» de abajo.
     expectAll(
       editor('es', account('openrouter')),
       ['<b>API key</b>', 'Puede ser de otra cuenta o de la misma con otro límite. <a href=', '>openrouter.ai › Keys</a>'],
@@ -371,12 +359,6 @@ describe('AccountEditor (SSR, i18n)', () => {
         '<b>GitHub user and plan</b>',
         'GitHub username',
         'Plan',
-        '>Free · 50<',
-        '>Pro · 300<',
-        '>Pro+ · 1500<',
-        '>Business · 300<',
-        '>Enterprise · 1000<',
-        '>Other amount<',
         'Premium requests included per month',
         '<b>Read-only token</b>',
         'GitHub token for this account (fine-grained)',
@@ -393,11 +375,6 @@ describe('AccountEditor (SSR, i18n)', () => {
         'API key (alternative)',
         '<b>Plan</b>',
         'The base URL and the other advanced settings are those of the main account.',
-        '>nan_member<',
-        '>Gentle<',
-        '>Inference<',
-        '>Premium<',
-        '>Community<',
       ],
       'en',
     );
@@ -466,6 +443,124 @@ describe('AccountEditor (SSR, i18n)', () => {
       ],
       'en',
     );
+  });
+});
+
+// El Select del DS es Radix: en SSR el trigger sale vacío y el portal no se monta, así que
+// el plan seleccionado y las opciones del listbox solo se pueden comprobar con DOM real.
+describe('AccountEditor plan Select (DOM)', () => {
+  const account = (provider: AccountProvider, over: Partial<Account> = {}): Account =>
+    ({
+      id: `${provider}:b`,
+      provider,
+      label: 'Mi cuenta',
+      enabled: true,
+      configDir: null,
+      username: 'egdev6',
+      plan: '',
+      customAllowance: null,
+      monthlyBudgetUsd: null,
+      ...over,
+    }) as Account;
+
+  let container: HTMLDivElement;
+  let root: ReturnType<typeof createRoot>;
+
+  beforeAll(() => {
+    (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+    // jsdom no implementa estas APIs que Radix Select usa al abrir el portal.
+    Element.prototype.scrollIntoView = () => {};
+    for (const method of ['hasPointerCapture', 'setPointerCapture', 'releasePointerCapture'] as const) {
+      if (!(method in Element.prototype)) {
+        (Element.prototype as unknown as Record<string, unknown>)[method] = () => false;
+      }
+    }
+    if (!('ResizeObserver' in globalThis)) {
+      (globalThis as Record<string, unknown>).ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+    }
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const renderEditor = (locale: Locale, a: Account) => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root.render(
+        <AccountEditor
+          locale={locale}
+          account={a}
+          visible
+          onVisibility={noop}
+          persisted
+          secrets={{}}
+          onChange={noop}
+          onRemove={noop}
+          onSecrets={noop}
+          loginCommand="claude"
+          cliMissing={false}
+          health={health(locale)}
+          codexInstall={codexInstall}
+          onCodexRecheck={noop}
+          sessionEnv="host"
+          wslDistro=""
+        />,
+      );
+    });
+    return container.querySelector<HTMLElement>('[role="combobox"]');
+  };
+
+  const openListbox = async (trigger: HTMLElement) => {
+    act(() => {
+      trigger.focus();
+    });
+    await act(async () => {
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await new Promise((done) => setTimeout(done, 0));
+    });
+    return [...document.querySelectorAll<HTMLElement>('[role="option"]')].map((o) => o.textContent?.trim());
+  };
+
+  it.each([
+    ['premium', 'Premium'],
+    ['member', 'nan_member'],
+    ['community', 'Community'],
+  ])('keeps the saved NaN plan %s selected (trigger shows %s)', (plan, label) => {
+    const trigger = renderEditor('es', account('nan', { plan }));
+    expect(trigger).not.toBeNull();
+    // DS Field names the control via <label htmlFor> + id (no aria-label needed since #343).
+    const fieldLabel = container.querySelector(`label[for="${trigger?.id}"]`);
+    expect(fieldLabel?.textContent).toContain('Plan');
+    expect(trigger?.textContent).toContain(label);
+  });
+
+  it('keeps the saved Copilot plan selected (trigger shows its label)', () => {
+    const trigger = renderEditor('es', account('copilot', { plan: 'pro_plus' }));
+    expect(trigger?.textContent).toContain('Pro+ · 1500');
+  });
+
+  it('renders the NaN plan listbox options in order when opened', async () => {
+    const trigger = renderEditor('es', account('nan', { plan: 'member' }));
+    const options = await openListbox(trigger!);
+    expect(options).toEqual(['nan_member', 'Gentle', 'Inference', 'Premium', 'Community']);
+    expect(document.querySelector('[role="listbox"]')).not.toBeNull();
+  });
+
+  it.each([
+    ['es', ['Free · 50', 'Pro · 300', 'Pro+ · 1500', 'Business · 300', 'Enterprise · 1000', 'Otra cantidad']],
+    ['en', ['Free · 50', 'Pro · 300', 'Pro+ · 1500', 'Business · 300', 'Enterprise · 1000', 'Other amount']],
+  ] as const)('renders the Copilot plan listbox options in order when opened (%s)', async (locale, labels) => {
+    const trigger = renderEditor(locale, account('copilot', { plan: 'pro' }));
+    const options = await openListbox(trigger!);
+    expect(options).toEqual(labels);
   });
 });
 

@@ -1,3 +1,4 @@
+import { Button, FieldMessage, Input, Select, type SelectOption } from '@egdev/ui';
 import { t } from '../../i18n';
 import { SESSION_DIR, defaultSessionDir, secretKey } from '../../lib/accounts';
 import { useAppName } from '../../lib/app-identity';
@@ -10,6 +11,25 @@ import { CliConnect } from './cli-connect';
 import { NanConnect } from './connections';
 import { HealthStep, type HealthProps } from './health';
 import { numOrNull, strOrNull } from './input-values';
+
+/** Opciones del plan de GitHub Copilot; las etiquetas literales se conservan tal cual. */
+export const copilotPlanOptions = (locale: Locale): SelectOption[] => [
+  { value: 'free', label: 'Free · 50' },
+  { value: 'pro', label: 'Pro · 300' },
+  { value: 'pro_plus', label: 'Pro+ · 1500' },
+  { value: 'business', label: 'Business · 300' },
+  { value: 'enterprise', label: 'Enterprise · 1000' },
+  { value: 'custom', label: t(locale, 'settings.providers.accountEditor.planCustom') },
+];
+
+/** Opciones del plan de NaN: los nombres visibles son ids de plan declarados, no se traducen. */
+export const nanPlanOptions = (): SelectOption[] => [
+  { value: 'member', label: 'nan_member' },
+  { value: 'gentle', label: 'Gentle' },
+  { value: 'inference', label: 'Inference' },
+  { value: 'premium', label: 'Premium' },
+  { value: 'community', label: 'Community' },
+];
 
 /** Configuración de una cuenta adicional: nombre, si se muestra y cómo se conecta, en pasos. */
 export function AccountEditor({
@@ -68,9 +88,9 @@ export function AccountEditor({
       <b>{t(locale, 'settings.providers.checkTitle')}</b>
       <span>{t(locale, 'settings.providers.accountEditor.checkSave')}</span>
       <span className="q-steps__actions">
-        <button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" disabled={health.saving} onClick={() => void health.onSave()}>
+        <Button variant="secondary" size="sm" disabled={health.saving} onClick={() => void health.onSave()}>
           {t(locale, 'settings.providers.health.saveAndCheck')}
-        </button>
+        </Button>
       </span>
     </li>
   );
@@ -78,7 +98,7 @@ export function AccountEditor({
     <Section kicker={t(locale, 'settings.providers.accountEditor.kicker')} title={a.label}>
       <div className="q-cols">
         <Field label={t(locale, 'settings.providers.accountEditor.nameLabel')} hint={t(locale, 'settings.providers.accountEditor.nameHint')}>
-          <input type="text" value={a.label} onChange={(e) => onChange({ label: e.target.value })} />
+          <Input type="text" value={a.label} onChange={(e) => onChange({ label: e.target.value })} />
         </Field>
       </div>
       <Toggle label={t(locale, 'settings.providers.showInWidget')} checked={visible} onChange={onVisibility} />
@@ -129,22 +149,15 @@ export function AccountEditor({
               <b>{t(locale, 'settings.providers.accountEditor.copilotUserPlan')}</b>
               <div className="q-cols">
                 <Field label={t(locale, 'settings.providers.accountEditor.githubUser')}>
-                  <input type="text" spellCheck={false} value={a.username} onChange={(e) => onChange({ username: e.target.value })} />
+                  <Input type="text" spellCheck={false} value={a.username} onChange={(e) => onChange({ username: e.target.value })} />
                 </Field>
                 <Field label={t(locale, 'settings.providers.planLabel')}>
-                  <select value={a.plan || 'pro'} onChange={(e) => onChange({ plan: e.target.value })}>
-                    <option value="free">Free · 50</option>
-                    <option value="pro">Pro · 300</option>
-                    <option value="pro_plus">Pro+ · 1500</option>
-                    <option value="business">Business · 300</option>
-                    <option value="enterprise">Enterprise · 1000</option>
-                    <option value="custom">{t(locale, 'settings.providers.accountEditor.planCustom')}</option>
-                  </select>
+                  <Select options={copilotPlanOptions(locale)} value={a.plan || 'pro'} onValueChange={(v) => onChange({ plan: v })} />
                 </Field>
               </div>
               {a.plan === 'custom' && (
                 <Field label={t(locale, 'settings.providers.accountEditor.customAllowance')}>
-                  <input type="number" min={1} value={a.customAllowance ?? ''} onChange={(e) => onChange({ customAllowance: numOrNull(e.target.value) })} />
+                  <Input type="number" min={1} value={a.customAllowance ?? ''} onChange={(e) => onChange({ customAllowance: numOrNull(e.target.value) })} />
                 </Field>
               )}
             </li>
@@ -184,13 +197,7 @@ export function AccountEditor({
             <li data-done>
               <b>{t(locale, 'settings.providers.planLabel')}</b>
               <Field label={t(locale, 'settings.providers.planLabel')} hint={t(locale, 'settings.providers.accountEditor.nanPlanHint')}>
-                <select value={a.plan || 'member'} onChange={(e) => onChange({ plan: e.target.value })}>
-                  <option value="member">nan_member</option>
-                  <option value="gentle">Gentle</option>
-                  <option value="inference">Inference</option>
-                  <option value="premium">Premium</option>
-                  <option value="community">Community</option>
-                </select>
+                <Select options={nanPlanOptions()} value={a.plan || 'member'} onValueChange={(v) => onChange({ plan: v })} />
               </Field>
             </li>
             {check}
@@ -284,7 +291,7 @@ export function AccountEditor({
             <li data-done={a.monthlyBudgetUsd != null || undefined}>
               <b>{t(locale, 'settings.providers.accountEditor.budgetTitle')}</b>
               <Field label={t(locale, 'settings.providers.accountEditor.budgetLabel')}>
-                <input
+                <Input
                   type="number"
                   min={0}
                   step="any"
@@ -315,7 +322,7 @@ export function AccountEditor({
               </>
             }
           >
-            <input
+            <Input
               type="text"
               spellCheck={false}
               value={a.configDir ?? ''}
@@ -327,10 +334,10 @@ export function AccountEditor({
       )}
 
       <div className="q-inline">
-        <button type="button" className="eg-btn eg-btn--destructive eg-btn--sm" onClick={onRemove}>
+        <Button variant="neutral" size="sm" onClick={onRemove}>
           {t(locale, 'settings.providers.accountEditor.remove')}
-        </button>
-        <small className="eg-field__hint">{t(locale, 'settings.providers.accountEditor.removeHint')}</small>
+        </Button>
+        <FieldMessage>{t(locale, 'settings.providers.accountEditor.removeHint')}</FieldMessage>
       </div>
     </Section>
   );
@@ -354,6 +361,8 @@ export function AccountsBar({
 }) {
   return (
     <div className="q-accounts">
+      {/* TODO(quorb#356): Tabs del DS exige `content` por pestaña; migrar aquí requiere
+          reestructurar el editor de cuentas en el panel de Settings.tsx (quorb#356). */}
       <div className="eg-tabs eg-tabs--sm" role="tablist" aria-label={t(locale, 'settings.providers.accountsAria')}>
         {[{ id: tab as string, label: t(locale, 'settings.providers.mainAccount') }, ...accounts].map((a) => (
           <button key={a.id} type="button" role="tab" className="eg-tabs__item" aria-selected={selectedId === a.id} onClick={() => onSelect(a.id)}>
@@ -362,11 +371,11 @@ export function AccountsBar({
         ))}
       </div>
       {tab === 'nine_router' ? (
-        <small className="eg-field__hint">{t(locale, 'settings.providers.nineRouterAuto')}</small>
+        <FieldMessage>{t(locale, 'settings.providers.nineRouterAuto')}</FieldMessage>
       ) : (
-        <button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={onAdd}>
+        <Button variant="neutral" size="sm" onClick={onAdd}>
           {t(locale, 'settings.providers.addAccount')}
-        </button>
+        </Button>
       )}
     </div>
   );
