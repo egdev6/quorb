@@ -27,11 +27,6 @@
     { "path": "src/assets/quorb-logo.png", "sha256": "646cf10a0c465fe7d11f2e6c6be544fdddfda93256d47f22aa04a009d1d01f1b" }
   ],
   "approvedVendorArchives": [
-    { "path": "vendor/egdev/egdev-cli-0.8.0-a115bba.tgz", "sha256": "96deeff9fd449737d125c5d878554fd1db1f2abcd4dd36c53017699def100ef7" },
-    { "path": "vendor/egdev/egdev-mcp-0.4.20-a115bba.tgz", "sha256": "e1619285682604f6bdcf471e19a88b5e8e196cae0f8225b5d981de583b5668ee" },
-    { "path": "vendor/egdev/egdev-system-0.17.0-a115bba.tgz", "sha256": "827d3db952163ca4f9fb964c5c677ee11bcd1cc5d49e7c399746a7b3f47a6468" },
-    { "path": "vendor/egdev/egdev-tokens-0.9.0-a115bba.tgz", "sha256": "91e082baa3a65bfa4317e4b773283787c3e2cb2884cfd7e628ce56ea499db82d" },
-    { "path": "vendor/egdev/egdev-ui-0.15.0-a115bba.tgz", "sha256": "85d954428c9ef7e0c606a78b3b0d678fc2ffe172b62b5dc4871e681e9385aa89" },
     { "path": "vendor/egdev/egdev-cli-0.9.0-2a393b5.tgz", "sha256": "88018b579408da92696bbe9110a6d603fefe0ea554c1131441820d9b203a4943" },
     { "path": "vendor/egdev/egdev-mcp-0.4.25-2a393b5.tgz", "sha256": "4c29f08e82bdc52a4b27536f8c4452af49d6706c12f1232ae3011108db89e80c" },
     { "path": "vendor/egdev/egdev-system-0.22.0-2a393b5.tgz", "sha256": "360540f2f1566085f33c2e109b761d67534e024649079af45d8308d579499661" },
