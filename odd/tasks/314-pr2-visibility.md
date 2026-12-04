@@ -42,6 +42,11 @@
 - **D2**: la regla toma **un** monitor —el que la persona eligió— y recorta dentro de él; no necesita la lista completa (#113: un monitor explícito disponible se respeta, y el anclaje decide contra qué borde se pega la ventana).
 - **D3**: sin monitores conocidos la regla devuelve `NoMonitor` y **no se mueve nada**: inventar un destino es peor que dejar la ventana donde estaba.
 - **D4**: el detalle entra (S8) pero **no** con una copia de la regla: el helper es compartido y lo invocan los dos lectores (`widget_placement` y `detail_placement`).
+- **D5**: la puerta del arrastre es un **plazo**, no una bandera: el backend la caduca a los 10 s si el front deja de renovarla, y el front la renueva cada 3 s mientras dura el gesto. Sin caducidad, un desarme perdido dejaba la regla sin corregir hasta el siguiente gesto; sin renovación, un arrastre largo perdería la puerta a mitad y el backend corregiría la ventana con la persona arrastrándola.
+- **D6**: la corrección **se difiere**: sólo se intenta cuando la ventana lleva quieta 400 ms (`MOVE_STILL_FOR`). Mientras la persona la mueve —el grip de la app, el arrastre nativo del compositor o un movimiento con el teclado— el gestor de ventanas tiene su propio agarre e ignora nuestra posición, así que corregir ahí no sólo no sirve: se repite el rechazo. La ventana que quedó fuera y se queda quieta **sí** se corrige, un momento después; el camino de arranque (`place()`) no se difiere.
+- **D7**: tras una corrección rechazada hay un enfriamiento de 2 s (`MOVE_COOLDOWN`) antes de volver a intentarlo: un rechazo significa que otro tiene el control de la ventana.
+- **D8**: con el marco del compositor delante pero nuestra ventana **no** en él, no se mueve nada: «no está en el compositor» no es «está en el vacío», y sin compositor la regla sigue decidiendo en el marco del sistema.
+- **D9**: el aviso de fallo se emite **una vez por episodio** de corrección, no en cada intento: el motivo se dice una vez.
 
 ## Mecanismo (medido)
 
@@ -91,6 +96,8 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 
 **La puerta de arrastre, medida en vivo**: durante el arrastre la ventana no aparece en `hyprctl clients` («no hay ninguna ventana de clase Quorb y tamaño 194x48»), así que el compositor no puede leer su posición → sin dato, la regla no mueve nada. Con la puerta de S11, además, no observa ni avisa.
 
+**Verificación en vivo (Hyprland)**: un arrastre iniciado por el **compositor** (no por el grip de la app) inundaba el log con `PositionRefused` y `Superseded`. La puerta del arrastre sólo la arma el grip de la app, así que en un arrastre del compositor `dragging()` era falso en los tres guards y **cada** `WindowEvent::Moved` hacía la corrección entera (leer monitores, leer la posición, decidir, mover). El gestor de ventanas tiene su propio agarre e ignora nuestra posición, así que el read-back no cuadraba y cada intento se rechazaba: un rechazo por evento de movimiento, sin espera ni límite.
+
 ## De dónde salen los números (APIs, todas OS-agnósticas)
 
 | qué | API | versión fijada |
@@ -139,8 +146,8 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 
 ## El corte de esta PR1
 
-- PR1 es **una** unidad de trabajo: el commit `4f2027f` (código, tests y sus comentarios) más el commit de documentación que lleva este documento y el inventario de i18n.
-- Su diff contra `upstream/main` es **+2336/−18**: producción +916/−15, tests +1195/−0, docs +225/−3.
+- PR1 es **una** unidad de trabajo: los commits `ca519a3` (la regla pura), `a7ed34b` (aplicarla en los dos funnels y en el movimiento), `6c23067` (este documento), `1e313bd` (el inventario) y `41cbc64` (la puerta que caduca y la corrección que no pelea con quien mueve la ventana), más el commit de documentación que lleva este documento y el inventario de i18n.
+- Su diff contra `upstream/main` es **+2823/−20**: producción +1121/−15, tests +1452/−2, docs +250/−3.
 - Pasa a propósito de la referencia de ~400 líneas del mantenedor: pidió que PR1 aplicara la regla en los funnels de Linux de la tira **y** del panel de detalle **y** en `WindowEvent::Moved`, y con `WindowEvent::Moved` la puerta de arrastre es obligatoria (sin ella el backend mueve la ventana mientras la persona arrastra).
 - Fuera de Linux no cambia ningún comportamiento, y el cambio del front es sólo lógica (una llamada nueva, `setDragActive`): sin markup, sin estilos y sin componentes del sistema de diseño.
 
@@ -156,6 +163,8 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T8 | S8 | inline | hecho | — — el detalle entra con el helper compartido, sin copia de la regla.
 - T9 | S10 | inline | pendiente | — — el backend vigila las pantallas y avisa por evento (`monitors-changed`).
 - T10 | S11 | inline | hecho | — — la puerta de arrastre en el backend (`set_drag_active`) y en el front (`onGripDown`/`onGripUp`), con red de seguridad.
+- T21 | S11 | inline | hecho | — — la puerta caduca sola a los 10 s y el front la renueva cada 3 s mientras dura el gesto.
+- T22 | S11 | inline | hecho | — — la corrección no pelea con quien mueve la ventana: difiere 400 ms, enfriamiento de 2 s tras un rechazo, nada se mueve si el compositor no lista la ventana y el aviso sale una vez por episodio.
 - T11 | S12 | inline | pendiente | — — la reconciliación del config con la dueña real (escritura atómica + `config-changed`).
 - T12 | S1-S13 | inline | hecho | — — checks: `cargo test --locked --lib`, `npm test`, `npx biome ci`, `node scripts/i18n-inventory.mjs --check`, `cargo fmt --all -- --check`.
 - T13 | S11 | inline | pendiente | — — validar en vivo el arrastre cruzando de pantalla: durante el arrastre la regla no dice nada; al soltar, la tira queda en la pantalla nueva. Los ids del compositor: **0 = eDP-1 (la chica)**, **1 = HDMI-A-1 (la grande)**.
