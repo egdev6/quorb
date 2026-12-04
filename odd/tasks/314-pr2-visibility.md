@@ -1,0 +1,197 @@
+# #314: la tira puede quedar fuera de las pantallas y no se recupera
+
+> Qué es: la regla de visibilidad en píxeles físicos para que la tira y su panel de detalle nunca queden fuera de una pantalla en Linux/XWayland, con la verdad de lo que ve la persona (el compositor, Hyprland como implementación de referencia), eventos en vez de relojes y una puerta de arrastre.
+> Estado: la **PR1** de este documento es la regla pura (`src-tauri/src/visibility.rs`) con su aplicación en los dos funnels de colocación (la tira y su panel de detalle) y en el evento `WindowEvent::Moved`, en Linux. La PR2 (el backend como escritor único de la pantalla, la observación de la dueña y la reacción del frontend) sigue pendiente.
+
+## Specs
+
+- **S1** (owner, punto 1 de los seis): «**Causa del desplazamiento.** Con la lectura ya fiable, repite la traza en la disposición que falla y explica el desfase de 4480 px entre la pantalla X11 y el escritorio de Hyprland: si viene del layout de XWayland, de la fuente de monitores (`available_monitors()` frente a lo que ve el compositor) o de nuestra conversión. Indica también si la medición original (`4142 + 2560 = 6702`) y la carrera de arranque se explican por la misma causa.»
+  - Respuesta: no es un desfase por monitor: es el **corrimiento global de la pantalla X** (`compositor = X − 4480`), que **se mide en cada comprobación** porque cambia durante la sesión. La medición original `4142 + 2560 = 6702` y la carrera de arranque son otro caso: la disposición anterior, donde X y el compositor coincidían (corrimiento 0).
+- **S2** (owner, punto 2): «**Regla de visibilidad.** Función pura en píxeles físicos: dado el rect pedido y los monitores conectados, visible o rect corregido. Con pruebas de origen distinto de cero, coordenadas negativas, DPI mixto y desconexión de monitores, aplicada en el funnel de colocación y sin tocar el gate de #180.»
+  - Respuesta: `src-tauri/src/visibility.rs`, sin SO, sin frames y sin GDK; aplicada en los dos funnels (`widget_placement::place` y el del detalle) y en el evento de movimiento. El gate de #180 (la auditoría nativa del frontend) queda **intacto**.
+- **S3** (owner, punto 3): «**Monitor de respaldo.** Propuesta de a qué monitor se recoloca la tira cuando queda fuera, coherente con el criterio de #113 (un monitor explícito disponible se respeta).»
+  - Respuesta: el respaldo **no es un monitor fijo**: es la **pantalla alcanzable**, la que trasladada al marco del sistema con el corrimiento medido cae dentro de una pantalla del sistema. Sin alcanzables, **no se mueve nada** (inventar un destino es peor que dejar la ventana donde está).
+- **S4** (owner, punto 4): «**Relanzar.** Si el bloque de instancia única (`lib.rs`, `show()` + `set_focus()`) debe volver a colocar la ventana.»
+  - Respuesta: **sí**, y por el mismo camino: la colocación que la app ya dispara (no un camino nuevo). Pedir → (si esa pantalla no es alcanzable) corregir → el frontend recoloca → el siguiente arranque pide la pantalla correcta → nada que corregir.
+- **S5** (owner, punto 5): «**Panel de detalle.** Si la recuperación se aplica también al detalle o solo a la tira.»
+  - Respuesta: **entra**, con la **misma regla** y el mismo funnel (`detail_placement`), sin copia de la regla. El panel sale en la **pantalla de la tira**: es de la tira, así que no puede aparecer donde la persona no está mirando.
+- **S6** (owner, punto 6): «**Alcance de plataformas.** Linux (X11/XWayland y Wayland nativo); macOS fuera salvo evidencia.»
+  - Respuesta: X11/XWayland validado en vivo. Wayland nativo: sin read-back no hay posición real que leer → la regla **no decide y no mueve nada** (la colocación la tiene el compositor). Windows y macOS: el camino de #314 es de Linux (`#[cfg(target_os = "linux")]`), con un stub que no mueve nada. La auditoría de #180 no se toca.
+- **S7** (contributor): la regla debe ser **una sola forma para todas las plataformas**: un proveedor de monitores y una regla, sin catálogo de comandos por compositor.
+  - Aceptación: lo que cambia entre sistemas es **de dónde salen los números**, nunca la cuenta; `visibility.rs` no menciona SO, GDK ni frames.
+- **S8** (contributor): la recuperación aplica **también al panel de detalle** (el detalle tiene su propio ciclo de colocación y el mismo defecto).
+  - Aceptación: los dos lectores invocan el mismo helper, como se hizo con `rooted_origin` en la PR1.
+- **S9** (contributor): **macOS queda fuera de alcance** pero el flujo se deja preparado para conectarlo, sin dejar un `TODO` ni una rama de plataforma dentro de la regla.
+  - Aceptación: `grep -n "TODO" src-tauri/src/visibility.rs` no devuelve nada y no hay `cfg` de plataforma dentro de la regla.
+- **S10** (contributor): «la C me gusta porque dejamos como responsable al backend más no el frontend» y «no me gusta que exista el timer».
+  - Aceptación: el frontend **no interroga el sistema**: no hay `setInterval` para releer monitores; el backend vigila y avisa por evento (`monitors-changed` y `owner-changed`).
+- **S11** (contributor, la spec del arrastre): «Durante el arrastre la app no corrige nada: no recorta, no re-ancla, no pelea. La persona manda.» / «Al soltar: la tira se pega al borde más cercano... y la config se actualiza con ese borde, ese offset y el monitor donde quedó».
+  - Aceptación: con la persona arrastrando, el backend no mueve nada; la puerta la arma el frontend (`set_drag_active`) y **no puede quedar armada** (si lo hiciera, la regla quedaría muerta para el resto de la sesión).
+- **S12** (contributor): «a» — la corrección **se persiste**: si el config dice una pantalla que no es la dueña real, se corrige.
+  - Aceptación: la escritura va por `crate::update_config` (transacción atómica, nunca el archivo a mano) y emite `config-changed`; sólo para la ventana de la tira.
+- **S13** (contributor): «la B no se puede porque la estás enfocando a lo Hyprland».
+  - Aceptación: el compositor entra como una **capacidad** (`trait CompositorFrame`), Hyprland es la implementación de referencia (`hyprctl monitors -j`, `hyprctl clients -j`) y `Unavailable` es la degradación (donde no hay compositor, la regla decide en el marco del sistema). La detección es **por capacidad**, no por nombre de compositor.
+- **S14** (contributor; **no es un requisito del owner**): una sola verdad y un solo escritor. Verbatim: «tenemos una sola varible y un camino bi dereccional a esa verdad del backend al frontend y de frontend al backend con caminos claros». Y sobre qué guarda el config cuando la persona suelta donde no cabe: «lo correcto es b» — el config dice **dónde terminó la barra**, no lo que la persona pidió.
+  - Modelo: el frontend **propone** (al soltar el arrastre), el backend **decide y escribe**, y todo cambio sale por `config-changed`. El frontend **no escribe** `dockMonitor` y **no tiene** variable propia de dueña.
+  - En el **drop no se observa nada**: se escribe la propuesta de la persona, sin corroborar («considero que hay deberia no validar eso hasta qeu se suelta»). La observación conserva su papel en la **reconciliación posterior** (camino `Moved`, con la puerta ya abajo y la ventana asentada).
+  - Capacidad, no plataforma: donde el backend puede observar la ventana **su observación manda** sobre la propuesta; donde no puede **acepta la propuesta**. Es el mismo camino con distinta fuente de verdad, no dos modelos.
+
+## Decisiones
+
+- **D1**: la regla es una función pura de números, sin SO, sin frames y sin GDK (`src-tauri/src/visibility.rs`). El proveedor de monitores y la traducción de marcos viven afuera: lo que cambia entre sistemas es de dónde salen los números, nunca la cuenta.
+- **D2**: la regla toma **un** monitor —el que la persona eligió— y recorta dentro de él; no necesita la lista completa (#113: un monitor explícito disponible se respeta, y el anclaje decide contra qué borde se pega la ventana).
+- **D3**: sin monitores conocidos la regla devuelve `NoMonitor` y **no se mueve nada**: inventar un destino es peor que dejar la ventana donde estaba.
+- **D4**: el detalle entra (S8) pero **no** con una copia de la regla: el helper es compartido y lo invocan los dos lectores (`widget_placement` y `detail_placement`).
+- **D5**: la puerta del arrastre es un **plazo**, no una bandera: el backend la caduca a los 10 s si el front deja de renovarla, y el front la renueva cada 3 s mientras dura el gesto. Sin caducidad, un desarme perdido dejaba la regla sin corregir hasta el siguiente gesto; sin renovación, un arrastre largo perdería la puerta a mitad y el backend corregiría la ventana con la persona arrastrándola.
+- **D6**: la corrección **se difiere**: sólo se intenta cuando la ventana lleva quieta 400 ms (`MOVE_STILL_FOR`). Mientras la persona la mueve —el grip de la app, el arrastre nativo del compositor o un movimiento con el teclado— el gestor de ventanas tiene su propio agarre e ignora nuestra posición, así que corregir ahí no sólo no sirve: se repite el rechazo. La ventana que quedó fuera y se queda quieta **sí** se corrige, un momento después; el camino de arranque (`place()`) no se difiere.
+- **D7**: tras una corrección rechazada hay un enfriamiento de 2 s (`MOVE_COOLDOWN`) antes de volver a intentarlo: un rechazo significa que otro tiene el control de la ventana.
+- **D8**: con el marco del compositor delante pero nuestra ventana **no** en él, no se mueve nada: «no está en el compositor» no es «está en el vacío», y sin compositor la regla sigue decidiendo en el marco del sistema.
+- **D9**: el aviso de fallo se emite **una vez por episodio** de corrección, no en cada intento: el motivo se dice una vez.
+- **D10**: la puerta se desarma en los **dos caminos que terminaban el arrastre sin desarmarla**: el fallback del modo compositor (`pointermove` con `buttons === 0`) y el `catch` de `startDragging()`. Sin eso el front seguía renovando cada 3 s y la regla quedaba muda hasta el siguiente clic o el `blur`.
+- **D11**: un rechazo y un desarme **programan un intento nuevo por ventana vigilada** — al terminar el enfriamiento y en el acto del desarme, respectivamente. Antes, la ventana fuera de las pantallas sólo se reintentaba si volvía a moverse, y una ventana que no se ve cuesta de mover.
+- **D12**: el intento de corrección **consulta la puerta antes de corregir**: agarrar el grip dentro de los 400 ms de espera ya no produce una corrección en mitad del arrastre.
+- **D13**: `MoveWatch` lleva un **número de intento por ventana**: si dos `Moved` en la misma posición lanzan dos tareas, sólo actúa la más reciente, y una lectura que llega desordenada respecto de la del intento más nuevo se descarta.
+- **D14**: `set_drag_active` lleva **número de secuencia** y el backend descarta los avisos con una secuencia más vieja que la última aplicada: una renovación ya en vuelo no puede rearmar la puerta después de un desarme.
+
+Límites conocidos de esta ronda (D10-D14):
+
+- Un rechazo reintenta cada `MOVE_COOLDOWN` mientras el gestor siga rechazando: el aviso sigue siendo una vez por episodio (no hace ruido), pero los intentos se repiten mientras la ventana no se pueda mover.
+- La caducidad del TTL (cuando `dragging()` descubre el plazo vencido) no programa reintento: sólo el desarme explícito o un `Moved` nuevo lo hacen.
+- Un reintento que despierta con la puerta armada se descarta sin reprogramarse: lo cubren el siguiente `Moved` o el desarme.
+
+## Mecanismo (medido)
+
+Máquina: Hyprland, eDP-1 1920×1080 + HDMI-A-1 2560×1080, app con `GDK_BACKEND=x11` (XWayland).
+
+Los dos marcos, con la misma API (GDK 0.18.2) en la misma sesión:
+
+| | marco del SISTEMA (X) | marco del COMPOSITOR (lo que ve la persona) |
+|---|---|---|
+| eDP-1 | 0..1920 | 0..1920 (coinciden) |
+| HDMI-A-1 | 1920..4480 | **−2560..0** (no coinciden) |
+
+El backend corre con `GDK_BACKEND=x11` (`docs/build-linux.md:310`), o sea que razona en el marco equivocado justo donde hay que decidir.
+
+El corrimiento medido sobre las **ventanas reales** de la app (no inferido):
+
+| ventana | posición en X | posición en el compositor | corrimiento |
+|---|---|---|---|
+| widget (2560×1080) | (1920, 0) | (−2560, 0) | **−4480** |
+| panel de detalle (48×194) | (4432, 192) | (−48, 192) | **−4480** |
+| panel de detalle con `dockMonitor=eDP-1` | (1872, 595) | (−2608, 595) | **−4480** |
+
+Tres ventanas, tres medidas, un solo número.
+
+La correspondencia es **un único corrimiento global**: la pantalla X va de 0 a 4480 y el compositor de −2560 a 1920, así que `compositor = X − 4480`. El compositor **sigue** a la ventana (al moverla de 1843 a 0, `hyprctl` pasó de −2637 a −4480), o sea que no es una lectura vieja.
+
+Con el corrimiento 4480, de las dos pantallas **sólo una es alcanzable** para una ventana X11:
+
+| región en X | región en el compositor | ¿alcanzable? |
+|---|---|---|
+| eDP-1 `0..1920` | −4480..−2560 | **no**: es el vacío (el compositor no tiene pantalla ahí) |
+| HDMI-A-1 `1920..4480` | −2560..0 | sí |
+
+De ahí la extensión del compositor: un cliente X11 no tiene conexión `wl_output`, así que no hay API estándar que cruce los dos marcos.
+
+**La regla sola no arregla nada:** con la regla pura y los monitores del **sistema**, el simulador de los cinco escenarios medidos dice «visible» o «corregido» en cuatro de los cinco, mientras la persona sigue sin ver la ventana:
+
+| escenario | regla en el marco que el backend conoce (X) | regla en el marco del usuario (compositor) |
+|---|---|---|
+| 1. dock en eDP-1 (el caso reportado) | «visible» → compositor **−2608** → no se ve | «corregido» → compositor **1872** → se ve |
+| 2. dock en HDMI-A-1 (hoy funciona) | «visible» → compositor −48 → se ve | «visible» → compositor −48 → se ve |
+| 3. el monitor elegido se desconectó | «corregido» → compositor **−2608** → no se ve | «corregido» → compositor **1872** → se ve |
+| 4. el eDP-1 pasó de 1920 a 1280 | «corregido» → compositor **−3248** → no se ve | «corregido» → compositor **1232** → se ve |
+| 5. relanzar con posición guardada obsoleta | «corregido» → compositor **−2608** → no se ve | «corregido» → compositor **1872** → se ve |
+
+Lo que faltaba no era más regla: era **el marco del usuario**.
+
+**La puerta de arrastre, medida en vivo**: durante el arrastre la ventana no aparece en `hyprctl clients` («no hay ninguna ventana de clase Quorb y tamaño 194x48»), así que el compositor no puede leer su posición → sin dato, la regla no mueve nada. Con la puerta de S11, además, no observa ni avisa.
+
+**Verificación en vivo (Hyprland)**: un arrastre iniciado por el **compositor** (no por el grip de la app) inundaba el log con `PositionRefused` y `Superseded`. La puerta del arrastre sólo la arma el grip de la app, así que en un arrastre del compositor `dragging()` era falso en los tres guards y **cada** `WindowEvent::Moved` hacía la corrección entera (leer monitores, leer la posición, decidir, mover). El gestor de ventanas tiene su propio agarre e ignora nuestra posición, así que el read-back no cuadraba y cada intento se rechazaba: un rechazo por evento de movimiento, sin espera ni límite.
+
+## De dónde salen los números (APIs, todas OS-agnósticas)
+
+| qué | API | versión fijada |
+|---|---|---|
+| qué monitor es el dueño de la ventana | `window.current_monitor()` (tao) · `getCurrentWindow().currentMonitor()` (JS) | tao 0.37.1 · tauri 2.12.1 · @tauri-apps/api 2.8 |
+| la lista de monitores | `window.available_monitors()` · `availableMonitors()` | tauri 2.12.1 |
+| el rect del monitor (en **físicos**) | `Monitor::position()` · `size()` · `work_area()` | tauri 2.12.1 |
+| evento de monitor agregado/quitado | `gdk::Display::connect_monitor_added` · `connect_monitor_removed` | gdk 0.18.2 |
+| la posición de la ventana | `window.outer_position()` (tao) · el read-back de X11 (ya existe en #319) | tao 0.37.1 |
+
+**Ninguna de estas es de Hyprland:** el monitor «dueño» lo contesta el sistema operativo y el evento lo emite GDK. El compositor es la **capacidad** opcional de S13 (S7: un proveedor de monitores y una regla).
+
+## Lo que no se midió (límites conocidos)
+
+- El corrimiento se mantuvo constante en las tres ventanas medidas: no se probó con una tercera disposición (tres monitores, o el externo a la derecha en el compositor). Por eso se **mide** en cada comprobación y no se supone.
+- Una ventana X11 sintética no sirve de instrumento: X la reubica (la misma petición dio 3206 y 1932 en dos corridas) y al moverle la ventana a la app viva, GTK murió con `SIGBUS`. Las medidas valiosas son las de las ventanas reales de la app.
+- `monitor_at_point` no devuelve `None` fuera de los monitores: clampea al más cercano. No puede, por sí sola, detectar «estás fuera».
+
+## La capacidad del compositor
+
+- Una **capacidad**, no un catálogo: `trait CompositorFrame { monitors(); window_position(class, w, h) }`.
+- Implementación de referencia **Hyprland**: `hyprctl monitors -j` (name, x, y, width, height, scale) y `hyprctl clients -j` (class, at[], size[], monitor, xwayland).
+- Nuestra ventana se identifica por **clase + tamaño**; si hay varias con la misma clase y tamaño → `None` (**no se adivina**).
+- `Unavailable` es la **degradación**: donde no hay compositor, la regla decide en el marco del sistema, como antes.
+- La elección es **por capacidad** (que un compositor conteste el marco del usuario), no por nombre de compositor.
+
+**Regla que no hay que romper**: para llevar la **intención** al marco del compositor y para **volver** al marco del sistema (donde la ventana se coloca de verdad) se usa el **corrimiento medido** en cada comprobación. Los offsets **por monitor** (comparar las dos listas) quedaron borrados: la pantalla X es un rectángulo, así que su correspondencia con el compositor es un único corrimiento global; un offset por monitor es un snapshot de otra sesión y mete la ventana en el vacío.
+
+**El nombre del monitor se casa por nombre de conector**: hace falta que el compositor y el sistema lo llamen igual (medido: sí). Si no coincidieran, el monitor elegido se trataría como no disponible y se caería al respaldo: seguro por diseño, pero con la intención perdida.
+
+## Archivos
+
+| archivo | qué hace |
+|---|---|
+| `src-tauri/src/visibility.rs` | la regla pura: `Rect`, `Monitor`, `Anchor`, `Verdict`, `contain`, `contain_elegido`, `owner_of`. Sin SO, sin frames, sin GDK. |
+| `src-tauri/src/visibility_test.rs` | los tests de la regla pura. |
+| `src-tauri/src/compositor.rs` | la capacidad `CompositorFrame` (+ `Unavailable`), Hyprland como implementación de referencia y el corrimiento medido. |
+| `src-tauri/src/widget_placement.rs` | la regla en el funnel de colocación de la tira, la puerta de arrastre y el camino del movimiento. |
+| `src-tauri/src/widget_placement_test.rs` | los tests de la regla por el camino vivo y los cables que la conectan. |
+| `src-tauri/src/detail_placement.rs` | el detalle usa la misma regla, en la pantalla de la tira. |
+| `src-tauri/src/lib.rs` | el comando `set_drag_active` y el enganche del evento de movimiento. |
+| `src/Widget.tsx` | la puerta del arrastre (`onGripDown`/`onGripUp`) y su red de seguridad. |
+| `src/lib/api.ts` | el comando `setDragActive` del front al backend. |
+| `src/lib/auto-hide.test.ts` | los tests del front de la puerta del arrastre. |
+| `odd/tasks/314-pr2-visibility.md` | este documento. |
+
+## El corte de esta PR1
+
+- PR1 es **una** unidad de trabajo: los commits `ca519a3` (la regla pura), `a7ed34b` (aplicarla en los dos funnels y en el movimiento), `6c23067` (este documento), `1e313bd` (el inventario), `41cbc64` (la puerta que caduca y la corrección que no pelea con quien mueve la ventana), `b7eda9e` (el documento y el inventario tras el re-corte) y `9ebb9f7` (los caminos de fallo de la puerta y del reintento), más el commit de documentación que lleva las decisiones de la segunda ronda y el inventario regenerado.
+- Su diff contra `upstream/main` es **+3366/−23**: producción +1353/−18, tests +1729/−2, docs +284/−3.
+- Pasa a propósito de la referencia de ~400 líneas del mantenedor: pidió que PR1 aplicara la regla en los funnels de Linux de la tira **y** del panel de detalle **y** en `WindowEvent::Moved`, y con `WindowEvent::Moved` la puerta de arrastre es obligatoria (sin ella el backend mueve la ventana mientras la persona arrastra).
+- Fuera de Linux no cambia ningún comportamiento, y el cambio del front es sólo lógica (una llamada nueva, `setDragActive`): sin markup, sin estilos y sin componentes del sistema de diseño.
+
+## Tasks
+
+- T1 | S1 | inline | hecho | — — la causa medida: el corrimiento global de la pantalla X.
+- T2 | S2 | inline | hecho | — — la regla pura `visibility.rs` y sus tests (origen ≠ 0, coordenadas negativas, DPI mixto, monitor desconectado, sin monitores, anclaje, monitor elegido).
+- T3 | S3 | inline | hecho | — — el monitor de respaldo: la pantalla alcanzable.
+- T4 | S4 | inline | hecho | — — el relanzar por el camino de siempre: pedir → corregir → recolocar.
+- T5 | S5 | inline | hecho | — — el panel de detalle con la misma regla, en la pantalla de la tira.
+- T6 | S6 | inline | hecho | — — el camino de #314 acotado a Linux (`#[cfg(target_os = "linux")]`), stub en las demás plataformas y el gate de #180 intacto.
+- T7 | S7, S9, S13 | inline | hecho | — — el compositor como capacidad (`CompositorFrame`, Hyprland de referencia, `Unavailable` como degradación); el corrimiento **medido** en cada comprobación y las pantallas alcanzables.
+- T8 | S8 | inline | hecho | — — el detalle entra con el helper compartido, sin copia de la regla.
+- T9 | S10 | inline | pendiente | — — el backend vigila las pantallas y avisa por evento (`monitors-changed`).
+- T10 | S11 | inline | hecho | — — la puerta de arrastre en el backend (`set_drag_active`) y en el front (`onGripDown`/`onGripUp`), con red de seguridad.
+- T21 | S11 | inline | hecho | — — la puerta caduca sola a los 10 s y el front la renueva cada 3 s mientras dura el gesto.
+- T22 | S11 | inline | hecho | — — la corrección no pelea con quien mueve la ventana: difiere 400 ms, enfriamiento de 2 s tras un rechazo, nada se mueve si el compositor no lista la ventana y el aviso sale una vez por episodio.
+- T28 | S11 | inline | hecho | `9ebb9f7` — la puerta se desarma en todos sus caminos de salida, el rechazo y el desarme programan el intento siguiente, el intento consulta la puerta y lleva número (sólo el más reciente actúa) y el IPC del arrastre se ordena por secuencia (D10-D14).
+- T11 | S12 | inline | pendiente | — — la reconciliación del config con la dueña real (escritura atómica + `config-changed`).
+- T12 | S1-S13 | inline | hecho | — — checks: `cargo test --locked --lib`, `npm test`, `npx biome ci`, `node scripts/i18n-inventory.mjs --check`, `cargo fmt --all -- --check`.
+- T13 | S11 | inline | pendiente | — — validar en vivo el arrastre cruzando de pantalla: durante el arrastre la regla no dice nada; al soltar, la tira queda en la pantalla nueva. Los ids del compositor: **0 = eDP-1 (la chica)**, **1 = HDMI-A-1 (la grande)**.
+- T14 | S1-S6 | inline | hecho | — — la propuesta de los seis puntos publicada en #314.
+- T15 | S1-S13 | inline | hecho | — — el ruido de fallo reducido a lo que describe un fallo.
+- T16 | S1-S13 | inline | hecho | — — revisión del diff: el documento como especificación, los comentarios reducidos a la invariante y los tests que no validaban nada revisados.
+- T18 | S6 | inline | hecho | — — la firma del monitor incluye el área de trabajo y la escala: lo que el frontend usa para colocar.
+- T19 | S6 | inline | hecho | — — los tests que dependen de la regla quedan `#[cfg(target_os = "linux")]`, para que `cargo test --locked` compile en Windows y macOS.
+- T20 | S11 | inline | hecho | — — la puerta vive en la regla y se consulta **antes** de decidir.
+- T23 | S14 | inline | pendiente | — — el backend como único escritor de `dockMonitor`: el frontend propone, el backend decide y escribe.
+- T25 | S1-S13 | inline | hecho | — — el corte en tres unidades encadenadas: la regla pura, el backend como autoridad y la reacción del frontend.
+- T27 | S1-S13 | inline | hecho | — — la verificación de cada unidad por separado.
+
+## Riesgo
+
+- **item 3** — el contrato compartido que cambia es el de la **petición de colocación** (`WidgetPlacementRequest`): para corregir sin ambigüedad, la petición tiene que llevar el **nombre del monitor** que la persona eligió (hoy el nombre no viaja). Es un campo opcional en un tipo interno entre el front y el backend, sin cambio de API pública ni de formato de configuración.
+- Verificación: la regla pura con sus tests, el compositor, la puerta de arrastre, la prueba en vivo y una verificación independiente sobre el diff antes de publicar la PR.
+- Lo que no se cubre: la ejecución real en Windows y macOS, otras disposiciones de monitores y el panel del compositor.

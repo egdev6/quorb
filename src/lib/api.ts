@@ -107,6 +107,15 @@ export const api = {
   setWidgetBounds: (placement: WidgetPlacementRequest) => invoke<WidgetPlacementReport>('set_widget_bounds', { bounds: placement }),
   /** Cancela la colocación pendiente: el usuario empezó a arrastrar la tira (#179). */
   cancelWidgetPlacement: () => invoke<void>('cancel_widget_placement'),
+  /**
+   * Avisa al backend de que la persona está arrastrando la tira, o de que ya no
+   * (#314). `seq` es la secuencia del aviso, creciente en cada llamada: el
+   * comando es asíncrono, así que una renovación ya en vuelo puede procesarse
+   * **después** del desarme; el backend descarta cualquier aviso con una
+   * secuencia más vieja que la última aplicada, y una renovación tardía no
+   * puede volver a armar la puerta que ya se desarmó.
+   */
+  setDragActive: (active: boolean, seq: number) => invoke<void>('set_drag_active', { active, seq }),
   setSurfaceClip: (clip: SurfaceClip, backdrop = true) => invoke<void>('set_surface_clip', { clip, backdrop }),
   setTrayTooltip: (text: string) => invoke<void>('set_tray_tooltip', { text }),
   getHistory: (provider: string, hours: number) => invoke<Sample[]>('get_history', { provider, hours }),
