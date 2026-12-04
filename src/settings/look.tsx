@@ -40,7 +40,12 @@ export function LookSection({
   const previewLabel = t(locale, 'settings.look.previewAria', { size: cfg.orbSize });
   // Mismas lecturas que en main: 1 anillo en «Círculos pequeños», 2 con tamaño < 40 y 3 en el resto.
   const ringValues = cfg.compact ? [82] : cfg.orbSize < 40 ? [82, 46] : [82, 46, 31];
-  const ringItem = (value: number, i: number) => ({ label: t(locale, 'settings.look.previewRing', { n: i + 1 }), value });
+  // valueText: son lecturas de muestra, no medidas reales (el lector anuncia «Anillo 1: valor de muestra»).
+  const ringItem = (value: number, i: number) => ({
+    label: t(locale, 'settings.look.previewRing', { n: i + 1 }),
+    value,
+    valueText: t(locale, 'settings.look.previewSample'),
+  });
   const ringItems: GaugeGroupItems =
     ringValues.length === 1
       ? [ringItem(ringValues[0], 0)]
@@ -57,6 +62,9 @@ export function LookSection({
             size={cfg.orbSize}
             hideList
             center={
+              // TODO(egdev-design-system#710): con 3 anillos el centro queda a ~1/3 del pozo y el logo
+              // se ve mucho más pequeño que en main, donde llena el hueco. Igualar cuando #710
+              // (tamaño del contenido de `center`) llegue en una release del DS.
               <span className="logo">
                 <ProviderLogo id="claude" name="Claude" />
               </span>
@@ -71,6 +79,9 @@ export function LookSection({
             {t(locale, 'settings.look.resetSize', { size: ORB_SIZE.default })}
           </Button>
         </div>
+        {/* TODO(egdev-design-system#710): swatches aceptados tal cual (48 px y la fila envuelve,
+         * y cada opción muestra la línea «label: valor»). Retirar este comentario cuando #710
+         * (tamaño/densidad configurable y línea de etiqueta opcional) esté en una release del DS. */}
         <ColorSwatchGroup
           label={t(locale, 'settings.look.accent')}
           options={ACCENT_PRESETS.map((c) => ({ value: c, label: t(locale, 'settings.look.useSwatch', { color: c }) }))}
@@ -88,9 +99,11 @@ export function LookSection({
           ))}
         </span>
         <FieldMessage>{t(locale, 'settings.look.accentHint')}</FieldMessage>
-        <Button variant="neutral" size="sm" onClick={() => onAccent(DEFAULT_ACCENT)}>
-          {t(locale, 'settings.look.resetEgdevRed')}
-        </Button>
+        <div className="q-reset-row">
+          <Button variant="neutral" size="sm" onClick={() => onAccent(DEFAULT_ACCENT)}>
+            {t(locale, 'settings.look.resetEgdevRed')}
+          </Button>
+        </div>
         <Field className="q-slider-row" label={opacityLabel} readout={`${Math.round(cfg.opacity * 100)} %`}>
           <Slider label={opacityLabel} min={0.3} max={1} step={0.02} value={cfg.opacity} onValueChange={(v) => onLiveChange({ opacity: v })} />
         </Field>

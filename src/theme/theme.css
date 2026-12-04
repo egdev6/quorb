@@ -368,6 +368,8 @@ button.q-provider { display: flex; flex-direction: column; width: 100%; font: in
 /* apariencia */
 .q-preview { display: flex; align-items: center; gap: 20px; }
 .q-preview > .q-preview-field { flex: 1; }
+/* fila del botón de reset: el botón queda del tamaño de su texto, no a todo el ancho */
+.q-reset-row { display: flex; }
 .q-palette { display: flex; flex-wrap: wrap; gap: 12px; font: 12px var(--font-mono); color: var(--color-fg-muted); }
 .q-palette span { display: inline-flex; align-items: center; gap: 6px; }
 .q-palette i { width: 10px; height: 10px; border-radius: 50%; }

@@ -44,6 +44,7 @@ export const en = {
       rings: 'Rings',
       previewAria: 'Preview at {size} px',
       previewRing: 'Ring {n}',
+      previewSample: 'sample value',
       ringSize: 'Ring size',
       resetSize: 'Reset ({size} px)',
       accent: 'Accent color',
