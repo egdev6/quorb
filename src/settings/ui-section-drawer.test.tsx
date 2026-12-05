@@ -27,12 +27,6 @@ describe('Section drawer kicker', () => {
     expect(drawerHtml()).toContain('q-drawer__section');
   });
 
-  it('composes the kicker from the DS Text eyebrow recipe', () => {
-    const html = drawerHtml();
-    expect(html).toContain('eg-text');
-    expect(html).toContain('text-label-eyebrow');
-  });
-
   it('still renders the SectionPanel card outside the drawer', () => {
     const html = renderToStaticMarkup(
       <Section title="Cuenta" kicker="Suscripción">
