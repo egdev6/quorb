@@ -3,6 +3,7 @@
 // sin detectar el idioma del sistema. Elegir llama a `choose_locale`, que guarda
 // idioma + `localeSelected` y levanta la UI principal.
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@egdev/ui';
 import { LogicalSize } from '@tauri-apps/api/dpi';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { api } from './lib/api';
@@ -99,9 +100,9 @@ export function LocalePicker() {
       <h1 style={{ margin: 0, fontSize: 22 }}>Quorb</h1>
       <div style={{ display: 'flex', gap: 12 }}>
         {PICKER_OPTIONS.map((option) => (
-          <button key={option.locale} type="button" className="eg-btn eg-btn--secondary" disabled={busy} onClick={() => choose(option.locale)}>
+          <Button key={option.locale} type="button" variant="secondary" size="lg" disabled={busy} onClick={() => choose(option.locale)}>
             {option.label}
-          </button>
+          </Button>
         ))}
       </div>
       {error && (

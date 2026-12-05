@@ -80,12 +80,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#327.',
   },
   {
-    file: 'src/LocalePicker.tsx',
-    pattern: '<button key={option.locale} type="button" className="eg-btn eg-btn--secondary" disabled={busy} onClick={() => choose(option.locale)}>',
-    issue: 'quorb#328',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#328.',
-  },
-  {
     file: 'src/settings/updates.tsx',
     pattern: '<button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" disabled={state.phase === \'installing\'} onClick={install}>',
     issue: 'quorb#338',
