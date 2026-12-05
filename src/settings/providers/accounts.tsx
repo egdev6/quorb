@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button, FieldMessage, Input, Select, Tabs, type SelectOption } from '@egdev/ui';
 import { t } from '../../i18n';
 import { SESSION_DIR, defaultSessionDir, secretKey } from '../../lib/accounts';
@@ -343,7 +344,12 @@ export function AccountEditor({
   );
 }
 
-/** Pestañas de cuentas del panel del proveedor (principal + adicionales). */
+/** Pestañas de cuentas del panel del proveedor (principal + adicionales).
+ *  Cada pestaña controla de verdad su panel: `renderContent(id)` devuelve el
+ *  contenido (panel del proveedor para la pestaña principal, `AccountEditor`
+ *  para cada cuenta adicional). El estado persistente vive en el consumidor
+ *  (cfg de Settings); al cambiar de pestaña el panel inactivo se desmonta,
+ *  como indica el contrato de `Tabs`. */
 export function AccountsBar({
   locale,
   tab,
@@ -351,6 +357,7 @@ export function AccountsBar({
   selectedId,
   onSelect,
   onAdd,
+  renderContent,
 }: {
   locale: Locale;
   tab: ProviderTab;
@@ -358,31 +365,33 @@ export function AccountsBar({
   selectedId: string;
   onSelect: (id: string) => void;
   onAdd: () => void;
+  /** Contenido del panel de cada pestaña (pestaña principal o id de cuenta). */
+  renderContent: (id: string) => ReactNode;
 }) {
   return (
     <div className="q-accounts">
-      {/* Tabs del DS en modo selector: el editor de la cuenta seleccionada vive en el
-          drawer de Settings.tsx, así que los paneles quedan vacíos (content: null) y la
-          selección se controla con value/onValueChange. Radix marca la pestaña activa con
-          aria-selected y gestiona foco y flechas. */}
-      <Tabs
-        label={t(locale, 'settings.providers.accountsAria')}
-        size="sm"
-        value={selectedId}
-        onValueChange={onSelect}
-        items={[{ id: tab as string, label: t(locale, 'settings.providers.mainAccount') }, ...accounts].map((a) => ({
-          value: a.id,
-          label: a.label,
-          content: null,
-        }))}
-      />
-      {tab === 'nine_router' ? (
-        <FieldMessage>{t(locale, 'settings.providers.nineRouterAuto')}</FieldMessage>
-      ) : (
-        <Button variant="neutral" size="sm" onClick={onAdd}>
-          {t(locale, 'settings.providers.addAccount')}
-        </Button>
-      )}
+      <div className="q-accounts__tabs">
+        <Tabs
+          label={t(locale, 'settings.providers.accountsAria')}
+          size="sm"
+          value={selectedId}
+          onValueChange={onSelect}
+          items={[{ id: tab as string, label: t(locale, 'settings.providers.mainAccount') }, ...accounts].map((a) => ({
+            value: a.id,
+            label: a.label,
+            content: renderContent(a.id),
+          }))}
+        />
+      </div>
+      <div className="q-accounts__side">
+        {tab === 'nine_router' ? (
+          <FieldMessage>{t(locale, 'settings.providers.nineRouterAuto')}</FieldMessage>
+        ) : (
+          <Button variant="neutral" size="sm" onClick={onAdd}>
+            {t(locale, 'settings.providers.addAccount')}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

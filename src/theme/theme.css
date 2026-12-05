@@ -475,10 +475,12 @@ button.q-provider { display: flex; flex-direction: column; width: 100%; font: in
   font-size: 15px;
 }
 .q-drawer__section { display: flex; flex-direction: column; gap: 16px; }
-/* Cuentas del proveedor: principal + adicionales, encima de su configuración */
-.q-accounts { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; }
-.q-accounts .eg-tabs { flex: 1; min-width: 0; }
-.q-accounts > .eg-btn { flex: none; }
+/* Cuentas del proveedor: principal + adicionales, encima de su configuración.
+   La fila alinea arriba para que el botón quede a la altura de la tira de pestañas
+   (el panel activo del Tabs vive dentro de .q-accounts__tabs, debajo). */
+.q-accounts { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 20px; }
+.q-accounts__tabs { flex: 1; min-width: 0; }
+.q-accounts__side { flex: none; padding-top: 2px; }
 .q-drawer__foot {
   display: flex;
   align-items: center;
