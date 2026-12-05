@@ -53,6 +53,23 @@ const shortcuts = (locale: 'es' | 'en') =>
   renderToStaticMarkup(<ShortcutsSection locale={locale} shortcuts={shortcutsCfg} onShortcuts={noop} errors={['e']} warnings={[]} />);
 
 describe('LookSection (SSR, i18n)', () => {
+  it('sizes the preview logo from the ring size, independent of the ring count', () => {
+    for (const compact of [false, true]) {
+      const html = renderToStaticMarkup(
+        <LookSection
+          locale="es"
+          cfg={{ ...lookCfg, orbSize: 64, compact }}
+          liveError={null}
+          onOrbSize={noop}
+          onAccent={noop}
+          onLiveChange={noop}
+          onRetry={noop}
+        />,
+      );
+      expect(html).toMatch(/<span class="logo q-preview-logo" style="--q-preview-size:64px">/);
+    }
+  });
+
   it('renders the Spanish literals copied verbatim from the current code', () => {
     const html = look('es');
     for (const text of [

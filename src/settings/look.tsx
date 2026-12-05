@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Button, ColorSwatchGroup, Field, FieldMessage, GaugeGroup, type GaugeGroupItems, Notice, RadioGroup, Slider } from '@egdev/ui';
 import { ProviderLogo } from '../components/ProviderLogo';
 import { t, type MessageKey } from '../i18n';
@@ -61,11 +62,10 @@ export function LookSection({
             items={ringItems}
             size={cfg.orbSize}
             hideList
+            density="compact"
             center={
-              // TODO(egdev-design-system#710): con 3 anillos el centro queda a ~1/3 del pozo y el logo
-              // se ve mucho más pequeño que en main, donde llena el hueco. Igualar cuando #710
-              // (tamaño del contenido de `center`) llegue en una release del DS.
-              <span className="logo">
+              // El centro crece cuando hay menos anillos: el logo mide siempre el 44 % del orbe, como el del widget.
+              <span className="logo q-preview-logo" style={{ '--q-preview-size': `${cfg.orbSize}px` } as CSSProperties}>
                 <ProviderLogo id="claude" name="Claude" />
               </span>
             }
@@ -79,10 +79,10 @@ export function LookSection({
             {t(locale, 'settings.look.resetSize', { size: ORB_SIZE.default })}
           </Button>
         </div>
-        {/* TODO(egdev-design-system#710): swatches aceptados tal cual (48 px y la fila envuelve,
-         * y cada opción muestra la línea «label: valor»). Retirar este comentario cuando #710
-         * (tamaño/densidad configurable y línea de etiqueta opcional) esté en una release del DS. */}
+        {/* hideValue: la paleta de debajo ya muestra el color actual con su código. */}
         <ColorSwatchGroup
+          size="sm"
+          hideValue
           label={t(locale, 'settings.look.accent')}
           options={ACCENT_PRESETS.map((c) => ({ value: c, label: t(locale, 'settings.look.useSwatch', { color: c }) }))}
           value={normalizeHex(cfg.accentColor)}
