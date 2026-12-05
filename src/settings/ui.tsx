@@ -1,4 +1,4 @@
-import { cloneElement, createContext, useContext, useId, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, createContext, useContext, useId, useState, type ReactElement, type ReactNode } from 'react';
 import { Button, Field as DsField, Input, Link as DsLink, SectionPanel, Switch } from '@egdev/ui';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { t } from '../i18n';
@@ -50,14 +50,12 @@ export function Rows({ children }: { children: ReactNode }) {
 export function Field({
   label,
   hint,
-  value,
   aside,
   className,
   children,
 }: {
   label: string;
   hint?: string;
-  value?: string;
   aside?: ReactNode;
   className?: string;
   children: ReactElement;
@@ -67,23 +65,11 @@ export function Field({
   const control = aside
     ? cloneElement(children as ReactElement<Record<string, unknown>>, { 'aria-describedby': [childDescribedBy, asideId].filter(Boolean).join(' ') })
     : children;
-  // Raw range row (look/alerts sliders, quorb#336/quorb#337): legacy DS composition the vendored CSS
-  // still styles (rail, fill via --v). Remove when #351/#347 migrate the sliders to the DS `Slider`.
-  const field =
-    value !== undefined ? (
-      <label className="eg-field eg-field--range">
-        <span className="eg-field__label">
-          {label}
-          <output>{value}</output>
-        </span>
-        {control}
-        {hint && <small className="eg-field__hint">{hint}</small>}
-      </label>
-    ) : (
-      <DsField label={label} hint={hint} className={className}>
-        {control}
-      </DsField>
-    );
+  const field = (
+    <DsField label={label} hint={hint} className={className}>
+      {control}
+    </DsField>
+  );
   if (!aside) return field;
   // TODO(egdev-design-system#682): FieldMessage.children is `string` in 0.15.0, so rich secondary
   // text (code, links, the reset button) stays in this own-class small with the description treatment.
@@ -96,9 +82,6 @@ export function Field({
     </div>
   );
 }
-
-/** Estilo de la pista de un range del DS (--v = parte rellena). */
-export const rangeFill = (v: number, min: number, max: number) => ({ '--v': `${((v - min) / (max - min)) * 100}%` }) as CSSProperties;
 
 export function Link({ href, children }: { href: string; children: ReactNode }) {
   return (
