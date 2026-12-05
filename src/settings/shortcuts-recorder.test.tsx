@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // Flujo de grabación de «Atajos» con el `ShortcutRecorder` del DS (#338): el
-// botón «Cambiar» activa el botón de grabar del recorder (vía su `id`), una
-// combinación capturada llega a `onShortcuts` en el formato guardado de Quorb
-// («Ctrl+K»), Escape cancela sin tocar `onShortcuts` y «Quitar» deja el atajo
+// botón de grabar del recorder (localizado por su `id` público `q-rec-<id>`,
+// que recae en ese botón) arranca la grabación, una combinación capturada
+// llega a `onShortcuts` en el formato guardado de Quorb («Ctrl+K»), Escape
+// cancela sin tocar `onShortcuts` y el «Quitar» del recorder deja el atajo
 // vacío. La conversión { modifiers, key } ↔ «Ctrl+K» se cubre en
 // src/lib/shortcuts.test.ts; aquí se prueba solo el cableado del componente.
 import { act } from 'react';
@@ -53,12 +54,12 @@ const buttonByText = (scope: ParentNode, text: string): HTMLButtonElement => {
 };
 
 describe('ShortcutsSection + ShortcutRecorder (jsdom)', () => {
-  it('«Cambiar» activa la grabación y una combinación llega a onShortcuts como «Ctrl+K»', () => {
+  it('el botón de grabar (id público) inicia la grabación y una combinación llega a onShortcuts como «Ctrl+K»', () => {
     const calls: Partial<ShortcutsConfig>[] = [];
     render((patch) => calls.push(patch));
     const recordBtn = document.getElementById('q-rec-toggle');
     if (!recordBtn) throw new Error('falta el botón de grabar del recorder');
-    click(buttonByText(container, 'Cambiar'));
+    click(recordBtn);
     keydown(recordBtn, { key: 'k', code: 'KeyK', ctrlKey: true });
     expect(calls).toEqual([{ toggle: 'Ctrl+K' }]);
   });
@@ -77,9 +78,12 @@ describe('ShortcutsSection + ShortcutRecorder (jsdom)', () => {
   it('el botón de limpiar del recorder deja el atajo vacío', () => {
     const calls: Partial<ShortcutsConfig>[] = [];
     render((patch) => calls.push(patch));
-    const recorder = container.querySelector('.eg-shortcut-recorder');
-    if (!recorder) throw new Error('no se renderizó el ShortcutRecorder');
-    click(buttonByText(recorder, 'Quitar'));
+    // Localiza el recorder por su id público (en el botón de grabar) y su fila
+    // de la tabla, sin tocar markup interno del DS.
+    const recordBtn = document.getElementById('q-rec-toggle');
+    const row = recordBtn?.closest('tr');
+    if (!row) throw new Error('no se renderizó el ShortcutRecorder');
+    click(buttonByText(row, 'Quitar'));
     expect(calls).toEqual([{ toggle: '' }]);
   });
 });

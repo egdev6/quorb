@@ -147,7 +147,6 @@ export const en = {
       tableCaption: 'Keyboard shortcuts',
       colAction: 'Action',
       colShortcut: 'Shortcut',
-      colActions: 'Actions',
       toggleStrip: 'Show or hide the strip',
       openPeak: 'Open the most loaded',
       refreshNow: 'Refresh now',
@@ -157,7 +156,6 @@ export const en = {
       canceled: 'Recording canceled.',
       captured: 'Shortcut captured.',
       none: 'No shortcut',
-      change: 'Change',
       hint: 'Press “Record shortcut” and type the combination. They apply when you save.',
     },
     updates: {

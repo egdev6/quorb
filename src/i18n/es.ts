@@ -152,7 +152,6 @@ export const es = {
       tableCaption: 'Atajos de teclado',
       colAction: 'Acción',
       colShortcut: 'Atajo',
-      colActions: 'Acciones',
       toggleStrip: 'Mostrar u ocultar la tira',
       openPeak: 'Abrir el más cargado',
       refreshNow: 'Actualizar ahora',
@@ -162,7 +161,6 @@ export const es = {
       canceled: 'Grabación cancelada.',
       captured: 'Atajo capturado.',
       none: 'Sin atajo',
-      change: 'Cambiar',
       hint: 'Pulsa «Grabar atajo» y teclea la combinación. Se aplican al guardar.',
     },
     updates: {

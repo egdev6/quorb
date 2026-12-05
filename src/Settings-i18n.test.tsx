@@ -256,13 +256,11 @@ describe('ShortcutsSection (SSR, i18n)', () => {
       'Atajos de teclado',
       'Acción',
       'Atajo',
-      'Acciones',
       'Mostrar u ocultar la tira',
       'Abrir el más cargado',
       'Actualizar ahora',
       'Grabar atajo',
       'Sin atajo',
-      'Cambiar',
       'Quitar',
       'Pulsa «Grabar atajo» y teclea la combinación. Se aplican al guardar.',
     ]) {
@@ -279,13 +277,11 @@ describe('ShortcutsSection (SSR, i18n)', () => {
       'Keyboard shortcuts',
       'Action',
       'Shortcut',
-      'Actions',
       'Show or hide the strip',
       'Open the most loaded',
       'Refresh now',
       'Record shortcut',
       'No shortcut',
-      'Change',
       'Remove',
       'Press “Record shortcut” and type the combination. They apply when you save.',
     ]) {
@@ -307,6 +303,8 @@ describe('ShortcutsSection (SSR, i18n)', () => {
     ]) {
       expect(html, `sobra «${text}» en en`).not.toContain(text);
     }
+    // La columna de acciones ya no existe: «Acciones» tampoco debe quedar.
+    expect(html).not.toContain('Acciones');
   });
 });
 

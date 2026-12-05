@@ -1,4 +1,4 @@
-import { Button, FieldMessage, Notice, ShortcutRecorder, Table, type ShortcutModifier, type TableColumn, type TableRow } from '@egdev/ui';
+import { FieldMessage, Notice, ShortcutRecorder, Table, type ShortcutModifier, type TableColumn, type TableRow } from '@egdev/ui';
 import { t } from '../i18n';
 import { comboToRecorder, isMacLike, recorderToCombo } from '../lib/shortcuts';
 import type { Locale, ShortcutsConfig } from '../lib/types';
@@ -18,7 +18,8 @@ const MAC_MOD_LABELS: Record<ShortcutModifier, string> = { ctrl: '⌃', alt: '�
 /** Celda de atajo: `ShortcutRecorder` del DS. La conversión al formato guardado
  *  («Ctrl+Alt+U») vive aquí, del lado de la app; el componente graba, valida,
  *  cancela con Esc o al perder el foco, y anuncia los cambios a lectores de
- *  pantalla. El `id` recae en el botón de grabar para que «Cambiar» lo active. */
+ *  pantalla. El recorder trae sus dos acciones (grabar y «Quitar»), así que la
+ *  tabla no añade columna de acciones; el `id` público recae en su botón de grabar. */
 export function ShortcutRow({ id, value, onChange, locale = 'es' }: { id: string; value: string; onChange: (v: string) => void; locale?: Locale }) {
   const mac = isMacLike();
   return (
@@ -84,31 +85,6 @@ export function ShortcutsSection({
       id: 'shortcut',
       header: t(locale, 'settings.shortcuts.colShortcut'),
       cell: (r) => <ShortcutRow id={r.id} value={r.value} onChange={r.onChange} locale={locale} />,
-    },
-    {
-      id: 'actions',
-      header: t(locale, 'settings.shortcuts.colActions'),
-      hideHeader: true,
-      format: 'actions',
-      cell: (r) => (
-        <>
-          <Button
-            variant="neutral"
-            size="sm"
-            onClick={() => {
-              // El id del ShortcutRecorder recae en su botón de grabar.
-              document.getElementById(`q-rec-${r.id}`)?.click();
-            }}
-          >
-            {t(locale, 'settings.shortcuts.change')}
-          </Button>
-          {r.value && (
-            <Button variant="neutral" size="sm" onClick={() => r.onChange('')}>
-              {t(locale, 'settings.common.remove')}
-            </Button>
-          )}
-        </>
-      ),
     },
   ];
   return (
