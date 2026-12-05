@@ -123,6 +123,25 @@ describe('AlertsSection email feedback (SSR, S22)', () => {
     }
   });
 
+  it('ties each email label to its own single <input type="email"> via for/id', () => {
+    for (const locale of ['es', 'en'] as const) {
+      const html = renderToStaticMarkup(
+        <AlertsSection locale={locale} alerts={{ ...alertsCfg, email: undefined }} onAlerts={noop} onPersist={async () => {}} onError={noop} />,
+      );
+      const inputs = [...html.matchAll(/<input[^>]*type="email"[^>]*>/g)].map((m) => m[0]);
+      expect(inputs, `dos inputs de email en ${locale}`).toHaveLength(2);
+      for (const input of inputs) {
+        const id = input.match(/id="([^"]+)"/)?.[1];
+        expect(id, `input sin id en ${locale}`).toBeTruthy();
+        // El label del campo apunta al mismo input (htmlFor + id del DS Field).
+        expect(html).toContain(`for="${id}"`);
+      }
+      // Remitente y destinatario son campos distintos: ids distintos.
+      const ids = inputs.map((input) => input.match(/id="([^"]+)"/)?.[1]);
+      expect(new Set(ids).size).toBe(2);
+    }
+  });
+
   it('shows a plain-language restart warning only on Linux, in both languages', () => {
     for (const userAgent of ['Mozilla/5.0 (X11; Linux x86_64)', 'Mozilla/5.0 (Macintosh; Intel Mac OS X)', 'Mozilla/5.0 (Windows NT 10.0)']) {
       vi.stubGlobal('navigator', { userAgent });

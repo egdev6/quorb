@@ -251,7 +251,12 @@ export function AlertsSection({
         </Rows>
         <div className="q-moment">
           <h3>{t(locale, 'settings.alerts.exceededTitle')}</h3>
-          <Field label={t(locale, 'settings.alerts.threshold')} readout={`${Math.round(alerts.threshold)} %`} hint={t(locale, 'settings.alerts.thresholdHint')}>
+          <Field
+            className="q-slider-row"
+            label={t(locale, 'settings.alerts.threshold')}
+            readout={`${Math.round(alerts.threshold)} %`}
+            hint={t(locale, 'settings.alerts.thresholdHint')}
+          >
             <Slider
               label={t(locale, 'settings.alerts.threshold')}
               min={50}
