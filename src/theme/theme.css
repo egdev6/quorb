@@ -65,6 +65,16 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
 /* .logo (styles.css) es un bloque a pantalla completa: dentro del Gauge vuelve a ser el hueco central del DS. */
 .eg-gauge__logo, .eg-gauge__logo.logo { position: absolute; inset: 28%; width: auto; height: auto; border-radius: 0; background: none; overflow: visible; }
 .q-card__logo.logo, .q-provider__logo.logo { background: none; border-radius: 0; overflow: visible; }
+/* Logo de la vista previa de Apariencia (GaugeGroup compacto): 44 % del orbe con 1, 2 o 3 anillos, como el
+   del widget, sin pasar del hueco central. Es nuestro contenido de `center`, no una pieza del DS. */
+.q-preview-logo.logo {
+  width: calc(var(--q-preview-size) * 0.44); height: calc(var(--q-preview-size) * 0.44); max-width: 100%; max-height: 100%;
+  border-radius: 0; background: none; overflow: visible;
+}
+.q-preview-logo .logo__art, .q-preview-logo .logo__svg { width: 100%; height: 100%; }
+.q-preview-logo .logo__svg svg { height: 100%; }
+.q-preview-logo .logo__art:has(.logo__tag) .logo__svg { height: 72%; }
+.q-preview-logo .logo__mono { font-size: calc(var(--q-preview-size) * 0.26); }
 .eg-gauge__logo .logo__art { width: 100%; height: 100%; }
 .eg-gauge__logo .logo__svg { width: 100%; height: 100%; }
 .eg-gauge__logo .logo__svg svg { height: 100%; }
