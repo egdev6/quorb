@@ -363,7 +363,7 @@ test('workflow adoption pins the reviewed integrated baseline and keeps target e
   assert.equal(active.replace(/\r\n/g, '\n'), source.replace(/\r\n/g, '\n'), 'active workflow must match the reviewed source');
   for (const eol of ['\n', '\r\n']) {
     const workflow = source.replace(/\r?\n/g, eol);
-    assert.match(workflow, /^  TRUSTED_BASELINE: 85074a4984045555f1c4ac984a73be6c8f170dd5$/m);
+    assert.match(workflow, /^  TRUSTED_BASELINE: 78486647c8558215a5ff7ac06940b6a9df8f00ce$/m);
     assert.match(workflow, /ref: \$\{\{ env\.TRUSTED_BASELINE \}\}/);
     assert.match(workflow, /ref: \$\{\{ env\.TARGET_COMMIT \}\}/);
     assert.match(workflow, /node trusted\/scripts\/security\/code-safety\.mjs scan/);

@@ -1,4 +1,4 @@
-<!-- Generated from EGDEV design system bbccac2; regenerate: `egdev-system-md --write`. -->
+<!-- Generated from EGDEV design system 439fc7d; regenerate: `egdev-system-md --write`. -->
 
 ## Composition guide
 
@@ -20,8 +20,8 @@ See Typography roles for source-derived font families and sizes; display heading
 Schema: 1.0.0 (schemaVersion)
 | Package | Version | Source |
 | --- | --- | --- |
-| @egdev/tokens | 0.12.0 | packages[] · packages/tokens/package.json |
-| @egdev/ui | 0.22.0 | packages[] · packages/ui/package.json |
+| @egdev/tokens | 0.13.0 | packages[] · packages/tokens/package.json |
+| @egdev/ui | 0.23.1 | packages[] · packages/ui/package.json |
 Re-run: `pnpm exec egdev-system-md --write`
 
 ## Typography roles
@@ -341,6 +341,7 @@ Keep level 1 as the solid card fallback; use the alpha fill only on approved con
 | --- | --- | --- | --- |
 | `--color-bg-canvas` | `var(--color-primitive-black)` | `var(--color-primitive-graphite-950)` | tokenScopes[] · packages/tokens/src/theme.css |
 | `--color-bg-pulso-chip` | `rgba(255, 255, 255, .04)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
+| `--color-bg-pulso-icon-button` | `rgba(255, 255, 255, .03)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--color-bg-pulso-photo-caption` | `rgba(0, 0, 0, .62)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--color-bg-pulso-search` | `rgba(255, 255, 255, .05)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--color-bg-pulso-topic` | `rgba(255, 255, 255, .03)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
@@ -382,6 +383,7 @@ Keep level 1 as the solid card fallback; use the alpha fill only on approved con
 | `--shadow-pulso-glow` | `0 0 34px color-mix(in srgb, var(--color-primitive-red-neon) 28%, transparent)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--shadow-pulso-tip-poster` | `0 20px 50px 0 rgba(0, 0, 0, .6)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--size-pulso-dock-list-min` | `230px` | No default | tokenScopes[] · packages/tokens/src/theme.css |
+| `--size-pulso-dock-row-min` | `41px` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--size-pulso-rail-poster` | `clamp(180px, calc((100svh - 400px) / 1.5), 280px)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--size-pulso-rail-poster-compact` | `min(240px, 70vw)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--size-pulso-rail-poster-desktop` | `clamp(150px, calc((100svh - 560px) / 1.5), 280px)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
@@ -422,6 +424,8 @@ Keep level 1 as the solid card fallback; use the alpha fill only on approved con
 | `--text-pulso-dock-name--line-height` | `22px` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--text-pulso-dock-number` | `18px` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--text-pulso-dock-number--letter-spacing` | `.06em` | No default | tokenScopes[] · packages/tokens/src/theme.css |
+| `--text-pulso-nav-link` | `15px` | No default | tokenScopes[] · packages/tokens/src/theme.css |
+| `--text-pulso-nav-link--font-weight` | `600` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--text-quote-display` | `clamp(48px, 6.2vw, 100px)` | `clamp(38.4px, 4.96vw, 80px)` | tokenScopes[] · packages/tokens/src/theme.css |
 | `--text-quote-pull` | `clamp(19px, 1.7vw, 23px)` | `clamp(15.2px, 1.36vw, 18.4px)` | tokenScopes[] · packages/tokens/src/theme.css |
 | `--text-title-display` | `clamp(64px, 9.6vw, 164px)` | `clamp(51.2px, 7.68vw, 131.2px)` | tokenScopes[] · packages/tokens/src/theme.css |
@@ -801,7 +805,11 @@ catalog[] · docs/catalog.json · @egdev/ui · organism · Popover
     - sectionNavLinkVariants base: gap-3 → --spacing-3
     - sectionNavLinkVariants base: min-h-14 →
     - sectionNavLinkVariants base: focus-visible:shadow-[var(--shadow-focus)] → --shadow-focus
+    - sectionNavLinkVariants base: [:root[data-eg-register=pulso]_&]:rounded-md → --radius-md
+    - sectionNavLinkVariants base: [:root[data-eg-register=pulso]_&]:px-3 → --spacing-3
+    - sectionNavLinkVariants base: [:root[data-eg-register=pulso]_&]:py-2 → --spacing-2
     - sectionNavLinkVariants base: forced-colors:[:root[data-eg-register=pulso]_&]:text-[color:LinkText] → unresolved
+    - sectionNavLinkVariants base: forced-colors:[:root[data-eg-register=pulso]_&]:aria-[current=location]:text-[color:LinkText] → unresolved
     - sectionNavListVariants base: m-0 → --spacing-0
     - sectionNavListVariants base: p-0 → --spacing-0
     - sectionNavNextVariants base: items-center →
@@ -829,8 +837,14 @@ catalog[] · docs/catalog.json · @egdev/ui · organism · Popover
     - sectionNavPillVariants base: [:root[data-eg-register=pulso]_&]:px-3 → --spacing-3
     - sectionNavPillVariants base: [@media(width<=520px)]:[:root[data-eg-register=pulso]_&]:px-2 → --spacing-2
     - sectionNavPillVariants base: [:root[data-eg-register=pulso]_.eg-section-nav_&]:shadow-[var(--shadow-pulso-dock-elevation)] → unresolved
-    - sectionNavPillVariants base: [@media_(not_(prefers-reduced-transparency:reduce))_and_(not_(forced-colors:active))]:[@supports_((backdrop-filter:blur(0px))_or_(-webkit-backdrop-filter:blur(0px)))]:[:root[data-eg-register=pulso][data-eg-pulso-glass=bounded]_.eg-section-nav_&]:shadow-[var(--shadow-pulso-dock-elevation),var(--shadow-glow-base)] → --shadow-glow-base, unresolved
-    - sectionNavPillVariants base: [@media_(not_(prefers-reduced-transparency:reduce))_and_(not_(forced-colors:active))]:[@supports_((backdrop-filter:blur(0px))_or_(-webkit-backdrop-filter:blur(0px)))]:[:root[data-eg-register=pulso][data-eg-pulso-glass=bounded]_.eg-section-nav_&]:[&:is(:hover,:has(>_[data-state=open]))]:shadow-[var(--shadow-pulso-dock-elevation),var(--shadow-glow-active)] → --shadow-glow-active, unresolved
+    - sectionNavPillVariants base: [@supports_((backdrop-filter:blur(0px))_or_(-webkit-backdrop-filter:blur(0px)))]:[:root[data-eg-register=pulso][data-eg-pulso-glass=bounded]_.eg-section-nav_&]:shadow-[var(--shadow-pulso-dock-elevation),var(--shadow-glow-base)] → --shadow-glow-base, unresolved
+    - sectionNavPillVariants base: [@media(prefers-reduced-transparency:reduce)]:[@supports_((backdrop-filter:blur(0px))_or_(-webkit-backdrop-filter:blur(0px)))]:[:root[data-eg-register=pulso][data-eg-pulso-glass=bounded]_.eg-section-nav_&]:shadow-[var(--shadow-pulso-dock-elevation)] → unresolved
+    - sectionNavPillVariants base: forced-colors:[@supports_((backdrop-filter:blur(0px))_or_(-webkit-backdrop-filter:blur(0px)))]:[:root[data-eg-register=pulso][data-eg-pulso-glass=bounded]_.eg-section-nav_&]:shadow-none → unresolved
+    - sectionNavPillVariants base: forced-colors:[@media(prefers-reduced-transparency:reduce)]:[@supports_((backdrop-filter:blur(0px))_or_(-webkit-backdrop-filter:blur(0px)))]:[:root[data-eg-register=pulso][data-eg-pulso-glass=bounded]_.eg-section-nav_&]:shadow-none → unresolved
+    - sectionNavPillVariants base: [@supports_((backdrop-filter:blur(0px))_or_(-webkit-backdrop-filter:blur(0px)))]:[:root[data-eg-register=pulso][data-eg-pulso-glass=bounded]_.eg-section-nav_&]:[&:is(:hover,:has(>_[data-state=open]))]:shadow-[var(--shadow-pulso-dock-elevation),var(--shadow-glow-active)] → --shadow-glow-active, unresolved
+    - sectionNavPillVariants base: [@media(prefers-reduced-transparency:reduce)]:[@supports_((backdrop-filter:blur(0px))_or_(-webkit-backdrop-filter:blur(0px)))]:[:root[data-eg-register=pulso][data-eg-pulso-glass=bounded]_.eg-section-nav_&]:[&:is(:hover,:has(>_[data-state=open]))]:shadow-[var(--shadow-pulso-dock-elevation)] → unresolved
+    - sectionNavPillVariants base: forced-colors:[@supports_((backdrop-filter:blur(0px))_or_(-webkit-backdrop-filter:blur(0px)))]:[:root[data-eg-register=pulso][data-eg-pulso-glass=bounded]_.eg-section-nav_&]:[&:is(:hover,:has(>_[data-state=open]))]:shadow-none → unresolved
+    - sectionNavPillVariants base: forced-colors:[@media(prefers-reduced-transparency:reduce)]:[@supports_((backdrop-filter:blur(0px))_or_(-webkit-backdrop-filter:blur(0px)))]:[:root[data-eg-register=pulso][data-eg-pulso-glass=bounded]_.eg-section-nav_&]:[&:is(:hover,:has(>_[data-state=open]))]:shadow-none → unresolved
     - sectionNavPillVariants base: forced-colors:[:root[data-eg-register=pulso]_.eg-section-nav_&]:text-[color:CanvasText] → unresolved
     - sectionNavPillVariants base: forced-colors:[:root[data-eg-register=pulso]_.eg-section-nav_&]:shadow-none → unresolved
     - sectionNavProgressClipVariants base: [:root[data-eg-register=pulso]_&]:rounded-[inherit] → unresolved
@@ -890,15 +904,14 @@ catalog[] · docs/catalog.json · @egdev/ui · organism · Popover
     - Layout packages/ui/src/organisms/section-nav/useSectionNav.ts: sectionNavFallbackVariants() → unresolved
     - Layout source: `cn(sectionNavGrafitoDetailVariants())` · packages/ui/src/organisms/section-nav/useSectionNav.ts
     - Layout packages/ui/src/organisms/section-nav/useSectionNav.ts: sectionNavGrafitoDetailVariants() → unresolved
-    - Layout source: `cn(sectionNavNumberVariants(), sectionNavRowNumberVariants())` · packages/ui/src/organisms/section-nav/useSectionNav.ts
+    - Layout source: `cn(sectionNavNumberVariants())` · packages/ui/src/organisms/section-nav/useSectionNav.ts
     - Layout packages/ui/src/organisms/section-nav/useSectionNav.ts: sectionNavNumberVariants() → unresolved
-    - Layout packages/ui/src/organisms/section-nav/useSectionNav.ts: sectionNavRowNumberVariants() → unresolved
     - Layout source: `cn(sectionNavLabelVariants(), sectionNavRowNameVariants())` · packages/ui/src/organisms/section-nav/useSectionNav.ts
     - Layout packages/ui/src/organisms/section-nav/useSectionNav.ts: sectionNavLabelVariants() → unresolved
     - Layout packages/ui/src/organisms/section-nav/useSectionNav.ts: sectionNavRowNameVariants() → unresolved
     - Layout source: `cn(sectionNavProgressClipVariants())` · packages/ui/src/organisms/section-nav/useSectionNav.ts
     - Layout packages/ui/src/organisms/section-nav/useSectionNav.ts: sectionNavProgressClipVariants() → unresolved
-    - Layout source: `{nav.items.length > 0 && ( <Popover open={nav.popoverOpen} onOpenChange={nav.requestOpen}> <Surface tone='overlay' padding='none' radius='full' className={nav.pillClass}> <PopoverTrigger aria-label={nav.disclosureLabel} className={nav.triggerClass}> {nav.current ? ( <> <span className={nav.numberClass}>{nav.currentNumber}</span>{' '} <span aria-hidden='true' className={nav.separatorClass} /> <span key={nav.current.id} className={nav.labelClass}> {nav.current.label} </span> </> ) : ( <span className={nav.fallbackClass}>{nav.disclosureLabel}</span> )} <Icon name='chevron-down' className={nav.grafitoDetailClass} /> </PopoverTrigger> {nav.next && ( <a href={nav.next.href} aria-label={nav.nextLabel} className={nav.nextClass} onClick={nav.onNextClick} onAuxClick={nav.onNextAuxClick} > <Icon name='arrow-down' className={nav.arrowClass} /> </a> )} <div className={nav.progressClipClass}> <ProgressBar value={nav.value} size='sm' edge={true} /> </div> </Surface> <PopoverContent label={nav.label} side='top' align='end' className={nav.panelClass} onCloseAutoFocus={nav.onCloseAutoFocus} > <ol className={nav.listClass}> {nav.rows.map((row) => ( <li key={row.item.id}> <a href={row.item.href} className={nav.linkClass} aria-current={row.current} onClick={row.onClick} onAuxClick={row.onAuxClick} > <Pixel state={row.state} className={nav.grafitoDetailClass} /> <span className={nav.rowNumberClass}>{row.number}</span>{' '} <span className={nav.rowNameClass}>{row.item.label}</span> </a> </li> ))} </ol> </PopoverContent> </Popover> )}` · packages/ui/src/organisms/section-nav/SectionNav.tsx
+    - Layout source: `{nav.items.length > 0 && ( <Popover open={nav.popoverOpen} onOpenChange={nav.requestOpen}> <Surface tone='overlay' padding='none' radius='full' className={nav.pillClass}> <PopoverTrigger aria-label={nav.disclosureLabel} className={nav.triggerClass}> {nav.current ? ( <> <span className={nav.numberClass}>{nav.currentNumber}</span>{' '} <span aria-hidden='true' className={nav.separatorClass} /> <span key={nav.current.id} className={nav.labelClass}> {nav.current.label} </span> </> ) : ( <span className={nav.fallbackClass}>{nav.disclosureLabel}</span> )} <Icon name='chevron-down' className={nav.grafitoDetailClass} /> </PopoverTrigger> {nav.next && ( <a href={nav.next.href} aria-label={nav.nextLabel} className={nav.nextClass} onClick={nav.onNextClick} onAuxClick={nav.onNextAuxClick} > <Icon name='arrow-down' className={nav.arrowClass} /> </a> )} <div className={nav.progressClipClass}> <ProgressBar value={nav.value} size='sm' edge={true} /> </div> </Surface> <PopoverContent label={nav.label} side='top' align='end' className={nav.panelClass} onCloseAutoFocus={nav.onCloseAutoFocus} > <ol className={nav.listClass}> {nav.rows.map((row) => ( <li key={row.item.id}> <a href={row.item.href} className={nav.linkClass} aria-current={row.current} onClick={row.onClick} onAuxClick={row.onAuxClick} > <Pixel state={row.state} /> <span className={nav.rowNumberClass}>{row.number}</span>{' '} <span className={nav.rowNameClass}>{row.item.label}</span> </a> </li> ))} </ol> </PopoverContent> </Popover> )}` · packages/ui/src/organisms/section-nav/SectionNav.tsx
     - Layout source: `className={nav.pillClass}` · packages/ui/src/organisms/section-nav/SectionNav.tsx
     - Layout packages/ui/src/organisms/section-nav/SectionNav.tsx: nav.pillClass → unresolved
     - Layout source: `className={nav.triggerClass}` · packages/ui/src/organisms/section-nav/SectionNav.tsx
@@ -929,11 +942,9 @@ catalog[] · docs/catalog.json · @egdev/ui · organism · Popover
     - Layout packages/ui/src/organisms/section-nav/SectionNav.tsx: nav.panelClass → unresolved
     - Layout source: `className={nav.listClass}` · packages/ui/src/organisms/section-nav/SectionNav.tsx
     - Layout packages/ui/src/organisms/section-nav/SectionNav.tsx: nav.listClass → unresolved
-    - Layout source: `{nav.rows.map((row) => ( <li key={row.item.id}> <a href={row.item.href} className={nav.linkClass} aria-current={row.current} onClick={row.onClick} onAuxClick={row.onAuxClick} > <Pixel state={row.state} className={nav.grafitoDetailClass} /> <span className={nav.rowNumberClass}>{row.number}</span>{' '} <span className={nav.rowNameClass}>{row.item.label}</span> </a> </li> ))}` · packages/ui/src/organisms/section-nav/SectionNav.tsx
+    - Layout source: `{nav.rows.map((row) => ( <li key={row.item.id}> <a href={row.item.href} className={nav.linkClass} aria-current={row.current} onClick={row.onClick} onAuxClick={row.onAuxClick} > <Pixel state={row.state} /> <span className={nav.rowNumberClass}>{row.number}</span>{' '} <span className={nav.rowNameClass}>{row.item.label}</span> </a> </li> ))}` · packages/ui/src/organisms/section-nav/SectionNav.tsx
     - Layout source: `className={nav.linkClass}` · packages/ui/src/organisms/section-nav/SectionNav.tsx
     - Layout packages/ui/src/organisms/section-nav/SectionNav.tsx: nav.linkClass → unresolved
-    - Layout source: `className={nav.grafitoDetailClass}` · packages/ui/src/organisms/section-nav/SectionNav.tsx
-    - Layout packages/ui/src/organisms/section-nav/SectionNav.tsx: nav.grafitoDetailClass → unresolved
     - Layout source: `className={nav.rowNumberClass}` · packages/ui/src/organisms/section-nav/SectionNav.tsx
     - Layout packages/ui/src/organisms/section-nav/SectionNav.tsx: nav.rowNumberClass → unresolved
     - Layout source: `{row.number}` · packages/ui/src/organisms/section-nav/SectionNav.tsx
@@ -1023,6 +1034,8 @@ catalog[] · docs/catalog.json · @egdev/ui · organism · Dialog (opt-in sheet)
     - topBarLinkVariants base: font-sans → --font-sans
     - topBarLinkVariants base: text-body-large → --text-body-large
     - topBarLinkVariants base: aria-[current=page]:font-[var(--text-label-default--font-weight)] → --text-label-default--font-weight
+    - topBarLinkVariants base: [:root[data-eg-register=pulso]_&]:text-[length:var(--text-pulso-nav-link)] → unresolved
+    - topBarLinkVariants base: [:root[data-eg-register=pulso]_&]:[font-weight:var(--text-pulso-nav-link--font-weight)] → unresolved
     - topBarLinkVariants base: forced-colors:[:root[data-eg-register=pulso]_&]:text-[color:LinkText] → unresolved
     - topBarListVariants base: gap-8 → --spacing-8
     - topBarListVariants base: p-0 → --spacing-0
@@ -2139,8 +2152,10 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · Slot
     - buttonVariants size=sm: text-label-default → --text-label-default
     - buttonVariants size=sm: [font-weight:var(--text-cta-label--font-weight)] → --text-cta-label--font-weight
     - buttonVariants labelWrap=true: text-center → unresolved
-    - pulsoCtaVariants variant=primary: [@media_(not_(prefers-reduced-transparency:reduce))_and_(not_(forced-colors:active))]:[:root[data-eg-register=pulso]_&]:[&:not([aria-disabled=true]):not(:disabled):not(:active):not(:focus-visible)]:hover:[box-shadow:var(--shadow-cta-hover)] → --shadow-cta-hover
-    - pulsoCtaVariants variant=secondary: [@media_(not_(prefers-reduced-transparency:reduce))_and_(not_(forced-colors:active))]:[@supports_((backdrop-filter:blur(0px))_or_(-webkit-backdrop-filter:blur(0px)))]:[:root[data-eg-register=pulso]_&:is([data-eg-pulso-glass=bounded],[data-eg-pulso-glass=bounded]_*)]:[&:not([aria-disabled=true]):not(:disabled):not(:active):not(:focus-visible)]:hover:[box-shadow:var(--shadow-glow-base)] → --shadow-glow-base
+    - pulsoCtaVariants variant=primary: [:root[data-eg-register=pulso]_&]:[&:not([aria-disabled=true]):not(:disabled):not(:active):not(:focus-visible)]:hover:[box-shadow:var(--shadow-cta-hover)] → --shadow-cta-hover
+    - pulsoCtaVariants variant=primary: [@media(prefers-reduced-transparency:reduce),(forced-colors:active)]:[:root[data-eg-register=pulso]_&]:[&:not([aria-disabled=true]):not(:disabled):not(:active):not(:focus-visible)]:hover:[box-shadow:none] → unresolved
+    - pulsoCtaVariants variant=secondary: [@supports_((backdrop-filter:blur(0px))_or_(-webkit-backdrop-filter:blur(0px)))]:[:root[data-eg-register=pulso]_&:is([data-eg-pulso-glass=bounded],[data-eg-pulso-glass=bounded]_*)]:[&:not([aria-disabled=true]):not(:disabled):not(:active):not(:focus-visible)]:hover:[box-shadow:var(--shadow-glow-base)] → --shadow-glow-base
+    - pulsoCtaVariants variant=secondary: [@media(prefers-reduced-transparency:reduce),(forced-colors:active)]:[@supports_((backdrop-filter:blur(0px))_or_(-webkit-backdrop-filter:blur(0px)))]:[:root[data-eg-register=pulso]_&:is([data-eg-pulso-glass=bounded],[data-eg-pulso-glass=bounded]_*)]:[&:not([aria-disabled=true]):not(:disabled):not(:active):not(:focus-visible)]:hover:[box-shadow:none] → unresolved
     - pulsoCtaVariants {"variant":"['primary', 'secondary']"}: [:root[data-eg-register=pulso]_&]:[box-shadow:none] → unresolved
     - pulsoCtaVariants {"variant":"['primary', 'secondary']"}: [:root[data-eg-register=pulso]_&]:[&:is(:hover,:active):not([aria-disabled=true]):not(:focus-visible)]:[box-shadow:none] → unresolved
     - pulsoCtaVariants {"variant":"['primary', 'secondary']"}: [:root[data-eg-register=pulso]_&]:focus-visible:[box-shadow:var(--shadow-focus)] → --shadow-focus
@@ -2337,12 +2352,15 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · Slot + AccessibleIcon
     - iconButtonVariants variant=secondary: shadow-[var(--shadow-edge-strong),var(--shadow-elev-1)] → --shadow-edge-strong, --shadow-elev-1
     - iconButtonVariants variant=secondary: [&:not([data-disabled]):hover:not(:focus-visible):not(:active)]:shadow-[var(--shadow-edge-strong),var(--shadow-elev-1),var(--shadow-glow-base)] → --shadow-edge-strong, --shadow-elev-1, --shadow-glow-base
     - iconButtonVariants variant=secondary: [&:not([data-disabled]):active:not(:focus-visible)]:shadow-btn-pressed → --shadow-btn-pressed
+    - iconButtonVariants {"variant":"outline"}: [:root[data-eg-register=pulso]_&]:[box-shadow:none] → unresolved
+    - iconButtonVariants {"variant":"outline"}: [:root[data-eg-register=pulso]_&]:focus-visible:[box-shadow:var(--shadow-focus)] → --shadow-focus
+    - iconButtonVariants {"variant":"outline"}: [:root[data-eg-register=pulso]_&:not([data-disabled]):hover:not(:focus-visible):not(:active)]:[box-shadow:none] → unresolved
   - asChild: boolean; Apply the control to one child through Radix Slot. Supply one empty anchor/router host that spreads props and forwards refs. The host must provide an unclipped positioning context, no competing ::after, overlay or stacking conflict, and no ancestor scaling. IconButton inserts its icon and hidden name. (components[] · packages/ui/src/atoms/icon-button/types.ts)
   - children: ReactElement<unknown, string \| JSXElementConstructor<any>>; Single host element when asChild is true; not visible label content. Omitted in native mode. (components[] · packages/ui/src/atoms/icon-button/types.ts)
   - icon: ReactElement<unknown, string \| JSXElementConstructor<any>>; One decorative Icon (without its own label) or SVG element, hidden from assistive technology. (components[] · packages/ui/src/atoms/icon-button/types.ts)
   - label: string; Clear, non-empty accessible name rendered as Radix visually hidden text, not aria-label. (components[] · packages/ui/src/atoms/icon-button/types.ts)
   - size: enum; Visible square: sm 25.6px, md 32px, lg 38.4px; glyph: sm 12.8px, otherwise 16px. Enabled controls have a centered 44.8px invisible square under default tokens for all pointers. Reserve an unclipped visible gap at least one spacing token above the sum of adjacent target outsets. Under default tokens use gap-7 for sm/sm, gap-6 for sm/md, gap-5 for sm/lg or md/md, gap-4 for md/lg and gap-3 for lg/lg. Local token overrides and ancestor transforms may reduce targets. ButtonGroup and Tabs scroll controls deliberately disable the extension. (components[] · packages/ui/src/atoms/icon-button/types.ts)
-  - variant: enum; Visual treatment. Outline is the round treatment; it is the web social-row treatment used at lg. Every other treatment uses radius-md. Secondary alone retains the approved alpha-red-15 pressed background. (components[] · packages/ui/src/atoms/icon-button/types.ts)
+  - variant: enum; Visual treatment. Outline is the round treatment; it is the web social-row treatment used at lg. Every other treatment uses radius-md. Secondary alone retains the approved alpha-red-15 pressed background. In the Pulso register outline is flat: a white line, no sheen or shadow, and a translucent fill inside bounded glass (near-black elsewhere); hover takes a red line and, inside bounded glass, a red tint. (components[] · packages/ui/src/atoms/icon-button/types.ts)
 ### Indicator
 catalog[] · docs/catalog.json · @egdev/ui · atom · —
 - Indicator (components[] · packages/ui/src/atoms/indicator/types.ts)
@@ -2451,7 +2469,8 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · AspectRatio
     - photoFrameLabelVariants placement=overlay: px-3 → --spacing-3
     - photoFrameLabelVariants placement=overlay: py-1.5 → --spacing
     - photoFrameLabelVariants placement=overlay: [:root[data-eg-register=pulso]_&]:gap-2.5 → --spacing
-    - photoFrameLabelVariants placement=overlay: [@media_not_(forced-colors:active)]:[@media_not_(prefers-reduced-transparency:reduce)]:[@supports(background-color:rgba(0,0,0,.62))]:[:root[data-eg-register=pulso]_&]:shadow-none → unresolved
+    - photoFrameLabelVariants placement=overlay: [@supports(background-color:rgba(0,0,0,.62))]:[:root[data-eg-register=pulso]_&]:shadow-none → unresolved
+    - photoFrameLabelVariants placement=overlay: [@media(prefers-reduced-transparency:reduce),(forced-colors:active)]:[@supports(background-color:rgba(0,0,0,.62))]:[:root[data-eg-register=pulso]_&]:shadow-edge → --shadow-edge
     - photoFrameLabelVariants placement=overlay: forced-colors:[:root[data-eg-register=pulso]_&]:text-[color:CanvasText] → unresolved
     - photoFrameMediaVariants variant=accented: after:rounded-[inherit] → unresolved
     - photoFrameMediaVariants variant=accented: after:[box-shadow:var(--shadow-pulso-glow,none)] → unresolved

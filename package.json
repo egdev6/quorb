@@ -27,8 +27,8 @@
     "ds:report": "node scripts/ds-adoption-report.mjs"
   },
   "dependencies": {
-    "@egdev/tokens": "file:./vendor/egdev/egdev-tokens-0.12.0-bbccac2.tgz",
-    "@egdev/ui": "file:./vendor/egdev/egdev-ui-0.22.0-bbccac2.tgz",
+    "@egdev/tokens": "file:./vendor/egdev/egdev-tokens-0.13.0-439fc7d.tgz",
+    "@egdev/ui": "file:./vendor/egdev/egdev-ui-0.23.1-439fc7d.tgz",
     "@tauri-apps/api": "^2.8.0",
     "@tauri-apps/plugin-autostart": "^2.5.0",
     "@tauri-apps/plugin-dialog": "^2.4.0",
@@ -41,9 +41,9 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
-    "@egdev/cli": "file:./vendor/egdev/egdev-cli-0.9.0-bbccac2.tgz",
-    "@egdev/mcp": "file:./vendor/egdev/egdev-mcp-0.4.28-bbccac2.tgz",
-    "@egdev/system": "file:./vendor/egdev/egdev-system-0.25.0-bbccac2.tgz",
+    "@egdev/cli": "file:./vendor/egdev/egdev-cli-0.11.0-439fc7d.tgz",
+    "@egdev/mcp": "file:./vendor/egdev/egdev-mcp-0.5.0-439fc7d.tgz",
+    "@egdev/system": "file:./vendor/egdev/egdev-system-0.26.1-439fc7d.tgz",
     "@tauri-apps/cli": "^2.8.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
