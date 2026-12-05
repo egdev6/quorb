@@ -153,4 +153,23 @@ describe('LocalePicker (DOM): locale switching', () => {
     expect(chooseLocale).toHaveBeenCalledTimes(1);
     expect(chooseLocale).toHaveBeenCalledWith(locale);
   });
+
+  it('disables both options while the choice is being saved', async () => {
+    chooseLocale.mockReturnValue(new Promise<void>(() => {}));
+    const picker = renderPicker();
+    const [spanish, english] = [...picker.querySelectorAll('button')];
+
+    await act(async () => {
+      spanish.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await Promise.resolve();
+    });
+
+    expect(spanish.disabled).toBe(true);
+    expect(english.disabled).toBe(true);
+    await act(async () => {
+      english.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(chooseLocale).toHaveBeenCalledTimes(1);
+  });
 });
