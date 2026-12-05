@@ -1,4 +1,4 @@
-import { Button, FieldMessage, Input, Select, type SelectOption } from '@egdev/ui';
+import { Button, FieldMessage, Input, Select, Tabs, type SelectOption } from '@egdev/ui';
 import { t } from '../../i18n';
 import { SESSION_DIR, defaultSessionDir, secretKey } from '../../lib/accounts';
 import { useAppName } from '../../lib/app-identity';
@@ -361,15 +361,21 @@ export function AccountsBar({
 }) {
   return (
     <div className="q-accounts">
-      {/* TODO(quorb#356): Tabs del DS exige `content` por pestaña; migrar aquí requiere
-          reestructurar el editor de cuentas en el panel de Settings.tsx (quorb#356). */}
-      <div className="eg-tabs eg-tabs--sm" role="tablist" aria-label={t(locale, 'settings.providers.accountsAria')}>
-        {[{ id: tab as string, label: t(locale, 'settings.providers.mainAccount') }, ...accounts].map((a) => (
-          <button key={a.id} type="button" role="tab" className="eg-tabs__item" aria-selected={selectedId === a.id} onClick={() => onSelect(a.id)}>
-            {a.label}
-          </button>
-        ))}
-      </div>
+      {/* Tabs del DS en modo selector: el editor de la cuenta seleccionada vive en el
+          drawer de Settings.tsx, así que los paneles quedan vacíos (content: null) y la
+          selección se controla con value/onValueChange. Radix marca la pestaña activa con
+          aria-selected y gestiona foco y flechas. */}
+      <Tabs
+        label={t(locale, 'settings.providers.accountsAria')}
+        size="sm"
+        value={selectedId}
+        onValueChange={onSelect}
+        items={[{ id: tab as string, label: t(locale, 'settings.providers.mainAccount') }, ...accounts].map((a) => ({
+          value: a.id,
+          label: a.label,
+          content: null,
+        }))}
+      />
       {tab === 'nine_router' ? (
         <FieldMessage>{t(locale, 'settings.providers.nineRouterAuto')}</FieldMessage>
       ) : (
