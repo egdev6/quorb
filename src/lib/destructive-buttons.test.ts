@@ -97,7 +97,8 @@ describe('destructive button variants', () => {
     const resets = [...settings].filter(([label]) => label.startsWith('Restablecer'));
     expect(resets).toHaveLength(2);
     // Other “Quitar” actions just clear a shortcut/media selection, not stored secrets.
-    expect(settings.get('Quitar')).toHaveLength(2);
+    // (The shortcut recorder's clear is a `messages.clear` prop, not a JSX button.)
+    expect(settings.get('Quitar')).toHaveLength(1);
     const controls = [settings.get('Cerrar'), settings.get('Quitar'), ...resets.map(([, value]) => value)];
     for (const classes of controls.flat()) {
       expect(classes?.split(/\s+/)).not.toContain('eg-btn--destructive');
