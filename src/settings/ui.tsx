@@ -1,5 +1,5 @@
 import { cloneElement, createContext, useContext, useId, useState, type ReactElement, type ReactNode } from 'react';
-import { Button, Field as DsField, Input, Link as DsLink, SectionPanel, Switch } from '@egdev/ui';
+import { Button, Field as DsField, Input, Link as DsLink, SectionPanel, Switch, Text } from '@egdev/ui';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { t } from '../i18n';
 import { api } from '../lib/api';
@@ -12,11 +12,11 @@ export const InDrawer = createContext(false);
 export function Section({ title, kicker, id, children }: { title: string; kicker?: string; id?: string; children: ReactNode }) {
   const inDrawer = useContext(InDrawer);
   if (inDrawer) {
-    // TODO(quorb#355): the drawer kicker keeps the hand-written DS eyebrow class because SectionPanel
-    // is a card and the drawer already renders its own header. Migrate in quorb#355 and drop this markup.
+    // SectionPanel is a card and the drawer already renders its own header, so the kicker
+    // is composed from the DS Text primitive instead of the panel's eyebrow.
     return (
       <div className="q-drawer__section" id={id}>
-        {kicker && <p className="eg-eyebrow">{kicker}</p>}
+        {kicker && <Text variant="eyebrow">{kicker}</Text>}
         {children}
       </div>
     );
