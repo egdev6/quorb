@@ -4,8 +4,10 @@
 // en español tal y como están hoy en el código y en inglés tras la migración.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { t } from './i18n';
 import type { AlertsConfig, AppConfig, ShortcutsConfig } from './lib/types';
 import { AlertsSection, LanguageSection, LookSection, ProjectSection, SecretInput, ShortcutsSection, UpdatesSection } from './Settings';
+import { EFFECT_OPTIONS, MEDIA_SIZE_OPTIONS } from './settings/alerts';
 
 // `UpdatesSection` lee el modo real del updater (Tauri) en un efecto, que SSR no
 // ejecuta: se simula para poder renderizar sus dos ramas de forma determinista.
@@ -157,6 +159,26 @@ describe('LookSection (SSR, i18n)', () => {
 });
 
 describe('AlertsSection (SSR, i18n)', () => {
+  // Radix monta las opciones del Select solo al abrirlo, así que sus etiquetas
+  // no aparecen en el HTML SSR: se comprueban directamente las options que
+  // recibe el Select, traducidas en ambos idiomas.
+  it('passes translated Select options for effects and media size in es and en', () => {
+    for (const locale of ['es', 'en'] as const) {
+      expect(
+        EFFECT_OPTIONS.map((o) => t(locale, o.key)),
+        `effect options ${locale}`,
+      ).toEqual(
+        locale === 'es'
+          ? ['Confeti', 'Glow de peligro', 'Efecto propio (vídeo o imagen animada)', 'Ninguno']
+          : ['Confetti', 'Danger glow', 'Custom effect (video or animated image)', 'None'],
+      );
+      expect(
+        MEDIA_SIZE_OPTIONS.map((o) => t(locale, o.key)),
+        `media size options ${locale}`,
+      ).toEqual(locale === 'es' ? ['Pequeño', 'Mediano', 'Pantalla completa'] : ['Small', 'Medium', 'Full screen']);
+    }
+  });
+
   it('renders the Spanish literals copied verbatim from the current code', () => {
     const html = alerts('es');
     for (const text of [
@@ -173,16 +195,9 @@ describe('AlertsSection (SSR, i18n)', () => {
       'Efecto propio',
       'Un vídeo WebM (VP9) con canal alfa o una imagen animada GIF, WebP o APNG con transparencia. Se muestra centrado encima de todo, sin bloquear el ratón; el vídeo dura lo que dure (máx. 20 s) y las imágenes 4,5 s.',
       'Tamaño',
-      'Pequeño',
-      'Mediano',
-      'Pantalla completa',
       'Con sonido',
       'Solo para vídeos.',
       'Efecto',
-      'Confeti',
-      'Glow de peligro',
-      'Efecto propio (vídeo o imagen animada)',
-      'Ninguno',
       'Probar',
       'Archivo',
       'Ningún archivo',
@@ -207,11 +222,7 @@ describe('AlertsSection (SSR, i18n)', () => {
       'Alert when the exceeded limit resets',
       '“Claude · 5 h session: available again”',
       'Custom effect',
-      'Custom effect (video or animated image)',
       'Size',
-      'Small',
-      'Medium',
-      'Full screen',
       'With sound',
       'Videos only.',
       'Effect',
@@ -256,16 +267,13 @@ describe('ShortcutsSection (SSR, i18n)', () => {
       'Atajos de teclado',
       'Acción',
       'Atajo',
-      'Acciones',
       'Mostrar u ocultar la tira',
       'Abrir el más cargado',
       'Actualizar ahora',
-      'Pulsa para cambiarlo',
-      ': sin atajo.',
+      'Grabar atajo',
       'Sin atajo',
-      'Cambiar',
       'Quitar',
-      'Pulsa un atajo o «Cambiar» y teclea la combinación. Se aplican al guardar.',
+      'Pulsa «Grabar atajo» y teclea la combinación. Se aplican al guardar.',
     ]) {
       expect(html, `falta «${text}» en es`).toContain(text);
     }
@@ -280,16 +288,13 @@ describe('ShortcutsSection (SSR, i18n)', () => {
       'Keyboard shortcuts',
       'Action',
       'Shortcut',
-      'Actions',
       'Show or hide the strip',
       'Open the most loaded',
       'Refresh now',
-      'Press to change it',
-      'no shortcut.',
+      'Record shortcut',
       'No shortcut',
-      'Change',
       'Remove',
-      'Press a shortcut or “Change” and type the combination. They apply when you save.',
+      'Press “Record shortcut” and type the combination. They apply when you save.',
     ]) {
       expect(html, `falta «${text}» en en`).toContain(text);
     }
@@ -301,13 +306,16 @@ describe('ShortcutsSection (SSR, i18n)', () => {
       'Mostrar u ocultar la tira',
       'Abrir el más cargado',
       'Actualizar ahora',
+      'Grabar atajo',
       'Sin atajo',
       'Cambiar',
       'Quitar',
-      'Pulsa un atajo o «Cambiar» y teclea la combinación. Se aplican al guardar.',
+      'Pulsa «Grabar atajo» y teclea la combinación. Se aplican al guardar.',
     ]) {
       expect(html, `sobra «${text}» en en`).not.toContain(text);
     }
+    // La columna de acciones ya no existe: «Acciones» tampoco debe quedar.
+    expect(html).not.toContain('Acciones');
   });
 });
 

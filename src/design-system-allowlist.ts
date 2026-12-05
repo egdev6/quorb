@@ -86,76 +86,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#328.',
   },
   {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" disabled={state.phase === \'installing\'} onClick={install}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern:
-      '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" disabled={state.phase === \'checking\' || state.phase === \'installing\'} onClick={() => check()} >',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="q-link" onClick={() => openUrl(LINKS.releases)}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/alerts.tsx',
-    pattern: '<label className="eg-field">',
-    issue: 'quorb#337',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#337.',
-  },
-  {
-    file: 'src/settings/alerts.tsx',
-    pattern:
-      '<button type="button" className="eg-btn eg-btn--ghost" disabled={effect === \'none\' || (effect === \'custom\' && !media)} onClick={() => testEffect(effect, moment, alerts, onPersist).catch((e) => onError(String(e)))} >',
-    issue: 'quorb#337',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#337.',
-  },
-  {
-    file: 'src/settings/alerts.tsx',
-    pattern: "<input type=\"text\" readOnly value={fileName(media) ?? ''} placeholder={t(locale, 'settings.alerts.noFile')} title={media ?? ''} />",
-    issue: 'quorb#337',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#337.',
-  },
-  {
-    file: 'src/settings/alerts.tsx',
-    pattern:
-      '<button type="button" className="eg-btn eg-btn--ghost" onClick={async () => { const file = await openDialog({ multiple: false, directory: false, filters: mediaFilters(locale) }); if (typeof file === \'string\') onMedia(file); }} >',
-    issue: 'quorb#337',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#337.',
-  },
-  {
-    file: 'src/settings/alerts.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost" onClick={() => onMedia(null)}>',
-    issue: 'quorb#337',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#337.',
-  },
-  {
-    file: 'src/settings/shortcuts.tsx',
-    pattern:
-      "<button ref={btn} type=\"button\" className=\"q-kbd-btn\" data-recording={rec || undefined} aria-label={t(locale, 'settings.shortcuts.rowAria', { label, value: value ? prettyCombo(value) : t(locale, 'settings.shortcuts.missing') })} onClick={() => setRec(true)} onBlur={() => setRec(false)} onKeyDown={(e) => { if (!rec) return; e.preventDefault(); if (e.key === 'Escape') { setRec(false); return; } const combo = comboFromEvent(e); if (combo) { onChange(combo); setRec(false); } }} >",
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/shortcuts.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => { setRec(true); btn.current?.focus(); }} >',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/shortcuts.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => onChange(\'\')}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
     file: 'src/settings/providers/cards.tsx',
     pattern: '<button type="button" className="eg-module-card q-provider" aria-current={open} aria-haspopup="dialog" aria-expanded={open} onClick={onSelect}>',
     issue: 'quorb#334',
@@ -202,50 +132,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     pattern: '<button key={a.id} type="button" role="tab" className="eg-tabs__item" aria-selected={selectedId === a.id} onClick={() => onSelect(a.id)}>',
     issue: 'quorb#356',
     reason: 'AccountsBar keeps the raw eg-tabs strip until the DS Tabs restructure tracked in quorb#356 (needs per-tab content panels, owned outside #335).',
-  },
-  {
-    file: 'src/settings/alerts.tsx',
-    pattern: '<input type="email" autoComplete="off" value={email.sender} onChange={(e) => update({ sender: e.target.value.trim() })} />',
-    issue: 'quorb#337',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#337.',
-  },
-  {
-    file: 'src/settings/alerts.tsx',
-    pattern: '<input type="email" autoComplete="off" value={email.recipient} onChange={(e) => update({ recipient: e.target.value.trim() })} />',
-    issue: 'quorb#337',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#337.',
-  },
-  {
-    file: 'src/settings/alerts.tsx',
-    pattern:
-      '<button type="button" className="eg-btn eg-btn--ghost" disabled={busy || !emailReady(email) || !secrets.resend_api_key} onClick={() => void test()}>',
-    issue: 'quorb#337',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#337.',
-  },
-  {
-    file: 'src/settings/alerts.tsx',
-    pattern:
-      '<input type="range" min={50} max={100} step={1} value={alerts.threshold} style={rangeFill(alerts.threshold, 50, 100)} onChange={(e) => onAlerts({ threshold: Number(e.target.value) })} />',
-    issue: 'quorb#337',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#337.',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => openUrl(LINKS.repo)}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => openUrl(LINKS.issues)}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => openUrl(LINKS.web)}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
   },
   {
     file: 'src/settings/chrome.tsx',
@@ -373,13 +259,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
       "<button ref={peekRef} type=\"button\" className=\"peek\" aria-label={placementFailed ? `${t(locale, 'widget.retryShow')}${placementReasonText ? `: ${placementReasonText}` : ''}` : t(locale, 'widget.show')} title={placementFailed ? (placementReasonText ?? undefined) : undefined} aria-controls=\"quorb-strip\" aria-hidden={(phase === 'open' && !peekFocused) || undefined} tabIndex={phase === 'hidden' || (placementFailed && (usesPeekWindow(phase) || phase === 'preparing')) ? 0 : -1} onTransitionEnd={(e) => { if (phase === 'leaving-handle' && e.target === e.currentTarget && e.propertyName === 'opacity') finishTransition(); }} onFocus={() => setPeekFocused(true)} onBlur={() => setPeekFocused(false)} onClick={() => { setCollapsed(false); setPlacementRetry((n) => n + 1); }} >",
     issue: 'quorb#326',
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#326.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern: '<label className="eg-field eg-field--range">',
-    issue: 'quorb#337',
-    reason:
-      'Raw range row of the shared Field; only the alerts-threshold slider (quorb#337, PR #347 not merged yet) still uses it. Remove when #347 migrates it to the DS `Slider`.',
   },
   {
     file: 'src/settings/ui.tsx',
