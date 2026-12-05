@@ -86,44 +86,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#328.',
   },
   {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" disabled={state.phase === \'installing\'} onClick={install}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern:
-      '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" disabled={state.phase === \'checking\' || state.phase === \'installing\'} onClick={() => check()} >',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="q-link" onClick={() => openUrl(LINKS.releases)}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/shortcuts.tsx',
-    pattern:
-      "<button ref={btn} type=\"button\" className=\"q-kbd-btn\" data-recording={rec || undefined} aria-label={t(locale, 'settings.shortcuts.rowAria', { label, value: value ? prettyCombo(value) : t(locale, 'settings.shortcuts.missing') })} onClick={() => setRec(true)} onBlur={() => setRec(false)} onKeyDown={(e) => { if (!rec) return; e.preventDefault(); if (e.key === 'Escape') { setRec(false); return; } const combo = comboFromEvent(e); if (combo) { onChange(combo); setRec(false); } }} >",
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/shortcuts.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => { setRec(true); btn.current?.focus(); }} >',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/shortcuts.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => onChange(\'\')}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
     file: 'src/settings/providers/cards.tsx',
     pattern: '<button type="button" className="eg-module-card q-provider" aria-current={open} aria-haspopup="dialog" aria-expanded={open} onClick={onSelect}>',
     issue: 'quorb#334',
@@ -170,24 +132,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     pattern: '<button key={a.id} type="button" role="tab" className="eg-tabs__item" aria-selected={selectedId === a.id} onClick={() => onSelect(a.id)}>',
     issue: 'quorb#356',
     reason: 'AccountsBar keeps the raw eg-tabs strip until the DS Tabs restructure tracked in quorb#356 (needs per-tab content panels, owned outside #335).',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => openUrl(LINKS.repo)}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => openUrl(LINKS.issues)}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => openUrl(LINKS.web)}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
   },
   {
     file: 'src/settings/chrome.tsx',
