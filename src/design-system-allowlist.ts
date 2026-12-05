@@ -86,25 +86,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#328.',
   },
   {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" disabled={state.phase === \'installing\'} onClick={install}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern:
-      '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" disabled={state.phase === \'checking\' || state.phase === \'installing\'} onClick={() => check()} >',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="q-link" onClick={() => openUrl(LINKS.releases)}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
     file: 'src/settings/alerts.tsx',
     pattern: '<label className="eg-field">',
     issue: 'quorb#337',
@@ -135,25 +116,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     pattern: '<button type="button" className="eg-btn eg-btn--ghost" onClick={() => onMedia(null)}>',
     issue: 'quorb#337',
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#337.',
-  },
-  {
-    file: 'src/settings/shortcuts.tsx',
-    pattern:
-      "<button ref={btn} type=\"button\" className=\"q-kbd-btn\" data-recording={rec || undefined} aria-label={t(locale, 'settings.shortcuts.rowAria', { label, value: value ? prettyCombo(value) : t(locale, 'settings.shortcuts.missing') })} onClick={() => setRec(true)} onBlur={() => setRec(false)} onKeyDown={(e) => { if (!rec) return; e.preventDefault(); if (e.key === 'Escape') { setRec(false); return; } const combo = comboFromEvent(e); if (combo) { onChange(combo); setRec(false); } }} >",
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/shortcuts.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => { setRec(true); btn.current?.focus(); }} >',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/shortcuts.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => onChange(\'\')}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
   },
   {
     file: 'src/settings/providers/cards.tsx',
@@ -228,24 +190,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
       '<input type="range" min={50} max={100} step={1} value={alerts.threshold} style={rangeFill(alerts.threshold, 50, 100)} onChange={(e) => onAlerts({ threshold: Number(e.target.value) })} />',
     issue: 'quorb#337',
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#337.',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => openUrl(LINKS.repo)}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => openUrl(LINKS.issues)}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
-  },
-  {
-    file: 'src/settings/updates.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => openUrl(LINKS.web)}>',
-    issue: 'quorb#338',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#338.',
   },
   {
     file: 'src/settings/chrome.tsx',
