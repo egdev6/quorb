@@ -70,7 +70,6 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
 .eg-gauge__logo .logo__svg svg { height: 100%; }
 .eg-gauge__logo .logo__art:has(.logo__tag) .logo__svg { height: 72%; }
 .eg-gauge__logo .logo__mono { font-size: calc(var(--size) * 0.26); }
-
 .strip .icon-btn { border-radius: var(--radius-full); color: var(--color-fg-muted); }
 .strip .icon-btn:hover { color: var(--color-fg-default); background: var(--color-action-primary-bg-default); }
 .strip .icon-btn:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
@@ -368,20 +367,9 @@ button.q-provider { display: flex; flex-direction: column; width: 100%; font: in
 
 /* apariencia */
 .q-preview { display: flex; align-items: center; gap: 20px; }
-.q-preview > .eg-field { flex: 1; }
-.q-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-.q-swatch {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: var(--radius-full);
-  border: 2px solid transparent;
-  box-shadow: 0 0 0 1px var(--color-border-hairline-strong) inset;
-  cursor: pointer;
-}
-.q-swatch[aria-pressed='true'] { border-color: var(--color-fg-default); box-shadow: var(--shadow-focus); }
-.q-swatch--picker { position: relative; display: grid; place-items: center; overflow: hidden; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); color: #000; font-weight: 800; }
-.q-swatch--picker input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.q-preview > .q-preview-field { flex: 1; }
+/* fila del botón de reset: el botón queda del tamaño de su texto, no a todo el ancho */
+.q-reset-row { display: flex; }
 .q-palette { display: flex; flex-wrap: wrap; gap: 12px; font: 12px var(--font-mono); color: var(--color-fg-muted); }
 .q-palette span { display: inline-flex; align-items: center; gap: 6px; }
 .q-palette i { width: 10px; height: 10px; border-radius: 50%; }
