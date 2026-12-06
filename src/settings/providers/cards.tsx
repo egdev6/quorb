@@ -1,4 +1,5 @@
 import type { Ref } from 'react';
+import { Badge, Button, Cluster, Field, FieldMessage, Heading, Icon, IconButton, Input, Panel, PanelBody, PanelHeader, Select, Text } from '@egdev/ui';
 import { ProviderLogo } from '../../components/ProviderLogo';
 import { t, type MessageKey } from '../../i18n';
 import { accountReady, accountsOf } from '../../lib/accounts';
@@ -63,24 +64,39 @@ function ProviderCard({
 }) {
   const badge = PROVIDER_BADGE[st];
   return (
-    <button type="button" className="eg-module-card q-provider" aria-current={open} aria-haspopup="dialog" aria-expanded={open} onClick={onSelect}>
-      <span className="eg-module-card__head">
-        <span className="q-provider__logo logo">
-          <ProviderLogo id={p.id} name={providerName(p, locale)} />
-        </span>
-        <span className="eg-module-card__name">{providerName(p, locale)}</span>
+    <Button
+      type="button"
+      variant={open ? 'secondary' : 'neutral'}
+      size="lg"
+      labelWrap
+      aria-current={open}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={onSelect}
+    >
+      <span className="q-provider__copy">
+        <Cluster asChild gap={3}>
+          <span>
+            <span className="q-provider__logo logo">
+              <ProviderLogo id={p.id} name={providerName(p, locale)} />
+            </span>
+            <span>{providerName(p, locale)}</span>
+          </span>
+        </Cluster>
+        <Text asChild variant="body" foreground="muted">
+          <span>
+            {t(locale, p.descKey)}
+            {extraAccounts > 0 && t(locale, 'settings.providers.accountsCount', { count: extraAccounts + 1 })}
+          </span>
+        </Text>
+        <Cluster asChild gap={2} justifyContent="between">
+          <span>
+            <Badge tone={badge.tone}>{t(locale, badge.labelKey)}</Badge>
+            <span aria-hidden="true">{st === 'warn' ? t(locale, 'settings.providers.connect') : t(locale, 'settings.providers.configure')}</span>
+          </span>
+        </Cluster>
       </span>
-      <span className="q-provider__desc">
-        {t(locale, p.descKey)}
-        {extraAccounts > 0 && t(locale, 'settings.providers.accountsCount', { count: extraAccounts + 1 })}
-      </span>
-      <span className="eg-module-card__actions">
-        <span className={`eg-status eg-status--${badge.tone}`}>{t(locale, badge.labelKey)}</span>
-        <span className="eg-btn eg-btn--ghost eg-btn--sm q-provider__cta" aria-hidden="true">
-          {st === 'warn' ? t(locale, 'settings.providers.connect') : t(locale, 'settings.providers.configure')}
-        </span>
-      </span>
-    </button>
+    </Button>
   );
 }
 
@@ -123,49 +139,53 @@ export function ProvidersCard({
       onSelect={() => onSelectTab(p.id)}
     />
   );
+  const title = t(locale, 'settings.nav.providers');
+  const refreshLabel = `${t(locale, 'settings.providers.refreshEvery')} ${t(locale, 'settings.providers.refreshUnit')}`;
   return (
-    <section className="eg-module-card eg-module-card--banded q-section" aria-label={t(locale, 'settings.nav.providers')}>
-      <div className="eg-module-card__head">
-        <div className="q-section__titles">
-          <h2>{t(locale, 'settings.nav.providers')}</h2>
-        </div>
-        <label className="q-section__aside">
-          {t(locale, 'settings.providers.refreshEvery')}
-          <input type="number" min={1} max={120} value={cfg.refreshMinutes} onChange={(e) => onRefreshMinutes(Number(e.target.value) || 1)} />
-          {t(locale, 'settings.providers.refreshUnit')}
-        </label>
-        {platform === 'windows' && (
-          <>
-            <label className="q-section__aside">
-              {t(locale, 'settings.providers.sessionEnv')}
-              <select value={cfg.sessionEnv} onChange={(e) => onSessionEnv(e.target.value as 'host' | 'wsl')}>
-                <option value="host">{t(locale, 'settings.providers.sessionHost')}</option>
-                <option value="wsl">WSL</option>
-              </select>
-              <small className="eg-field__hint">{t(locale, 'settings.providers.sessionEnvHint')}</small>
-            </label>
-            {cfg.sessionEnv === 'wsl' && (
-              <label className="q-section__aside q-section__aside--distro">
-                {t(locale, 'settings.providers.wslDistro')}
-                <input type="text" value={cfg.wslDistro} placeholder="Ubuntu-22.04" onChange={(e) => onWslDistro(e.target.value)} />
-                <small className="eg-field__hint">
-                  {/* WSL sin distro se resuelve como HOST (config.rs;
-                      revisiones PR #92/#248): el campo lo dice hasta que se
-                      escribe una distro. */}
-                  {cfg.wslDistro.trim() === '' ? t(locale, 'settings.providers.wslDistroMissing') : t(locale, 'settings.providers.wslDistroHint')}
-                </small>
-              </label>
+    <section aria-label={title}>
+      <Panel variant="banded">
+        <PanelHeader>
+          <Cluster alignItems="start" gap={4}>
+            <Heading variant="compact" className="flex-1">
+              {title}
+            </Heading>
+            <Field label={refreshLabel} className="w-[var(--space-24)] max-w-full">
+              <Input type="number" min={1} max={120} value={cfg.refreshMinutes} onChange={(e) => onRefreshMinutes(Number(e.target.value) || 1)} />
+            </Field>
+            {platform === 'windows' && (
+              <>
+                <Field label={t(locale, 'settings.providers.sessionEnv')} hint={t(locale, 'settings.providers.sessionEnvHint')} className="w-full max-w-64">
+                  <Select
+                    options={[
+                      { value: 'host', label: t(locale, 'settings.providers.sessionHost') },
+                      { value: 'wsl', label: 'WSL' },
+                    ]}
+                    value={cfg.sessionEnv}
+                    onValueChange={(v) => onSessionEnv(v as 'host' | 'wsl')}
+                  />
+                </Field>
+                {/* WSL sin distro se resuelve como HOST (config.rs, #92/#248). */}
+                {cfg.sessionEnv === 'wsl' && (
+                  <Field
+                    label={t(locale, 'settings.providers.wslDistro')}
+                    hint={t(locale, cfg.wslDistro.trim() === '' ? 'settings.providers.wslDistroMissing' : 'settings.providers.wslDistroHint')}
+                    className="w-full max-w-64"
+                  >
+                    <Input type="text" value={cfg.wslDistro} placeholder="Ubuntu-22.04" onChange={(e) => onWslDistro(e.target.value)} />
+                  </Field>
+                )}
+              </>
             )}
-          </>
-        )}
-      </div>
-      <div className="eg-module-card__body">
-        <p className="eg-eyebrow">{t(locale, 'settings.providers.subscriptions')}</p>
-        <div className="q-providers">{PROVIDER_TABS.filter((p) => p.group === 'sub').map(providerCard)}</div>
-        <p className="eg-eyebrow">{t(locale, 'settings.providers.apis')}</p>
-        <div className="q-providers">{PROVIDER_TABS.filter((p) => p.group === 'api').map(providerCard)}</div>
-        <small className="eg-field__hint">{t(locale, 'settings.providers.orderHint')}</small>
-      </div>
+          </Cluster>
+        </PanelHeader>
+        <PanelBody>
+          <Text variant="eyebrow">{t(locale, 'settings.providers.subscriptions')}</Text>
+          <div className="q-providers">{PROVIDER_TABS.filter((p) => p.group === 'sub').map(providerCard)}</div>
+          <Text variant="eyebrow">{t(locale, 'settings.providers.apis')}</Text>
+          <div className="q-providers">{PROVIDER_TABS.filter((p) => p.group === 'api').map(providerCard)}</div>
+          <FieldMessage>{t(locale, 'settings.providers.orderHint')}</FieldMessage>
+        </PanelBody>
+      </Panel>
     </section>
   );
 }
@@ -192,15 +212,18 @@ export function ProviderDrawerHead({
         <ProviderLogo id={current.id} name={providerName(current, locale)} />
       </span>
       <div className="q-drawer__titles">
-        <p className="eg-eyebrow">{t(locale, 'settings.providers.drawerEyebrow')}</p>
+        <Text variant="eyebrow">{t(locale, 'settings.providers.drawerEyebrow')}</Text>
         <h2 id="q-drawer-title">{providerName(current, locale)}</h2>
       </div>
-      <span className={`eg-status eg-status--${badge.tone}`}>{t(locale, badge.labelKey)}</span>
-      <button ref={closeRef} type="button" className="eg-icon-btn" aria-label={t(locale, 'settings.providers.drawerClose')} onClick={onClose}>
-        <svg className="eg-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M18 6 6 18M6 6l12 12" />
-        </svg>
-      </button>
+      <Badge tone={badge.tone}>{t(locale, badge.labelKey)}</Badge>
+      <IconButton
+        ref={closeRef}
+        type="button"
+        variant="outline"
+        icon={<Icon name="close" />}
+        label={t(locale, 'settings.providers.drawerClose')}
+        onClick={onClose}
+      />
     </header>
   );
 }
