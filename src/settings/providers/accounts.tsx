@@ -370,32 +370,26 @@ export function AccountsBar({
 }) {
   return (
     <div className="q-accounts">
-      <div className="q-accounts__tabs">
-        <Tabs
-          label={t(locale, 'settings.providers.accountsAria')}
-          size="sm"
-          value={selectedId}
-          onValueChange={onSelect}
-          items={[{ id: tab as string, label: t(locale, 'settings.providers.mainAccount') }, ...accounts].map((a) => ({
-            value: a.id,
-            label: a.label,
-            content: renderContent(a.id),
-          }))}
-        />
-      </div>
-      {/* TODO(egdev-design-system#732): Tabs no tiene slot de acciones al final de la
-          tira; el botón se superpone a la fila de pestañas (ver .q-accounts__side en
-          theme.css) para que el panel use todo el ancho. Retirar el solapamiento cuando
-          el DS exponga el slot (quorb#356). */}
-      <div className="q-accounts__side">
-        {tab === 'nine_router' ? (
-          <FieldMessage>{t(locale, 'settings.providers.nineRouterAuto')}</FieldMessage>
-        ) : (
-          <Button variant="neutral" size="sm" onClick={onAdd}>
-            {t(locale, 'settings.providers.addAccount')}
-          </Button>
-        )}
-      </div>
+      <Tabs
+        label={t(locale, 'settings.providers.accountsAria')}
+        size="sm"
+        value={selectedId}
+        onValueChange={onSelect}
+        items={[{ id: tab as string, label: t(locale, 'settings.providers.mainAccount') }, ...accounts].map((a) => ({
+          value: a.id,
+          label: a.label,
+          content: renderContent(a.id),
+        }))}
+        actions={
+          tab === 'nine_router' ? (
+            <FieldMessage>{t(locale, 'settings.providers.nineRouterAuto')}</FieldMessage>
+          ) : (
+            <Button variant="neutral" size="sm" onClick={onAdd}>
+              {t(locale, 'settings.providers.addAccount')}
+            </Button>
+          )
+        }
+      />
     </div>
   );
 }
