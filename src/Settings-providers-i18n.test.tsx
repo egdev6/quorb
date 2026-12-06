@@ -1,11 +1,10 @@
-// Corte visible de i18n para la página «Proveedores» de Ajustes (#66, T2c slice 2
-// PR-B): lista de proveedores, cabeceras, pie de guardado, avisos globales,
-// navegación y el paso de comprobación (HealthStep, healthSummary, CliMissing),
-// renderizados en servidor (renderToStaticMarkup, sin DOM falso) con los
-// literales exactos: en español tal y como están hoy en el código y en inglés
-// tras la migración. Los paneles por proveedor van en PR-C.
+// @vitest-environment jsdom
+// Corte visible de i18n para «Proveedores» (#66): textos en SSR y controles
+// interactivos por su interfaz pública en el DOM.
+import { act, createRef, type ComponentProps } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it, vi } from 'vitest';
 import type { Account, AppConfig, Locale, UsageReport } from './lib/types';
 import type { WindowManagerInfo } from './lib/wm-detect';
 import {
@@ -63,21 +62,22 @@ const enabledOnly = (...ids: string[]) => {
 // claude: activo con 1 cuenta extra · copilot: activo sin token (falta conectar) · resto desactivados.
 const cfg = enabledOnly('claude', 'copilot');
 
-const card = (locale: Locale, tab: 'claude' | 'copilot' = 'claude', drawerOpen = true, platform: 'windows' | 'macos' | 'linux' = 'windows') =>
-  renderToStaticMarkup(
-    <ProvidersCard
-      locale={locale}
-      cfg={cfg}
-      secrets={{}}
-      tab={tab}
-      drawerOpen={drawerOpen}
-      onSelectTab={noop}
-      onRefreshMinutes={noop}
-      onSessionEnv={noop}
-      onWslDistro={noop}
-      platform={platform}
-    />,
-  );
+const providerList = (locale: Locale, overrides?: Partial<ComponentProps<typeof ProvidersCard>>) => (
+  <ProvidersCard
+    locale={locale}
+    cfg={cfg}
+    secrets={{}}
+    tab="claude"
+    drawerOpen
+    onSelectTab={noop}
+    onRefreshMinutes={noop}
+    onSessionEnv={noop}
+    onWslDistro={noop}
+    platform="windows"
+    {...overrides}
+  />
+);
+const card = (...args: Parameters<typeof providerList>) => renderToStaticMarkup(providerList(...args));
 
 const descriptions: [es: string, en: string][] = [
   ['Pro / Max · sesión de 5 h, semanal y por modelo', 'Pro / Max · 5 h session, weekly and per-model'],
@@ -128,16 +128,72 @@ describe('Providers list: tab descriptions and badges (SSR, i18n)', () => {
 });
 
 describe('ProvidersCard: session-environment selector is Windows-only (PR #248)', () => {
-  it('renders the WSL selector on Windows', () => {
-    const html = card('es', 'claude', true, 'windows');
-    // Solo cuando el entorno ofrece WSL de verdad: el widget de la distro.
-    expect(html).toContain('Sesión de los CLIs');
-    expect(html).toContain('>WSL<');
+  it.each([
+    ['es', 'Proveedores', 'Sesión de los CLIs', 'Cerrar la configuración'],
+    ['en', 'Providers', 'CLI session host', 'Close the configuration'],
+  ] as const)('opens the named session listbox by keyboard on Windows (%s)', async (locale, title, label, closeName) => {
+    const closeRef = createRef<HTMLButtonElement>();
+    const onClose = vi.fn();
+    const onSelectTab = vi.fn();
+    const onSessionEnv = vi.fn();
+    const container = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(container);
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    // jsdom does not implement scrolling, which Select uses to focus the selected option.
+    Element.prototype.scrollIntoView ??= noop;
+    const key = (el: HTMLElement, value: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true }));
+    try {
+      act(() => {
+        root.render(
+          <>
+            {providerList(locale, { onSelectTab, onSessionEnv })}
+            <ProviderDrawerHead locale={locale} tab="claude" state="warn" closeRef={closeRef} onClose={onClose} />
+          </>,
+        );
+      });
+      const region = container.querySelector(`section[aria-label="${title}"]`);
+      assert(region, 'providers region');
+      expect(region.querySelector('h2')?.textContent).toBe(title);
+      const current = region.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"][aria-expanded="true"]');
+      assert(current, 'open provider card');
+      expect(current.getAttribute('aria-current')).toBe('true');
+      expect(current.textContent).toContain('Claude');
+      act(() => current.click());
+      expect(onSelectTab).toHaveBeenCalledExactlyOnceWith('claude');
+      const close = closeRef.current;
+      assert(close, 'drawer close ref');
+      expect(close.getAttribute('aria-label') ?? close.textContent).toBe(closeName);
+      close.focus();
+      expect(document.activeElement).toBe(close);
+      act(() => close.click());
+      expect(onClose).toHaveBeenCalledOnce();
+
+      const trigger = region.querySelector<HTMLButtonElement>('[role="combobox"]');
+      assert(trigger, 'Windows session control');
+      expect(trigger.labels?.[0]?.textContent).toBe(label);
+      expect(trigger.textContent).toBe('Windows');
+      trigger.focus();
+      await act(async () => {
+        key(trigger, 'Enter');
+      });
+      const options = [...document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')];
+      expect(options.map((option) => option.textContent?.trim())).toEqual(['Windows', 'WSL']);
+      expect(onSessionEnv).not.toHaveBeenCalled();
+      await act(async () => {
+        key(options[1], 'Enter');
+      });
+      expect(onSessionEnv).toHaveBeenCalledExactlyOnceWith('wsl');
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('does NOT offer WSL on macOS or Linux (the widget would show wsl.exe errors)', () => {
     for (const platform of ['macos', 'linux'] as const) {
-      const html = card('es', 'claude', true, platform);
+      const html = card('es', { platform });
       expect(html, `windows-only: ${platform}`).not.toContain('Sesión de los CLIs');
       expect(html, `windows-only: ${platform}`).not.toContain('Distro WSL');
       expect(html, `windows-only: ${platform}`).not.toContain('>WSL<');
@@ -265,7 +321,6 @@ describe('Providers shell: headings, drawer and accounts (SSR, i18n)', () => {
       card('es'),
       [
         'aria-label="Proveedores"',
-        '<h2>Proveedores</h2>',
         'Consultar cada',
         'min',
         'Suscripciones',
@@ -303,15 +358,7 @@ describe('Providers shell: headings, drawer and accounts (SSR, i18n)', () => {
     const html = card('en') + drawerHead('en') + bar('en', 'claude') + bar('en', 'nine_router');
     expectAll(
       card('en'),
-      [
-        'aria-label="Providers"',
-        '<h2>Providers</h2>',
-        'Check every',
-        'min',
-        'Subscriptions',
-        'APIs and credits',
-        'To change the order of the rings, drag them on the strip.',
-      ],
+      ['aria-label="Providers"', 'Check every', 'min', 'Subscriptions', 'APIs and credits', 'To change the order of the rings, drag them on the strip.'],
       'en',
     );
     expectAll(drawerHead('en'), ['Configuration', 'Close the configuration', 'Needs connecting', 'GitHub Copilot'], 'en');
@@ -629,36 +676,21 @@ describe('HealthStep, healthSummary and CliMissing (SSR, i18n)', () => {
 // `aria-current` y `aria-expanded` deben seguir la tarjeta seleccionada y el panel
 // abierto, no estar fijos (nota 3 de #204, T2c slice 2 C1b).
 describe('Provider cards: aria-current and aria-expanded follow the selection (SSR)', () => {
-  const count = (html: string, needle: string) => html.split(needle).length - 1;
-  const cards = (html: string) => count(html, 'class="eg-module-card q-provider"');
-  /** Fragmento que empieza en la tarjeta marcada como actual (sin pasar a la siguiente). */
-  const current = (html: string) => {
-    const start = html.indexOf('aria-current="true"');
-    return html.slice(start, html.indexOf('</button>', start));
-  };
-
-  it('marks only the selected provider card as current and expanded while the drawer is open', () => {
-    const html = card('es', 'claude', true);
-    expect(count(html, 'aria-current="true"'), 'una sola tarjeta actual').toBe(1);
-    expect(count(html, 'aria-expanded="true"')).toBe(1);
-    expect(current(html)).toContain('Claude');
-    expect(count(html, 'aria-current="false"')).toBe(cards(html) - 1);
-    expect(count(html, 'aria-expanded="false"')).toBe(cards(html) - 1);
-  });
-
-  it('follows the selected tab', () => {
-    const html = card('es', 'copilot', true);
-    expect(count(html, 'aria-current="true"')).toBe(1);
-    expect(current(html)).toContain('GitHub Copilot');
-    expect(current(html)).not.toContain('Claude');
-  });
-
-  it('marks no card as current or expanded when the drawer is closed', () => {
-    const html = card('es', 'claude', false);
-    expect(count(html, 'aria-current="true"')).toBe(0);
-    expect(count(html, 'aria-expanded="true"')).toBe(0);
-    expect(count(html, 'aria-current="false"')).toBe(cards(html));
-    expect(count(html, 'aria-expanded="false"')).toBe(cards(html));
+  it.each([
+    ['claude', true, 'Claude'],
+    ['copilot', true, 'GitHub Copilot'],
+    ['claude', false, null],
+  ] as const)('tracks the active card (tab: %s, drawer open: %s)', (tab, drawerOpen, name) => {
+    const doc = new DOMParser().parseFromString(card('es', { tab, drawerOpen }), 'text/html');
+    const buttons = [...doc.querySelectorAll('button[aria-haspopup="dialog"]')];
+    const current = buttons.filter((button) => button.getAttribute('aria-current') === 'true');
+    expect(buttons.length).toBeGreaterThan(1);
+    expect(current.map((button) => button.textContent)).toEqual(name ? [expect.stringContaining(name)] : []);
+    for (const button of buttons) {
+      const active = String(current.includes(button));
+      expect(button.getAttribute('aria-current')).toBe(active);
+      expect(button.getAttribute('aria-expanded')).toBe(active);
+    }
   });
 
   // El selector de entorno (host/WSL + distro) SIEMPRE abre el login hacia
@@ -666,7 +698,7 @@ describe('Provider cards: aria-current and aria-expanded follow the selection (S
   // #92). Fuera de Windows no se renderiza la etiqueta ni el campo.
   it('hides the session environment selector outside Windows', () => {
     for (const platform of ['macos', 'linux'] as const) {
-      const html = card('es', 'claude', true, platform);
+      const html = card('es', { platform });
       expect(html).not.toContain('Sesión de los CLIs');
       expect(html).not.toContain('Distro WSL');
       expect(html).not.toContain('sessionEnv');
@@ -674,7 +706,7 @@ describe('Provider cards: aria-current and aria-expanded follow the selection (S
   });
 
   it('renders the session environment selector on Windows', () => {
-    const html = card('es', 'claude', true, 'windows');
+    const html = card('es');
     expect(html).toContain('Sesión de los CLIs');
     // El campo de distro solo aparece en modo WSL (el helper cfg usa host).
     expect(html).not.toContain('Distro WSL');

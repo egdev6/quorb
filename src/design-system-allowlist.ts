@@ -80,48 +80,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#327.',
   },
   {
-    file: 'src/settings/providers/cards.tsx',
-    pattern: '<button type="button" className="eg-module-card q-provider" aria-current={open} aria-haspopup="dialog" aria-expanded={open} onClick={onSelect}>',
-    issue: 'quorb#334',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#334.',
-  },
-  {
-    file: 'src/settings/providers/cards.tsx',
-    pattern: '<label className="q-section__aside">',
-    issue: 'quorb#334',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#334.',
-  },
-  {
-    file: 'src/settings/providers/cards.tsx',
-    pattern: '<input type="number" min={1} max={120} value={cfg.refreshMinutes} onChange={(e) => onRefreshMinutes(Number(e.target.value) || 1)} />',
-    issue: 'quorb#334',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#334.',
-  },
-  {
-    file: 'src/settings/providers/cards.tsx',
-    pattern: '<label className="q-section__aside">',
-    issue: 'quorb#334',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#334.',
-  },
-  {
-    file: 'src/settings/providers/cards.tsx',
-    pattern: '<label className="q-section__aside q-section__aside--distro">',
-    issue: 'quorb#334',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#334.',
-  },
-  {
-    file: 'src/settings/providers/cards.tsx',
-    pattern: '<input type="text" value={cfg.wslDistro} placeholder="Ubuntu-22.04" onChange={(e) => onWslDistro(e.target.value)} />',
-    issue: 'quorb#334',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#334.',
-  },
-  {
-    file: 'src/settings/providers/cards.tsx',
-    pattern: '<button ref={closeRef} type="button" className="eg-icon-btn" aria-label={t(locale, \'settings.providers.drawerClose\')} onClick={onClose}>',
-    issue: 'quorb#334',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#334.',
-  },
-  {
     file: 'src/settings/chrome.tsx',
     pattern:
       "<button type=\"button\" className=\"eg-menu__item q-nav-toggle\" aria-expanded={!navCollapsed} aria-label={navCollapsed ? t(locale, 'settings.nav.expand') : t(locale, 'settings.nav.collapse')} title={navCollapsed ? t(locale, 'settings.nav.expand') : t(locale, 'settings.nav.collapse')} onClick={onToggleNav} >",

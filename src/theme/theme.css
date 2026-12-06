@@ -263,22 +263,7 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 .q-head h1 { margin: 0; font: 800 40px/1 var(--font-display); text-transform: uppercase; }
 .q-head__desc { margin: 0; color: var(--color-fg-muted); font-size: 14px; }
 
-/* Secciones de Ajustes: ModuleCard --banded (Grafito): cabecera un tono por encima del cuerpo. */
-/* La cabecera lleva varios controles (intervalo, entorno, distro): en ventanas
-   estrechas se envuelven en vez de desbordarse, y el campo de distro no se
-   recorta (revisión PR #248). */
-.q-section__titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .q-section h2 { margin: 0; font: 800 20px/1.1 var(--font-display); text-transform: uppercase; color: var(--color-fg-default); }
-.q-section__aside { display: inline-flex; align-items: center; gap: 8px; color: var(--color-fg-secondary); font-size: 13px; white-space: nowrap; min-width: 0; max-width: 100%; }
-.q-section__aside input {
-  width: 64px; min-height: 34px; padding: 4px 8px; border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-control); background: var(--color-surface-0); box-shadow: var(--shadow-well);
-  font: 600 14px/1 var(--font-sans); color: var(--color-fg-default); text-align: center;
-}
-/* La distro es un nombre, no un número: más ancho que el resto de campos
-   (después de la regla base para ganar el empate de especificidad). */
-.q-section__aside--distro input { width: 150px; min-width: 0; text-align: start; }
-.q-section__aside input:focus { outline: none; border-color: var(--color-border-brand-strong); box-shadow: var(--shadow-well), var(--shadow-ring-brand); }
 .q-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 24px; align-items: start; }
 .q-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; }
 
@@ -359,21 +344,13 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 .q-details[open] { display: flex; flex-direction: column; gap: 12px; }
 .q-pre { margin: 0; max-height: 260px; overflow: auto; padding: 12px; border-radius: var(--radius-md); background: var(--color-surface-0); box-shadow: var(--shadow-well); font: 12px/1.45 var(--font-mono); white-space: pre-wrap; word-break: break-all; color: var(--color-fg-secondary); }
 
-/* proveedores: rejilla de ModuleCards */
+/* Proveedores: cada tarjeta conserva un único botón. */
 .q-providers { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
-.q-provider { padding: 16px; gap: 12px; cursor: pointer; background: var(--gradient-sheen), var(--color-surface-2); }
-/* Toda la card es el botón: reset de <button> + hover/foco de card */
-button.q-provider { display: flex; flex-direction: column; width: 100%; font: inherit; color: inherit; text-align: left; -webkit-appearance: none; appearance: none; }
-.q-provider:focus-visible { outline: 2px solid var(--color-border-brand); outline-offset: 2px; }
-.q-provider .eg-module-card__actions { align-items: center; flex-wrap: nowrap; }
-.q-provider__cta { pointer-events: none; }
-.q-provider:hover .q-provider__cta, .q-provider:focus-visible .q-provider__cta, .q-provider[aria-current='true'] .q-provider__cta { background: var(--gradient-sheen), var(--color-surface-3); box-shadow: var(--shadow-edge), 0 0 0 1px var(--color-border-hairline); color: var(--color-fg-default); }
-.q-provider[aria-current='true'] { border-color: var(--color-border-brand); box-shadow: var(--shadow-edge-strong), var(--shadow-elev-1), var(--shadow-glow-base); }
+.q-provider__copy { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; width: 100%; text-align: start; }
 .q-provider__logo { width: 24px; height: 24px; flex: none; display: grid; place-items: center; }
 .q-provider__logo .logo__svg { width: 90%; }
 .q-provider__logo .logo__mono { font-size: 11px; }
 .q-provider__logo .logo__mono small, .q-provider__logo .logo__tag { display: none; }
-.q-provider__desc { font-size: 13px; color: var(--color-fg-muted); }
 
 /* apariencia */
 .q-preview { display: flex; align-items: center; gap: 20px; }
