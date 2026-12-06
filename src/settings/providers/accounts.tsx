@@ -383,6 +383,10 @@ export function AccountsBar({
           }))}
         />
       </div>
+      {/* TODO(egdev-design-system#732): Tabs no tiene slot de acciones al final de la
+          tira; el botón se superpone a la fila de pestañas (ver .q-accounts__side en
+          theme.css) para que el panel use todo el ancho. Retirar el solapamiento cuando
+          el DS exponga el slot (quorb#356). */}
       <div className="q-accounts__side">
         {tab === 'nine_router' ? (
           <FieldMessage>{t(locale, 'settings.providers.nineRouterAuto')}</FieldMessage>

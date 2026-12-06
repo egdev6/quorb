@@ -476,11 +476,16 @@ button.q-provider { display: flex; flex-direction: column; width: 100%; font: in
 }
 .q-drawer__section { display: flex; flex-direction: column; gap: 16px; }
 /* Cuentas del proveedor: principal + adicionales, encima de su configuración.
-   La fila alinea arriba para que el botón quede a la altura de la tira de pestañas
-   (el panel activo del Tabs vive dentro de .q-accounts__tabs, debajo). */
-.q-accounts { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 20px; }
-.q-accounts__tabs { flex: 1; min-width: 0; }
-.q-accounts__side { flex: none; padding-top: 2px; }
+   La tira de pestañas y su panel usan TODO el ancho del drawer; la acción lateral
+   («Añadir cuenta») se superpone a la esquina superior derecha de la fila de pestañas.
+   TODO(egdev-design-system#732): al llegar el slot de acciones del Tabs, quitar el
+   solapamiento y la reserva de la fila (quorb#356). */
+.q-accounts { position: relative; margin-bottom: 20px; --q-accounts-side-w: 140px; }
+.q-accounts__tabs { min-width: 0; }
+.q-accounts__side { position: absolute; top: 2px; right: 0; }
+/* Reserva el espacio del botón sólo en la fila de pestañas (primer hijo del root del
+   Tabs: scroll area o tablist), nunca en el panel: deuda del DS, ver TODO de arriba. */
+.q-accounts .eg-tabs > :first-child { padding-right: var(--q-accounts-side-w); }
 .q-drawer__foot {
   display: flex;
   align-items: center;
