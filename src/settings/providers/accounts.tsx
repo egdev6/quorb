@@ -1,4 +1,5 @@
-import { Button, FieldMessage, Input, Select, type SelectOption } from '@egdev/ui';
+import type { ReactNode } from 'react';
+import { Button, FieldMessage, Input, Select, Tabs, type SelectOption } from '@egdev/ui';
 import { t } from '../../i18n';
 import { SESSION_DIR, defaultSessionDir, secretKey } from '../../lib/accounts';
 import { useAppName } from '../../lib/app-identity';
@@ -343,7 +344,12 @@ export function AccountEditor({
   );
 }
 
-/** Pestañas de cuentas del panel del proveedor (principal + adicionales). */
+/** Pestañas de cuentas del panel del proveedor (principal + adicionales).
+ *  Cada pestaña controla de verdad su panel: `renderContent(id)` devuelve el
+ *  contenido (panel del proveedor para la pestaña principal, `AccountEditor`
+ *  para cada cuenta adicional). El estado persistente vive en el consumidor
+ *  (cfg de Settings); al cambiar de pestaña el panel inactivo se desmonta,
+ *  como indica el contrato de `Tabs`. */
 export function AccountsBar({
   locale,
   tab,
@@ -351,6 +357,7 @@ export function AccountsBar({
   selectedId,
   onSelect,
   onAdd,
+  renderContent,
 }: {
   locale: Locale;
   tab: ProviderTab;
@@ -358,25 +365,37 @@ export function AccountsBar({
   selectedId: string;
   onSelect: (id: string) => void;
   onAdd: () => void;
+  /** Contenido del panel de cada pestaña (pestaña principal o id de cuenta). */
+  renderContent: (id: string) => ReactNode;
 }) {
   return (
     <div className="q-accounts">
-      {/* TODO(quorb#356): Tabs del DS exige `content` por pestaña; migrar aquí requiere
-          reestructurar el editor de cuentas en el panel de Settings.tsx (quorb#356). */}
-      <div className="eg-tabs eg-tabs--sm" role="tablist" aria-label={t(locale, 'settings.providers.accountsAria')}>
-        {[{ id: tab as string, label: t(locale, 'settings.providers.mainAccount') }, ...accounts].map((a) => (
-          <button key={a.id} type="button" role="tab" className="eg-tabs__item" aria-selected={selectedId === a.id} onClick={() => onSelect(a.id)}>
-            {a.label}
-          </button>
-        ))}
+      <div className="q-accounts__tabs">
+        <Tabs
+          label={t(locale, 'settings.providers.accountsAria')}
+          size="sm"
+          value={selectedId}
+          onValueChange={onSelect}
+          items={[{ id: tab as string, label: t(locale, 'settings.providers.mainAccount') }, ...accounts].map((a) => ({
+            value: a.id,
+            label: a.label,
+            content: renderContent(a.id),
+          }))}
+        />
       </div>
-      {tab === 'nine_router' ? (
-        <FieldMessage>{t(locale, 'settings.providers.nineRouterAuto')}</FieldMessage>
-      ) : (
-        <Button variant="neutral" size="sm" onClick={onAdd}>
-          {t(locale, 'settings.providers.addAccount')}
-        </Button>
-      )}
+      {/* TODO(egdev-design-system#732): Tabs no tiene slot de acciones al final de la
+          tira; el botón se superpone a la fila de pestañas (ver .q-accounts__side en
+          theme.css) para que el panel use todo el ancho. Retirar el solapamiento cuando
+          el DS exponga el slot (quorb#356). */}
+      <div className="q-accounts__side">
+        {tab === 'nine_router' ? (
+          <FieldMessage>{t(locale, 'settings.providers.nineRouterAuto')}</FieldMessage>
+        ) : (
+          <Button variant="neutral" size="sm" onClick={onAdd}>
+            {t(locale, 'settings.providers.addAccount')}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

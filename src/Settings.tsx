@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { persistEmailTestAlerts } from './lib/email';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart';
@@ -503,6 +503,61 @@ export function Settings() {
   });
   const panel = { locale, cfg, secrets, set, setVisibility, loadSecrets, healthFor };
   const selAccount = tabAccounts.find((a) => a.id === accountSel) ?? null;
+  /** Contenido del panel de cada pestaña del drawer (quorb#356): panel del
+   *  proveedor en la pestaña principal y `AccountEditor` en cada cuenta. Vive
+   *  aquí porque depende del estado de Settings; el estado persistente ya está
+   *  levantado en `cfg`, así que al desmontar el panel al cambiar de pestaña no
+   *  se pierde nada (contrato de `Tabs`). */
+  const renderDrawerContent = (id: string): ReactNode => {
+    const a = tabAccounts.find((x) => x.id === id);
+    if (!a) {
+      return (
+        <>
+          {(tab === 'claude' || tab === 'codex' || tab === 'gemini' || tab === 'grok') && (
+            <SubscriptionPanel {...panel} p={tab} cli={cli} codexInstall={codexInstaller} onCodexRecheck={cliRecheck} />
+          )}
+
+          {tab === 'cursor' && <CursorPanel {...panel} />}
+          {tab === 'antigravity' && <AntigravityPanel {...panel} />}
+
+          {tab === 'copilot' && <CopilotPanel {...panel} />}
+
+          {tab === 'minimax' && <MiniMaxPanel {...panel} />}
+          {tab === 'openrouter' && <OpenRouterPanel {...panel} />}
+
+          {tab === 'zai' && <ZaiPanel {...panel} />}
+
+          {tab === 'opencode_go' && <OpenCodeGoPanel {...panel} />}
+
+          {tab === 'nan' && <NanPanel {...panel} />}
+
+          {tab === 'nine_router' && <NineRouterPanel {...panel} />}
+
+          {(tab === 'anthropic_api' || tab === 'openai_api') && <AdminApiPanel {...panel} tab={tab} />}
+        </>
+      );
+    }
+    return (
+      <AccountEditor
+        locale={locale}
+        account={a}
+        visible={isAccountVisible(cfg, a.id, a.enabled)}
+        onVisibility={(v) => setVisibility(a.id, v)}
+        persisted={accountPersisted(a)}
+        secrets={secrets}
+        onChange={(patch) => patchAccount(a.id, patch)}
+        onRemove={() => removeAccount(a)}
+        onSecrets={loadSecrets}
+        health={healthFor(a.id, !a.enabled)}
+        cliMissing={cli[a.provider] === 'missing'}
+        sessionEnv={cfg.sessionEnv}
+        wslDistro={cfg.wslDistro}
+        loginCommand={a.provider === 'claude' || a.provider === 'codex' || a.provider === 'gemini' || a.provider === 'grok' ? cfg[a.provider].loginCommand : ''}
+        codexInstall={codexInstaller}
+        onCodexRecheck={cliRecheck}
+      />
+    );
+  };
   const addAccount = () => {
     const a = newAccount(cfg, tab as AccountProvider);
     set('accounts', [...cfg.accounts, a]);
@@ -605,60 +660,8 @@ export function Settings() {
                       selectedId={selAccount?.id ?? tab}
                       onSelect={setAccountSel}
                       onAdd={addAccount}
+                      renderContent={renderDrawerContent}
                     />
-                    {selAccount && (
-                      <AccountEditor
-                        locale={locale}
-                        key={selAccount.id}
-                        account={selAccount}
-                        visible={isAccountVisible(cfg, selAccount.id, selAccount.enabled)}
-                        onVisibility={(v) => setVisibility(selAccount.id, v)}
-                        persisted={accountPersisted(selAccount)}
-                        secrets={secrets}
-                        onChange={(patch) => patchAccount(selAccount.id, patch)}
-                        onRemove={() => removeAccount(selAccount)}
-                        onSecrets={loadSecrets}
-                        health={healthFor(selAccount.id, !selAccount.enabled)}
-                        cliMissing={cli[selAccount.provider] === 'missing'}
-                        sessionEnv={cfg.sessionEnv}
-                        wslDistro={cfg.wslDistro}
-                        loginCommand={
-                          selAccount.provider === 'claude' ||
-                          selAccount.provider === 'codex' ||
-                          selAccount.provider === 'gemini' ||
-                          selAccount.provider === 'grok'
-                            ? cfg[selAccount.provider].loginCommand
-                            : ''
-                        }
-                        codexInstall={codexInstaller}
-                        onCodexRecheck={cliRecheck}
-                      />
-                    )}
-                    {!selAccount && (
-                      <>
-                        {(tab === 'claude' || tab === 'codex' || tab === 'gemini' || tab === 'grok') && (
-                          <SubscriptionPanel {...panel} p={tab} cli={cli} codexInstall={codexInstaller} onCodexRecheck={cliRecheck} />
-                        )}
-
-                        {tab === 'cursor' && <CursorPanel {...panel} />}
-                        {tab === 'antigravity' && <AntigravityPanel {...panel} />}
-
-                        {tab === 'copilot' && <CopilotPanel {...panel} />}
-
-                        {tab === 'minimax' && <MiniMaxPanel {...panel} />}
-                        {tab === 'openrouter' && <OpenRouterPanel {...panel} />}
-
-                        {tab === 'zai' && <ZaiPanel {...panel} />}
-
-                        {tab === 'opencode_go' && <OpenCodeGoPanel {...panel} />}
-
-                        {tab === 'nan' && <NanPanel {...panel} />}
-
-                        {tab === 'nine_router' && <NineRouterPanel {...panel} />}
-
-                        {(tab === 'anthropic_api' || tab === 'openai_api') && <AdminApiPanel {...panel} tab={tab} />}
-                      </>
-                    )}
                   </InDrawer.Provider>
                 </div>
                 <SettingsFoot locale={locale} variant="drawer" saved={saved} dirty={dirty} saving={saving} onSave={save} onClose={closeDrawer} />

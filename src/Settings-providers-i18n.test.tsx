@@ -248,7 +248,17 @@ describe('Providers shell: headings, drawer and accounts (SSR, i18n)', () => {
   const drawerHead = (locale: Locale) => renderToStaticMarkup(<ProviderDrawerHead locale={locale} tab="copilot" state="warn" onClose={noop} />);
   const accounts: Account[] = [{ id: 'claude:b', provider: 'claude', label: 'Cuenta 2', enabled: true } as Account];
   const bar = (locale: Locale, tab: 'claude' | 'nine_router') =>
-    renderToStaticMarkup(<AccountsBar locale={locale} tab={tab} accounts={accounts} selectedId={tab} onSelect={noop} onAdd={noop} />);
+    renderToStaticMarkup(
+      <AccountsBar
+        locale={locale}
+        tab={tab}
+        accounts={accounts}
+        selectedId={tab}
+        onSelect={noop}
+        onAdd={noop}
+        renderContent={(id) => <div data-panel={id} />}
+      />,
+    );
 
   it('renders the Spanish literals copied verbatim from the current code', () => {
     expectAll(
@@ -268,6 +278,25 @@ describe('Providers shell: headings, drawer and accounts (SSR, i18n)', () => {
     expectAll(bar('es', 'claude'), ['aria-label="Cuentas"', 'Principal', '+ Añadir cuenta', 'Cuenta 2'], 'es');
     expectAll(bar('es', 'nine_router'), ['Los subproveedores de 9Router se descubren solos desde su historial de uso; no se añaden a mano.'], 'es');
     expect(bar('es', 'nine_router')).not.toContain('Añadir cuenta');
+  });
+
+  it('cada pestaña controla su panel: aria-controls apunta a un role=tabpanel con el contenido (quorb#356)', () => {
+    const html = bar('es', 'claude');
+    const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*>/g)].map((m) => m[0]);
+    expect(tabs).toHaveLength(2); // Principal + Cuenta 2
+    for (const tab of tabs) {
+      const controls = tab.match(/aria-controls="([^"]+)"/)?.[1];
+      expect(controls, 'pestaña sin aria-controls').toBeTruthy();
+      // Existe el panel con ese id y está etiquetado por la pestaña.
+      expect(html).toContain(`id="${controls}"`);
+      const triggerId = tab.match(/id="([^"]+)"/)?.[1];
+      expect(html).toContain(`aria-labelledby="${triggerId}"`);
+    }
+    // El panel de la pestaña seleccionada (Principal) contiene el contenido renderizado.
+    const selected = tabs.find((t) => t.includes('aria-selected="true"'));
+    const selectedTrigger = selected?.match(/id="([^"]+)"/)?.[1];
+    const panel = html.match(new RegExp(`role="tabpanel"[^>]*aria-labelledby="${selectedTrigger}"[^>]*>([\\s\\S]*?)</div>`));
+    expect(panel?.[1]).toContain('data-panel="claude"');
   });
 
   it('renders the English texts when the locale is en, with no Spanish left', () => {
