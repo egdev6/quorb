@@ -1,4 +1,4 @@
-<!-- Generated from EGDEV design system cfe7cbf; regenerate: `egdev-system-md --write`. -->
+<!-- Generated from EGDEV design system a319f7c; regenerate: `egdev-system-md --write`. -->
 
 ## Composition guide
 
@@ -20,8 +20,8 @@ See Typography roles for source-derived font families and sizes; display heading
 Schema: 1.0.0 (schemaVersion)
 | Package | Version | Source |
 | --- | --- | --- |
-| @egdev/tokens | 0.14.0 | packages[] · packages/tokens/package.json |
-| @egdev/ui | 0.25.0 | packages[] · packages/ui/package.json |
+| @egdev/tokens | 0.15.0 | packages[] · packages/tokens/package.json |
+| @egdev/ui | 0.26.0 | packages[] · packages/ui/package.json |
 Re-run: `pnpm exec egdev-system-md --write`
 
 ## Typography roles
@@ -116,6 +116,7 @@ Representative source recipes, not a computed cascade; unresolved means no token
 | --color-primitive-neutral-900 | #1A1A1A | theme |  | tokens[] · packages/tokens/src/theme.css |
 | --color-primitive-neutral-950 | #0A0A0A | theme |  | tokens[] · packages/tokens/src/theme.css |
 | --color-primitive-red-200 | #FF8FA6 | theme |  | tokens[] · packages/tokens/src/theme.css |
+| --color-primitive-red-250 | #FF7A93 | theme |  | tokens[] · packages/tokens/src/theme.css |
 | --color-primitive-red-300 | #FF6680 | theme |  | tokens[] · packages/tokens/src/theme.css |
 | --color-primitive-red-950 | #1F0006 | theme |  | tokens[] · packages/tokens/src/theme.css |
 | --color-primitive-red-dark | #CC002B | theme |  | tokens[] · packages/tokens/src/theme.css |
@@ -359,7 +360,7 @@ Keep level 1 as the solid card fallback; use the alpha fill only on approved con
 | `--color-bg-pulso-photo-caption` | `rgba(0, 0, 0, .62)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--color-bg-pulso-search` | `rgba(255, 255, 255, .05)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--color-bg-pulso-topic` | `rgba(255, 255, 255, .03)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
-| `--color-fg-brand-raised` | `var(--color-primitive-red-200)` | `var(--color-primitive-red-neon)` | tokenScopes[] · packages/tokens/src/theme.css |
+| `--color-fg-brand-raised` | `var(--color-primitive-red-250)` | `var(--color-primitive-red-neon)` | tokenScopes[] · packages/tokens/src/theme.css |
 | `--color-focus-ring` | `var(--color-primitive-white)` | `var(--color-primitive-red-neon)` | tokenScopes[] · packages/tokens/src/theme.css |
 | `--color-surface-0` | `#13070A` | `var(--color-primitive-graphite-950)` | tokenScopes[] · packages/tokens/src/theme.css |
 | `--color-surface-1` | `#200C12` | `var(--color-primitive-graphite-900)` | tokenScopes[] · packages/tokens/src/theme.css |
@@ -1190,7 +1191,7 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · — (native scroll an
     - carouselSlideVariants {"trackLayout":"['default', 'rail']","variant":"current-emphasis"}: rounded-xl → --radius-xl
     - carouselSlideVariants {"trackLayout":"['default', 'rail']","variant":"current-emphasis"}: aria-[current=true]:shadow-[var(--shadow-glow-base)] → --shadow-glow-base
     - carouselSlideVariants {"trackLayout":"['default', 'rail']","variant":"current-emphasis"}: aria-[current=true]:focus-visible:shadow-[var(--shadow-focus),var(--shadow-glow-base)] → --shadow-focus, --shadow-glow-base
-    - carouselSlideVariants {"trackLayout":"rail","variant":"current-emphasis"}: [:root[data-eg-register=pulso]_&>article.eg-tip-card]:before:rounded-[inherit] → unresolved
+    - carouselSlideVariants {"trackLayout":"rail","variant":"current-emphasis","coverflow":"false"}: [:root[data-eg-register=pulso]_&>article.eg-tip-card]:before:rounded-[inherit] → unresolved
     - carouselTrackVariants trackLayout=default: gap-7 → --spacing-7
     - carouselTrackVariants trackLayout=full-width: gap-0 → --spacing-0
     - carouselTrackVariants trackLayout=full-width: p-0 → --spacing-0
@@ -1204,14 +1205,17 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · — (native scroll an
     - carouselVariants base: gap-4 → --spacing-4
     - carouselVariants base: font-sans → --font-sans
   - actions: false \| ReactElement<unknown, string \| JSXElementConstructor<any>> \| null; One named Link or Button after the controls, available with any layout even when empty. Omit it or pass `null` or `false` for no slot. The consumer owns activation and focus if it disappears or becomes disabled. (components[] · packages/ui/src/molecules/carousel/types.ts)
+  - coverflow: boolean; Recede and turn non-current, unfocused posters in a 3D rail. Flat in reduced motion and forced colors. Replaces the Pulso backing dimming, not the current-emphasis frame. Ignored on other layouts. (components[] · packages/ui/src/molecules/carousel/types.ts)
   - defaultValue: string; Initial uncontrolled identity; absence or an unknown identity resolves to the first item. Later changes do not reset the current item. (components[] · packages/ui/src/molecules/carousel/types.ts)
+  - fadeEdges: boolean; Fade both horizontal edges of the rail. The fade clears when the viewport contains focus, in forced colors or when reduced transparency is requested. Ignored on other layouts. (components[] · packages/ui/src/molecules/carousel/types.ts)
+  - hideScrollbar: boolean; Hide the rail's native scrollbar without disabling scrolling or navigation. Ignored on other layouts. (components[] · packages/ui/src/molecules/carousel/types.ts)
   - items: CarouselItem[]; Ordered slides with non-empty unique values and names. Invalid collections render safely empty. (components[] · packages/ui/src/molecules/carousel/types.ts)
   - label: string; Non-empty visible and accessible collection name, without repeating its role description. (components[] · packages/ui/src/molecules/carousel/types.ts)
   - messages: Partial<CarouselMessages>; Partial localizable dictionary. Each omitted or blank text falls back independently to English. (components[] · packages/ui/src/molecules/carousel/types.ts)
   - onValueChange: ((value: string) => void); One request for a changed identity per user navigation or settled scroll; never for prop updates. (components[] · packages/ui/src/molecules/carousel/types.ts)
-  - trackLayout: enum (default, full-width, rail); Track spacing and scrollbar presentation. `rail` centers the current item and can reveal neighbors without hiding the platform scrollbar. In the Pulso document, give the rail the available section width; only its header and progress use the inset content row. `full-width` hides the scrollbar while keeping native scrolling and inset focus. (components[] · packages/ui/src/molecules/carousel/types.ts)
+  - trackLayout: enum (default, full-width, rail); Track spacing and scrollbar presentation. `rail` centers the current item, can reveal neighbors and keeps the platform scrollbar unless `hideScrollbar` is enabled. In Pulso, give the rail the available section width; only its header and progress use the inset content row. `full-width` always hides the scrollbar with native scrolling and inset focus. (components[] · packages/ui/src/molecules/carousel/types.ts)
   - value: string; Controlled accepted identity. Missing or unknown identities resolve to the first available item. (components[] · packages/ui/src/molecules/carousel/types.ts)
-  - variant: enum (current-emphasis, default); Visual treatment of the slides. `current-emphasis` reserves a border and frames the current slide with a brand border and glow. The Pulso rail also dims neighboring TipCards' decorative backing, not their artwork, labels or focus. Otherwise neighboring paint stays unchanged. `full-width` resolves to `default`. (components[] · packages/ui/src/molecules/carousel/types.ts)
+  - variant: enum (current-emphasis, default); Visual treatment of the slides. `current-emphasis` reserves a border and frames the current slide with a brand border and glow. Without coverflow, the Pulso rail also dims neighboring TipCards' decorative backing, not their artwork, labels or focus. `full-width` resolves to `default`. (components[] · packages/ui/src/molecules/carousel/types.ts)
 ### ChipGroup
 catalog[] · docs/catalog.json · @egdev/ui · molecule · ToggleGroup
 - ChipGroup (components[] · packages/ui/src/molecules/chip-group/types.ts): Named single- or multiple-selection filters, not mandatory form radios.
@@ -1395,7 +1399,7 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · —
     - emptyStateVariants base: font-sans → --font-sans
   - actions: boolean \| EmptyStateActions \| null; One recovery action: a single Button (including asChild) or Link, rendered unchanged and never cloned. Undefined, null and booleans omit the actions area. Arrays, fragments, wrappers, groups and a second action are unsupported, and JSX type erasure cannot enforce component identity. Prefer a Button, or a Button asChild around an anchor, where a 44px touch target matters: a bare Link's hit area is only its text line. (components[] · packages/ui/src/molecules/empty-state/types.ts)
   - description: string; Short plain-text explanation after the title, never rich or interactive content. Omitted when absent, empty, whitespace-only or not a string. (components[] · packages/ui/src/molecules/empty-state/types.ts)
-  - icon: enum (alert, arrow-down, arrow-left, arrow-right, arrow-up-right, bell, bookmark, bot, calendar, check, chevron-down, circle-alert, circle-check, close, compass, copy, download, external-link, flask, github, grip, hammer, inbox, info, instagram, keyboard, layout-grid, lightbulb, linkedin, log-out, menu, minus, palette, panel-left-close, panel-left-open, pause, pencil, play, plug, plus, radio, refresh-cw, search, send, settings, shuffle, terminal, trash, twitch, upload, user, users, x, youtube); Decorative pictogram from the closed system icon set, rendered by the component before the title at the lg preset and hidden from assistive technology. No wrapper renders when absent. It never carries meaning alone: the title does. (components[] · packages/ui/src/molecules/empty-state/types.ts)
+  - icon: enum (alert, arrow-down, arrow-left, arrow-right, arrow-up-right, bell, bookmark, bot, calendar, check, chevron-down, circle-alert, circle-check, close, compass, copy, discord, download, external-link, flask, github, grip, hammer, inbox, info, instagram, keyboard, layout-grid, lightbulb, linkedin, log-out, menu, minus, palette, panel-left-close, panel-left-open, pause, pencil, play, plug, plus, radio, refresh-cw, search, send, settings, shuffle, terminal, tiktok, trash, twitch, upload, user, users, x, youtube); Decorative pictogram from the closed system icon set, rendered by the component before the title at the lg preset and hidden from assistive technology. No wrapper renders when absent. It never carries meaning alone: the title does. (components[] · packages/ui/src/molecules/empty-state/types.ts)
   - level: enum (2, 3, 4, 5, 6); Native heading rank only, from 2 to 6 and never h1, which belongs to the page header; the heading typography never follows the rank. Any other value falls back to 3 without a warning. (components[] · packages/ui/src/molecules/empty-state/types.ts)
   - title: string; Visible plain-text heading naming the state, never a native tooltip. Consumer-owned copy and language: there is no built-in text. A blank, whitespace-only or non-string title warns in development and renders nothing, so a state is never left unnamed. (components[] · packages/ui/src/molecules/empty-state/types.ts)
 ### Field
@@ -1456,6 +1460,7 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · None (native anchors;
     - languageSwitcherListVariants base: p-1 → --spacing-1
     - languageSwitcherVariants base: [:root[data-eg-register=pulso]_&]:shadow-none → unresolved
     - languageSwitcherVariants base: forced-colors:[:root[data-eg-register=pulso]_&]:text-[color:CanvasText] → unresolved
+  - hideLabel: boolean; Visually hides both locale names without changing the links' accessible names, and omits the current check. Supply decorative artwork for both destinations in this mode. (components[] · packages/ui/src/molecules/language-switcher/types.ts)
   - items: readonly [LanguageSwitcherItem, LanguageSwitcherItem]; Ordered pair of distinct destinations. Invalid or ambiguous destination data renders no group. (components[] · packages/ui/src/molecules/language-switcher/types.ts)
   - label: string; Localized, nonblank accessible name of the group. (components[] · packages/ui/src/molecules/language-switcher/types.ts)
 ### ListItem
@@ -1981,6 +1986,7 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · ScrollArea
 catalog[] · docs/catalog.json · @egdev/ui · molecule · Tabs
 - Tabs (components[] · packages/ui/src/molecules/tabs/types.ts): Data-driven horizontal sibling views with Radix-owned selection, focus and panel relationships.
   - Visual anatomy (source classes; unresolved is not a guessed value):
+    - tabsActionsRowVariants base: gap-2 → --spacing-2
     - tabsCountVariants base: px-1.5 → --spacing
     - tabsCountVariants base: rounded-full → --radius-full
     - tabsCountVariants base: shadow-edge → --shadow-edge
@@ -2015,6 +2021,7 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · Tabs
     - tabsTriggerVariants {"variant":"['segmented', 'outline']","labelWrap":"true"}: py-1 → --spacing-1
     - tabsVariants base: gap-0 → --spacing-0
     - surfaceVariants({ tone: 'well', padding: 'none', radius: 'md' }) · packages/ui/src/molecules/tabs/useTabs.ts; see Surface anatomy
+  - actions: ReactNode; Actions after the tab strip and its scroll buttons, outside the tablist and before the panels. The slot does not scroll with the tabs or reduce panel width. Omit it to keep the original row. (components[] · packages/ui/src/molecules/tabs/types.ts)
   - defaultValue: string; Initial uncontrolled selection; when absent, selects the first enabled item. (components[] · packages/ui/src/molecules/tabs/types.ts)
   - fill: boolean; Fill the host's block size with a fixed tab list and a natively scrolling active panel. The host must have a definite height; otherwise Tabs stays content-sized and nothing scrolls. The root also carries a bare data-fill attribute in this mode. Inactive panels unmount, so scroll position is not preserved. (components[] · packages/ui/src/molecules/tabs/types.ts)
   - fullWidth: boolean; Fill the available width with equal segmented or outline tabs when they fit; overflowing tabs may be unequal. Has no effect on underline. (components[] · packages/ui/src/molecules/tabs/types.ts)
@@ -2312,7 +2319,7 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · —
     - fieldMessageVariants base: text-label-default → --text-label-default
     - fieldMessageVariants base: font-[var(--text-body-muted--font-weight)] → --text-body-muted--font-weight
   - children: ReactNode; Plain text works with every tone. An empty string renders nothing. Rich description, such as code, a link or a supplemental button. Null, undefined, booleans and the empty string render nothing. (components[] · packages/ui/src/atoms/field-message/types.ts)
-  - icon: enum (alert, arrow-down, arrow-left, arrow-right, arrow-up-right, bell, bookmark, bot, calendar, check, chevron-down, circle-alert, circle-check, close, compass, copy, download, external-link, flask, github, grip, hammer, inbox, info, instagram, keyboard, layout-grid, lightbulb, linkedin, log-out, menu, minus, palette, panel-left-close, panel-left-open, pause, pencil, play, plug, plus, radio, refresh-cw, search, send, settings, shuffle, terminal, trash, twitch, upload, user, users, x, youtube); Optional decorative glyph override. When omitted, semantic tones derive their status glyph; description has no glyph. No accessible label is added to the icon. (components[] · packages/ui/src/atoms/field-message/types.ts)
+  - icon: enum (alert, arrow-down, arrow-left, arrow-right, arrow-up-right, bell, bookmark, bot, calendar, check, chevron-down, circle-alert, circle-check, close, compass, copy, discord, download, external-link, flask, github, grip, hammer, inbox, info, instagram, keyboard, layout-grid, lightbulb, linkedin, log-out, menu, minus, palette, panel-left-close, panel-left-open, pause, pencil, play, plug, plus, radio, refresh-cw, search, send, settings, shuffle, terminal, tiktok, trash, twitch, upload, user, users, x, youtube); Optional decorative glyph override. When omitted, semantic tones derive their status glyph; description has no glyph. No accessible label is added to the icon. (components[] · packages/ui/src/atoms/field-message/types.ts)
   - tone: enum (description, error, info, success, warning); Semantic text treatment; does not set control validity or a live-region role. Rich content is available only in the description tone, including when tone is omitted. (components[] · packages/ui/src/atoms/field-message/types.ts)
 ### Gauge
 catalog[] · docs/catalog.json · @egdev/ui · atom · — (native role=meter)
@@ -2348,7 +2355,7 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · AccessibleIcon
     - No statically extracted anatomy.
   - filled: boolean; Fills the glyph with currentColor in addition to its stroke, e.g. a solid play triangle. (components[] · packages/ui/src/atoms/icon/types.ts)
   - label: string; Accessible name for an informative icon, exposed through Radix AccessibleIcon. When omitted or empty, the icon is decorative and hidden from assistive technology. (components[] · packages/ui/src/atoms/icon/types.ts)
-  - name: enum (alert, arrow-down, arrow-left, arrow-right, arrow-up-right, bell, bookmark, bot, calendar, check, chevron-down, circle-alert, circle-check, close, compass, copy, download, external-link, flask, github, grip, hammer, inbox, info, instagram, keyboard, layout-grid, lightbulb, linkedin, log-out, menu, minus, palette, panel-left-close, panel-left-open, pause, pencil, play, plug, plus, radio, refresh-cw, search, send, settings, shuffle, terminal, trash, twitch, upload, user, users, x, youtube); Glyph to draw from the closed 54-name system icon set. (components[] · packages/ui/src/atoms/icon/types.ts)
+  - name: enum (alert, arrow-down, arrow-left, arrow-right, arrow-up-right, bell, bookmark, bot, calendar, check, chevron-down, circle-alert, circle-check, close, compass, copy, discord, download, external-link, flask, github, grip, hammer, inbox, info, instagram, keyboard, layout-grid, lightbulb, linkedin, log-out, menu, minus, palette, panel-left-close, panel-left-open, pause, pencil, play, plug, plus, radio, refresh-cw, search, send, settings, shuffle, terminal, tiktok, trash, twitch, upload, user, users, x, youtube); Glyph to draw from the closed 56-name system icon set. (components[] · packages/ui/src/atoms/icon/types.ts)
   - size: enum (lg, md, sm); Preset square size: sm 12.8px (size-4), md 16px (--icon-size), lg 22.4px (size-7). Containers needing other sizes pass a spacing-scale size-* utility in className, which wins over the preset. (components[] · packages/ui/src/atoms/icon/types.ts)
 ### IconButton
 catalog[] · docs/catalog.json · @egdev/ui · atom · Slot + AccessibleIcon
@@ -2392,7 +2399,7 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · —
     - indicatorMarkerPaintVariants variant=count: text-label-default → --text-label-default
     - indicatorMarkerPaintVariants variant=count: shadow-[var(--shadow-edge),var(--shadow-elev-1)] → --shadow-edge, --shadow-elev-1
     - indicatorMarkerPaintVariants variant=icon: shadow-[var(--shadow-edge),var(--shadow-elev-1)] → --shadow-edge, --shadow-elev-1
-  - badgeIcon: enum (alert, arrow-down, arrow-left, arrow-right, arrow-up-right, bell, bookmark, bot, calendar, check, chevron-down, circle-alert, circle-check, close, compass, copy, download, external-link, flask, github, grip, hammer, inbox, info, instagram, keyboard, layout-grid, lightbulb, linkedin, log-out, menu, minus, palette, panel-left-close, panel-left-open, pause, pencil, play, plug, plus, radio, refresh-cw, search, send, settings, shuffle, terminal, trash, twitch, upload, user, users, x, youtube); Decorative origin glyph; available only in the icon branch. Closed system glyph for origin/network decoration. Meaning belongs in child text/name. (components[] · packages/ui/src/atoms/indicator/types.ts)
+  - badgeIcon: enum (alert, arrow-down, arrow-left, arrow-right, arrow-up-right, bell, bookmark, bot, calendar, check, chevron-down, circle-alert, circle-check, close, compass, copy, discord, download, external-link, flask, github, grip, hammer, inbox, info, instagram, keyboard, layout-grid, lightbulb, linkedin, log-out, menu, minus, palette, panel-left-close, panel-left-open, pause, pencil, play, plug, plus, radio, refresh-cw, search, send, settings, shuffle, terminal, tiktok, trash, twitch, upload, user, users, x, youtube); Decorative origin glyph; available only in the icon branch. Closed system glyph for origin/network decoration. Meaning belongs in child text/name. (components[] · packages/ui/src/atoms/indicator/types.ts)
   - children: ReactNode; Meaningful anchor content rendered directly, without cloning. Null/empty content is valid. (components[] · packages/ui/src/atoms/indicator/types.ts)
   - count: number; Supplementary total; available only in the count branch. Positive safe-integer total. Zero, invalid and unsafe inputs suppress only the marker. No coercion, rounding, automatic announcement or data clamping. (components[] · packages/ui/src/atoms/indicator/types.ts)
   - max: number; Display overflow threshold; available only in the count branch. Positive safe-integer display threshold. Larger totals show threshold-plus-sign text; invalid thresholds fall back to 99, without invalidating the underlying count. (components[] · packages/ui/src/atoms/indicator/types.ts)
@@ -2523,16 +2530,18 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · Progress
   - Visual anatomy (source classes; unresolved is not a guessed value):
     - progressBarFillVariants size=lg: rounded-[inherit] → unresolved
     - progressBarFillVariants size=lg: shadow-edge-strong → --shadow-edge-strong
+    - progressBarFillVariants customColor=true: forced-colors:shadow-none → unresolved
     - progressBarVariants size=lg: rounded-full → --radius-full
     - progressBarVariants size=lg: shadow-well → --shadow-well
     - progressBarVariants edge=true: rounded-none → --radius-none
     - progressBarVariants {"size":"sm","edge":"false"}: rounded-[var(--radius-sm)] → --radius-sm
+  - color: string; Opaque six-digit sRGB hex (#rrggbb, case-insensitive) for a flat fill in the default variant, in either size. Omitted or invalid colors preserve preset paint without a warning. Muted ignores color; forced colors use system paint for the custom fill. (components[] · packages/ui/src/atoms/progress-bar/types.ts)
   - edge: boolean; Pins the bar to the bottom edge of the nearest positioned, overflow-clipping ancestor, full width and without radius. Only available with the sm size. (components[] · packages/ui/src/atoms/progress-bar/types.ts)
   - label: string; Accessible name of the progressbar; never rendered visibly. When omitted, empty or whitespace-only, the bar is decorative and hidden from assistive technology, so the consumer must expose the progress as text. (components[] · packages/ui/src/atoms/progress-bar/types.ts)
   - size: enum (lg, sm); sm is a 2px hairline bar; lg is a 10px goal bar in a Material well. (components[] · packages/ui/src/atoms/progress-bar/types.ts)
   - value: number; Progress in percent. Finite values clamp to 0–100; non-finite values are indeterminate: no aria-valuenow, data-state="indeterminate" and an empty fill. (components[] · packages/ui/src/atoms/progress-bar/types.ts)
   - valueText: string; Text equivalent announced as aria-valuetext for finite values. When omitted, the Radix rounded percentage ("45%") is announced. (components[] · packages/ui/src/atoms/progress-bar/types.ts)
-  - variant: enum (default, muted); default paints the brand fill (gradient on lg); muted paints a comparison series in fg-muted. (components[] · packages/ui/src/atoms/progress-bar/types.ts)
+  - variant: enum (default, muted); Default paints the brand fill (gradient on lg) unless color is valid. Muted always paints a comparison series in fg-muted, ignoring color. (components[] · packages/ui/src/atoms/progress-bar/types.ts)
 ### PullQuote
 catalog[] · docs/catalog.json · @egdev/ui · atom · —
 - PullQuote (components[] · packages/ui/src/atoms/pull-quote/types.ts): One editorial quotation with an optional source caption outside the quoted passage.
@@ -4122,6 +4131,7 @@ Not exported:
 - message-summary: summary; approved; Notice, Toast; Short required lead sentence of a status message, shown first and emphasized, that states the situation in words. (propNaming[] · skills/_shared/prop-naming.json)
 - modal-action-pending: pending; approved; AlertDialog, Dialog; A consumer-declared action is in flight for a modal, temporarily locking its owned dismissal controls. (propNaming[] · skills/_shared/prop-naming.json)
 - move-intent: onMove; approved; CalendarGrid; Notification that the user asked to relocate an existing item to another position, such as another calendar date, receiving the item and the target position; the consumer applies or rejects the move and re-renders. (propNaming[] · skills/_shared/prop-naming.json)
+- native-scrollbar-visibility: hideScrollbar; proposed; Carousel; Visually hide a native scrollbar without removing the scroll container or its scrolling behavior. (propNaming[] · skills/_shared/prop-naming.json)
 - navigation-intent: onNavigate; approved; Breadcrumb, CalendarGrid, Menu, NavList, Pagination, SectionNav, TabBar, TopBar; Notification that the user activated a link entry rendered by the component, with the entry and the originating event; preventing the event's default lets a client-side router handle the navigation. (propNaming[] · skills/_shared/prop-naming.json)
 - new-tab-navigation: external; approved; Chip, Link, SocialLinkItem; The link opens its destination in a new browsing context with safe rel values and an external cue. (propNaming[] · skills/_shared/prop-naming.json)
 - new-tab-notice: newTabText; approved; Chip, DetailHeader, Link, SocialLinks; Readable text announcing that a link opens in a new tab, rendered for assistive technology. (propNaming[] · skills/_shared/prop-naming.json)
@@ -4145,6 +4155,7 @@ Not exported:
 - preview-thumbnail: thumb; approved; SelectTileOption; Decorative preview image data for a selectable option whose identity is already supplied by its visible label. (propNaming[] · skills/_shared/prop-naming.json)
 - primary-value: value; approved; AttachmentField, Carousel, CarouselItem, ChipGroup, ChipGroupOption, ColorSwatchGroup, ColorSwatchGroupOption, Gauge, GaugeGroupRing, MeterRow, Pagination, ProgressBar, RadioGroup, SectionNav, Select, SelectTile, SelectTileOption, ShortcutRecorder, Slider, Stat, StepMeter, Table, Tabs; The selected value or displayed measurement; domain and type are component-specific. (propNaming[] · skills/_shared/prop-naming.json)
 - product-identity: product; approved; Sidebar; Identity of a product or application presented by a structural region: a consumer-supplied node, its visible and accessible name, and an optional home destination. (propNaming[] · skills/_shared/prop-naming.json)
+- progress-fill-color: color; proposed; GaugeGroupRing, ProgressBar; Overrides only the filled portion of a progress bar or independent measurement arc with a validated opaque six-digit sRGB hex series color. (propNaming[] · skills/_shared/prop-naming.json)
 - quotation-source: source; approved; PullQuote; Visible attribution or contextual source caption accompanying a quotation, outside the quoted passage. (propNaming[] · skills/_shared/prop-naming.json)
 - quotation-text: text; approved; PullQuote; Main plain-text passage reproduced as a quotation, excluding separate attribution and optional trailing accent text. (propNaming[] · skills/_shared/prop-naming.json)
 - recording-duration-text: durationText; approved; LiveBandVod; Optional localized display text giving the total length of a recording. (propNaming[] · skills/_shared/prop-naming.json)
@@ -4157,6 +4168,8 @@ Not exported:
 - safe-area-guide: safeArea; approved; PreviewFrame; Whether a fixed-ratio preview canvas shows a decorative inset rectangle marking the area safe from edge cropping on output devices. (propNaming[] · skills/_shared/prop-naming.json)
 - scene-media: media; approved; ChapterBreak, Closing, Hero, LabStage, WebSection; Consumer-supplied media content in a component, including scene media and neutral section media. (propNaming[] · skills/_shared/prop-naming.json)
 - scene-social: social; approved; Hero, WebSection; Consumer-supplied social content in a scene or neutral section. (propNaming[] · skills/_shared/prop-naming.json)
+- scroll-track-coverflow: coverflow; proposed; Carousel; Opt into a rail's scroll-linked 3D presentation of neighboring items around its flat current item. (propNaming[] · skills/_shared/prop-naming.json)
+- scroll-track-edge-fade: fadeEdges; proposed; Carousel; Opt in to a decorative alpha fade at both horizontal edges of a native scrolling track. (propNaming[] · skills/_shared/prop-naming.json)
 - search-query-change: onQueryChange; approved; CommandPalette; Notification carrying the next search text after each user edit of a component's built-in search field. (propNaming[] · skills/_shared/prop-naming.json)
 - section-content-wrap: wrap; approved; Footer, SectionShell; Whether a section frame or the site footer supplies its own centered content wrapper. (propNaming[] · skills/_shared/prop-naming.json)
 - section-height: height; approved; SectionShell; A finite policy for reserving a viewport minimum or sizing a section to its content. (propNaming[] · skills/_shared/prop-naming.json)
@@ -4186,7 +4199,7 @@ Not exported:
 - top-bar-end-mobile-placement: endPlacement; approved; TopBarMobileNavigation; Placement of TopBar's existing End content in the compact branch. (propNaming[] · skills/_shared/prop-naming.json)
 - top-bar-initial-background: initialBackground; approved; TopBar; The initial transparent or solid backing before scrolling, overridden by scroll or explicit state. (propNaming[] · skills/_shared/prop-naming.json)
 - top-bar-mobile-navigation: mobileNavigation; approved; TopBar; Opt-in configuration for TopBar's own compact destination navigation. (propNaming[] · skills/_shared/prop-naming.json)
-- trailing-actions: actions; approved; AlertDialogContent, Carousel, CollapsibleHeader, Countdown, DialogContent, EmptyState, ModuleCard, Notice, PageHeader, PreviewFrame, Toast, WebSection; Consumer-supplied action content in a component or neutral section. (propNaming[] · skills/_shared/prop-naming.json)
+- trailing-actions: actions; approved; AlertDialogContent, Carousel, CollapsibleHeader, Countdown, DialogContent, EmptyState, ModuleCard, Notice, PageHeader, PreviewFrame, Tabs, Toast, WebSection; Consumer-supplied action content in a component or neutral section. (propNaming[] · skills/_shared/prop-naming.json)
 - trailing-arrow: arrow; approved; Link; Whether a link shows its trailing decorative direction arrow; the glyph is derived by the component. (propNaming[] · skills/_shared/prop-naming.json)
 - trailing-text-accent: accent; approved; ChapterBreak, Closing, Heading, Hero, LabStage, PullQuote, SectionHeader, Text; One optional trailing text run visually emphasized within a display phrase while remaining part of its readable content. (propNaming[] · skills/_shared/prop-naming.json)
 - transient-feedback-reset-key: resetKey; approved; AttachmentField; Consumer token changes reset component-defined transient feedback without changing its value or remounting. (propNaming[] · skills/_shared/prop-naming.json)
@@ -4197,7 +4210,7 @@ Not exported:
 - value-readout: readout; approved; Field; Visible text of a control's current value shown next to its label in an output element linked to the control. (propNaming[] · skills/_shared/prop-naming.json)
 - viewport-max-height: maxHeight; approved; Table; Preset maximum block size of a component's own scroll viewport; content beyond it scrolls inside the component, and absence means no cap. (propNaming[] · skills/_shared/prop-naming.json)
 - visual-treatment: variant; approved; Badge, Button, ButtonGroup, Carousel, DialogContent, Dropzone, Heading, IconButton, Indicator, Input, Label, Link, ListItem, Logo, MeterRow, ModuleCard, Panel, PhotoFrame, PreviewFrame, ProgressBar, ProjectCard, PullQuote, SectionHeader, SectionPanel, SelectTile, Skeleton, SocialLinks, Table, Tabs, Text, Textarea, Timeline, TipCard; Visual treatment within a component's responsibility. (propNaming[] · skills/_shared/prop-naming.json)
-- visually-hidden-label: hideLabel; approved; Field, Table; Hides a required visible label visually while keeping it in the accessibility tree as the control's name. (propNaming[] · skills/_shared/prop-naming.json)
+- visually-hidden-label: hideLabel; approved; Field, LanguageSwitcher, Table; Hides a required visible label visually while keeping it in the accessibility tree as the control's name. (propNaming[] · skills/_shared/prop-naming.json)
 - visually-hidden-list: hideList; approved; GaugeGroup; Visually hides a passive reading list while preserving it and its per-reading semantics in the accessibility tree. (propNaming[] · skills/_shared/prop-naming.json)
 - visually-hidden-value: hideValue; proposed; ColorSwatchGroup; Visually hides a current-value output while preserving it and its live announcement in the accessibility tree. (propNaming[] · skills/_shared/prop-naming.json)
 - web-section-body-slot: body; approved; WebSection; Consumer-supplied body content of a neutral section. (propNaming[] · skills/_shared/prop-naming.json)
