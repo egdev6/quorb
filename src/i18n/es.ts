@@ -17,7 +17,6 @@ export const es = {
       pendingTitle: 'Activos pero sin configurar',
       expand: 'Expandir el menú',
       collapse: 'Contraer el menú',
-      collapseShort: 'Contraer',
     },
     pages: {
       providers: { title: 'Suscripciones y APIs', desc: 'Qué se consulta y cómo se conecta cada proveedor.' },

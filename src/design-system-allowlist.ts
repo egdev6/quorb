@@ -122,14 +122,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#334.',
   },
   {
-    file: 'src/settings/chrome.tsx',
-    pattern:
-      "<button type=\"button\" className=\"eg-menu__item q-nav-toggle\" aria-expanded={!navCollapsed} aria-label={navCollapsed ? t(locale, 'settings.nav.expand') : t(locale, 'settings.nav.collapse')} title={navCollapsed ? t(locale, 'settings.nav.expand') : t(locale, 'settings.nav.collapse')} onClick={onToggleNav} >",
-    issue: 'egdev6/egdev-design-system#676',
-    reason:
-      'The collapse toggle is ours, outside NavList; remove when the DS ships the collapsed NavList rail mode (egdev-design-system#676) and Quorb adopts it.',
-  },
-  {
     file: 'src/settings/providers/panels.tsx',
     pattern:
       '<input type="text" spellCheck={false} value={cfg[p].credentialsPath ?? \'\'} onChange={(e) => set(p, { credentialsPath: strOrNull(e.target.value) })} />',

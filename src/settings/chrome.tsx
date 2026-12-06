@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Button, Label, NavList, Notice, Switch, type IconName } from '@egdev/ui';
+import { Button, Label, NavList, Notice, Sidebar, Switch, type IconName } from '@egdev/ui';
 import quorbLogo from '../assets/quorb-logo.png';
 import { t } from '../i18n';
 import { desktopCompatRows } from '../lib/desktop-compat';
@@ -155,9 +155,9 @@ export function SettingsNav({
   appName,
   section,
   locale,
-  navCollapsed,
+  collapsed,
   onSelectSection,
-  onToggleNav,
+  onCollapsedChange,
   pendingProviders,
   shortcutErrors,
   shortcutWarnings,
@@ -165,22 +165,20 @@ export function SettingsNav({
   appName: string | null;
   section: PageId;
   locale: Locale;
-  navCollapsed: boolean;
+  collapsed: boolean;
   onSelectSection: (p: PageId) => void;
-  onToggleNav: () => void;
+  onCollapsedChange: (collapsed: boolean) => void;
   pendingProviders: number;
   shortcutErrors: string[];
   shortcutWarnings: string[];
 }) {
   return (
-    <aside className="q-settings__nav" aria-label="Quorb">
-      <div className="q-brand">
-        <img className="q-brand__logo" src={quorbLogo} alt="" aria-hidden="true" />
-        <span className="q-brand__text">
-          <span className="q-brand__name">{appName ?? '…'}</span>
-          <span className="q-brand__ver">{t(locale, 'settings.title')}</span>
-        </span>
-      </div>
+    <Sidebar
+      product={{ name: appName ?? 'Quorb', node: <img className="q-settings__logo" src={quorbLogo} alt="" /> }}
+      collapsed={collapsed}
+      onCollapsedChange={onCollapsedChange}
+      messages={{ collapse: t(locale, 'settings.nav.collapse'), expand: t(locale, 'settings.nav.expand') }}
+    >
       <NavList
         label={t(locale, 'settings.nav.sectionsAria')}
         items={PAGES.map((p) => {
@@ -196,20 +194,6 @@ export function SettingsNav({
           };
         })}
       />
-      <button
-        type="button"
-        className="eg-menu__item q-nav-toggle"
-        aria-expanded={!navCollapsed}
-        aria-label={navCollapsed ? t(locale, 'settings.nav.expand') : t(locale, 'settings.nav.collapse')}
-        title={navCollapsed ? t(locale, 'settings.nav.expand') : t(locale, 'settings.nav.collapse')}
-        onClick={onToggleNav}
-      >
-        <svg className="eg-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 4h18v16H3zM9 4v16" />
-          <path d={navCollapsed ? 'm13 10 2 2-2 2' : 'm15 10-2 2 2 2'} />
-        </svg>
-        <span className="q-nav-toggle__label">{t(locale, 'settings.nav.collapseShort')}</span>
-      </button>
-    </aside>
+    </Sidebar>
   );
 }
