@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Badge, Notice, Tabs } from '@egdev/ui';
 import { api } from '../lib/api';
 import { formatCompact, formatMoney, formatResetIn, shortLabel, currentMeters, isStaleMeter, isStaleSpend, staleMark } from '../lib/format';
 import { meterPace, spendPace, type Pace } from '../lib/pace';
@@ -157,23 +158,48 @@ export function ProviderDetails({ report, locale = 'es' }: { report: UsageReport
   // Aviso destacado (Notice --sm del DS) cuando a este ritmo un límite se agota antes de reiniciarse.
   const risk = paces.find((p) => p.pace?.status === 'over');
 
+  // Cuerpo del historial: es el `content` de cada pestaña del rango (Tabs del DS).
+  // El estado (samples, hours) vive aquí, así que al desmontar el panel inactivo no
+  // se pierde nada.
+  const historyBody = (
+    <>
+      {samples == null ? (
+        <p className="hist__empty">{t(locale, 'details.loading')}</p>
+      ) : series.pct.some((s) => s.points.length) ? (
+        <>
+          <div className="q-well">
+            <Sparkline series={series.pct} max={pctMax} locale={locale} />
+          </div>
+          <span className="daily__axis">
+            <span>{activeRange ? t(locale, activeRange.key) : ''}</span>
+            <span>{t(locale, 'details.scaleTo', { max: pctMax })}</span>
+          </span>
+        </>
+      ) : series.spend.length ? (
+        <div className="q-well">
+          <Sparkline series={[{ color: RING_COLORS[0], points: series.spend }]} max={spendMax} locale={locale} />
+        </div>
+      ) : (
+        <p className="hist__empty">{t(locale, 'details.noReadings')}</p>
+      )}
+      {report.daily && report.daily.length > 1 && (
+        <section className="details__daily">
+          <h4 className="details__title">{t(locale, 'details.dailyTitle')}</h4>
+          <DailyBars days={report.daily} locale={locale} />
+        </section>
+      )}
+    </>
+  );
+
   return (
     <div className="details">
       {risk?.pace && (
-        <div className="eg-notice eg-notice--warning eg-notice--sm" role="status">
-          <svg className="eg-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
-            <path d="M12 9v4" />
-            <path d="M12 17h.01" />
-          </svg>
-          <span className="eg-notice__text">
-            <b>{t(locale, 'details.atThisPace')}</b>{' '}
-            {t(locale, 'details.paceNotice', {
-              label: shortLabel(risk.m.label, risk.m.id, locale),
-              when: risk.pace.exhaustAt ? ` ${untilText(risk.pace.exhaustAt, locale)}` : '',
-            })}
-          </span>
-        </div>
+        <Notice tone="warning" size="sm" role="status" summary={t(locale, 'details.atThisPace')}>
+          {t(locale, 'details.paceNotice', {
+            label: shortLabel(risk.m.label, risk.m.id, locale),
+            when: risk.pace.exhaustAt ? ` ${untilText(risk.pace.exhaustAt, locale)}` : '',
+          })}
+        </Notice>
       )}
       <details
         className="details__sec"
@@ -214,9 +240,9 @@ export function ProviderDetails({ report, locale = 'es' }: { report: UsageReport
                   {formatMoney(report.spend.amount, report.spend.currency)}
                   {/* Mismas marcas que los medidores viejos (el CSS no cambia): un solo
                       texto para la marca de lo viejo, con la hora de su última lectura. */}
-                  <span className="eg-status eg-status--neutral q-spend__stale" title={t(locale, 'details.staleChipTitle')}>
+                  <Badge tone="neutral" className="q-spend__stale" title={t(locale, 'details.staleChipTitle')}>
                     {staleMark(report.fetchedAt, locale)}
-                  </span>
+                  </Badge>
                 </span>
               </span>
             </div>
@@ -250,40 +276,14 @@ export function ProviderDetails({ report, locale = 'es' }: { report: UsageReport
           <h3 className="details__title">{t(locale, 'details.historyTitle')}</h3>
         </summary>
         <div className="details__body">
-          <div className="details__head">
-            <div className="eg-tabs eg-tabs--segmented eg-tabs--sm" role="tablist" aria-label={t(locale, 'details.historyRangeAria')}>
-              {RANGES.map((r) => (
-                <button key={r.hours} type="button" role="tab" className="eg-tabs__item" aria-selected={hours === r.hours} onClick={() => setHours(r.hours)}>
-                  {t(locale, r.key)}
-                </button>
-              ))}
-            </div>
-          </div>
-          {samples == null ? (
-            <p className="hist__empty">{t(locale, 'details.loading')}</p>
-          ) : series.pct.some((s) => s.points.length) ? (
-            <>
-              <div className="q-well">
-                <Sparkline series={series.pct} max={pctMax} locale={locale} />
-              </div>
-              <span className="daily__axis">
-                <span>{activeRange ? t(locale, activeRange.key) : ''}</span>
-                <span>{t(locale, 'details.scaleTo', { max: pctMax })}</span>
-              </span>
-            </>
-          ) : series.spend.length ? (
-            <div className="q-well">
-              <Sparkline series={[{ color: RING_COLORS[0], points: series.spend }]} max={spendMax} locale={locale} />
-            </div>
-          ) : (
-            <p className="hist__empty">{t(locale, 'details.noReadings')}</p>
-          )}
-          {report.daily && report.daily.length > 1 && (
-            <section className="details__daily">
-              <h4 className="details__title">{t(locale, 'details.dailyTitle')}</h4>
-              <DailyBars days={report.daily} locale={locale} />
-            </section>
-          )}
+          <Tabs
+            label={t(locale, 'details.historyRangeAria')}
+            variant="segmented"
+            size="sm"
+            value={String(hours)}
+            onValueChange={(v) => setHours(Number(v))}
+            items={RANGES.map((r) => ({ value: String(r.hours), label: t(locale, r.key), content: historyBody }))}
+          />
         </div>
       </details>
     </div>

@@ -115,7 +115,7 @@ describe('active quota palette across gauge, card, pace and history', () => {
     expectSurfaces(r, [2, 1, 1, 1].map(palette), [white, accent, accent, accent]);
     const card = renderToStaticMarkup(<ProviderCard report={r} />);
     expect([...card.matchAll(/data-colored="true"/g)]).toHaveLength(4);
-    expect([...card.matchAll(/class="eg-gauge__key/g)]).toHaveLength(4);
+    expect([...card.matchAll(/class="q-meter__key/g)]).toHaveLength(4);
   });
 
   it.each(['nan', 'nan:work', 'nan_cloud', 'gemini', 'cursor', 'openrouter:work'])(
@@ -169,15 +169,15 @@ describe('active quota palette across gauge, card, pace and history', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2098-12-31T22:00:00Z'));
     const r = report([meter('Session', hour, 90)]);
-    expect(details(r)).toContain('eg-notice--warning');
+    expect(details(r)).toContain('data-tone="warning"'); // Notice del DS, tono warning
     expect(details(r)).toContain('antes del reinicio');
     expect(paceColors(r)).toEqual([palette(2)]);
     expect(renderToStaticMarkup(<ProviderCard report={report([meter('Week', week, 105)])} />)).toContain('data-level="max"');
   });
 
   it('uses the meter token in CSS without removing alarm styling', () => {
-    expect(theme).toMatch(/\.q-meter\[data-colored\] \.eg-gauge__key\s*\{[^}]*background: var\(--meter-color\)/);
-    expect(theme).toMatch(/\.q-meter \.eg-progress__bar\s*\{[^}]*background: var\(--meter-color/);
+    expect(theme).toMatch(/\.q-meter\[data-colored\] \.q-meter__key\s*\{[^}]*background: var\(--meter-color\)/);
+    expect(theme).toMatch(/\.q-meter \.eg-progress-fill\s*\{[^}]*background: var\(--meter-color/);
     expect(theme).toMatch(/\.eg-gauge\.is-over\s*\{[^}]*var\(--color-status-danger\)/);
     expect(theme).toContain(".q-panel .pace[data-status='over'] .pace__txt { color: var(--color-status-danger); }");
   });

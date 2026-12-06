@@ -254,7 +254,7 @@ describe('stale data presentation (T31)', () => {
     // El medidor vigente es el anillo 1: el viejo no ocupa lugar en la leyenda.
     expect(html).toContain('data-ring="1"');
     expect(html).not.toContain('data-ring="2"');
-    expect(html.match(/class="eg-gauge__key/g)).toHaveLength(1);
+    expect(html.match(/class="q-meter__key/g)).toHaveLength(1);
   });
 
   it('shows the time of the last reading next to the cached chip (C4)', () => {

@@ -120,7 +120,7 @@ describe('consumption palette (#96)', () => {
       expect(rule(`.eg-gauge__ring:nth-of-type(${ring})`)).toContain(`var(--ring-${ring})`);
     }
     for (const ring of [1, 2, 3]) {
-      expect(rule(`.q-meter[data-ring='${ring}'] .eg-progress__bar`)).toContain(`var(--ring-${ring})`);
+      expect(rule(`.q-meter[data-ring='${ring}'] .eg-progress-fill`)).toContain(`var(--ring-${ring})`);
     }
     expect(theme).not.toMatch(/\.eg-gauge\.is-warning\s*\{/); // foundation's amber signal stays intact
   });
@@ -190,7 +190,7 @@ describe('detail panel surface (#95)', () => {
 
   it('keeps the painted bands aligned with the rounded outer frame', () => {
     expect(rule('.q-panel > .q-card')).toMatch(/border-radius:\s*inherit/);
-    const head = rule('.q-panel > .q-card > .eg-module-card__head');
+    const head = rule('.q-panel > .q-card > .q-card__head');
     expect(head).toMatch(/border-top-left-radius:\s*inherit/);
     expect(head).toMatch(/border-top-right-radius:\s*inherit/);
     const foot = rule('.q-panel .panel__foot');
@@ -203,7 +203,7 @@ describe('detail panel surface (#95)', () => {
     expect(rule('.q-panel')).toMatch(/overflow:\s*hidden/);
     expect(rule('.strip')).toMatch(/overflow:\s*hidden/);
     expect(detail).toContain('borderBoxSize');
-    for (const selector of ['.q-panel', '.q-panel > .q-card > .eg-module-card__head', '.q-panel .panel__foot']) {
+    for (const selector of ['.q-panel', '.q-panel > .q-card > .q-card__head', '.q-panel .panel__foot']) {
       expect(rule(selector)).not.toMatch(/(?:height|max-height|clip-path)\s*:/);
     }
   });
