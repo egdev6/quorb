@@ -32,6 +32,7 @@ import { AlertsSection } from './settings/alerts';
 import { AutostartNotice, AutostartSwitch, DesktopSessionNotice, SettingsFoot, SettingsHeadTitles, SettingsNav } from './settings/chrome';
 import { LanguageSection } from './settings/language';
 import { LookSection } from './settings/look';
+import { useSettingsNavCollapse } from './settings/nav-collapse';
 import { loadSection, type PageId } from './settings/pages';
 import { AccountEditor, AccountsBar } from './settings/providers/accounts';
 import { PROVIDER_TABS, ProviderDrawerHead, ProvidersCard, loadTab, providerState, type ProviderTab } from './settings/providers/cards';
@@ -146,23 +147,7 @@ export function Settings() {
   const [tab, setTab] = useState<ProviderTab>(loadTab);
   // Cuenta abierta en el panel del proveedor: su id, o el del proveedor para la principal.
   const [accountSel, setAccountSel] = useState<string>(tab);
-  // Menú lateral contraíble: solo iconos, recordado en este equipo.
-  const [navCollapsed, setNavCollapsed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('settingsNavCollapsed') === '1';
-    } catch {
-      return false;
-    }
-  });
-  const toggleNav = () =>
-    setNavCollapsed((v) => {
-      try {
-        localStorage.setItem('settingsNavCollapsed', v ? '0' : '1');
-      } catch {
-        /* sin almacenamiento */
-      }
-      return !v;
-    });
+  const { collapsed, onCollapsedChange } = useSettingsNavCollapse();
   // Panel lateral con la configuración del proveedor: entra de derecha a izquierda.
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerClose = useRef<HTMLButtonElement>(null);
@@ -589,14 +574,14 @@ export function Settings() {
   const pendingProviders = PROVIDER_TABS.filter((t) => providerState(t.id, cfg, secrets) === 'warn').length;
 
   return (
-    <div className="q-settings" data-nav-collapsed={navCollapsed || undefined}>
+    <div className="q-settings">
       <SettingsNav
         appName={appName}
         section={section}
         locale={locale}
-        navCollapsed={navCollapsed}
+        collapsed={collapsed}
         onSelectSection={selectSection}
-        onToggleNav={toggleNav}
+        onCollapsedChange={onCollapsedChange}
         pendingProviders={pendingProviders}
         shortcutErrors={shortcutErrors}
         shortcutWarnings={shortcutWarnings}
@@ -627,46 +612,18 @@ export function Settings() {
           {wmInfo && <DesktopSessionNotice locale={locale} wmInfo={wmInfo} />}
 
           {section === 'providers' && (
-            <>
-              <ProvidersCard
-                locale={locale}
-                cfg={cfg}
-                secrets={secrets}
-                tab={tab}
-                drawerOpen={drawerOpen}
-                onSelectTab={selectTab}
-                onRefreshMinutes={(minutes) => set('refreshMinutes', minutes)}
-                onSessionEnv={(env) => set('sessionEnv', env)}
-                onWslDistro={(distro) => set('wslDistro', distro)}
-                platform={osFromUA(navigator.userAgent)}
-              />
-              <div className="q-drawer-scrim" data-open={drawerOpen || undefined} onClick={closeDrawer} aria-hidden="true" />
-              <aside
-                className="q-drawer"
-                data-open={drawerOpen || undefined}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="q-drawer-title"
-                aria-hidden={!drawerOpen}
-                inert={!drawerOpen}
-              >
-                <ProviderDrawerHead locale={locale} tab={tab} state={providerState(tab, cfg, secrets)} closeRef={drawerClose} onClose={closeDrawer} />
-                <div className="q-drawer__body" key={tab}>
-                  <InDrawer.Provider value={true}>
-                    <AccountsBar
-                      locale={locale}
-                      tab={tab}
-                      accounts={tabAccounts}
-                      selectedId={selAccount?.id ?? tab}
-                      onSelect={setAccountSel}
-                      onAdd={addAccount}
-                      renderContent={renderDrawerContent}
-                    />
-                  </InDrawer.Provider>
-                </div>
-                <SettingsFoot locale={locale} variant="drawer" saved={saved} dirty={dirty} saving={saving} onSave={save} onClose={closeDrawer} />
-              </aside>
-            </>
+            <ProvidersCard
+              locale={locale}
+              cfg={cfg}
+              secrets={secrets}
+              tab={tab}
+              drawerOpen={drawerOpen}
+              onSelectTab={selectTab}
+              onRefreshMinutes={(minutes) => set('refreshMinutes', minutes)}
+              onSessionEnv={(env) => set('sessionEnv', env)}
+              onWslDistro={(distro) => set('wslDistro', distro)}
+              platform={osFromUA(navigator.userAgent)}
+            />
           )}
 
           {section === 'look' && (
@@ -719,6 +676,37 @@ export function Settings() {
 
         <SettingsFoot locale={locale} variant="window" saved={saved} dirty={dirty} saving={saving} onSave={save} onClose={() => getCurrentWindow().close()} />
       </main>
+
+      {section === 'providers' && (
+        <>
+          <div className="q-drawer-scrim" data-open={drawerOpen || undefined} onClick={closeDrawer} aria-hidden="true" />
+          <aside
+            className="q-drawer"
+            data-open={drawerOpen || undefined}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="q-drawer-title"
+            aria-hidden={!drawerOpen}
+            inert={!drawerOpen}
+          >
+            <ProviderDrawerHead locale={locale} tab={tab} state={providerState(tab, cfg, secrets)} closeRef={drawerClose} onClose={closeDrawer} />
+            <div className="q-drawer__body" key={tab}>
+              <InDrawer.Provider value={true}>
+                <AccountsBar
+                  locale={locale}
+                  tab={tab}
+                  accounts={tabAccounts}
+                  selectedId={selAccount?.id ?? tab}
+                  onSelect={setAccountSel}
+                  onAdd={addAccount}
+                  renderContent={renderDrawerContent}
+                />
+              </InDrawer.Provider>
+            </div>
+            <SettingsFoot locale={locale} variant="drawer" saved={saved} dirty={dirty} saving={saving} onSave={save} onClose={closeDrawer} />
+          </aside>
+        </>
+      )}
     </div>
   );
 }

@@ -15,7 +15,6 @@ export const en = {
       pendingTitle: 'Active but not set up',
       expand: 'Expand the menu',
       collapse: 'Collapse the menu',
-      collapseShort: 'Collapse',
     },
     pages: {
       providers: { title: 'Subscriptions & APIs', desc: 'What gets checked and how each provider connects.' },

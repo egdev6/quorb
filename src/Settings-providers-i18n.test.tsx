@@ -188,9 +188,9 @@ describe('PAGES labels, titles and nav chrome (SSR, i18n)', () => {
         appName="Quorb"
         section="providers"
         locale={locale}
-        navCollapsed={collapsed}
+        collapsed={collapsed}
         onSelectSection={noop}
-        onToggleNav={noop}
+        onCollapsedChange={noop}
         pendingProviders={2}
         shortcutErrors={[]}
         shortcutWarnings={[]}
@@ -211,13 +211,11 @@ describe('PAGES labels, titles and nav chrome (SSR, i18n)', () => {
         'Suscripciones y APIs',
         'Qué se consulta y cómo se conecta cada proveedor.',
         'aria-label="Secciones de ajustes"',
-        'aria-label="Expandir el menú"',
-        'title="Expandir el menú"',
-        'Contraer',
+        'Expandir el menú',
       ],
       'es',
     );
-    expectAll(nav('es'), ['aria-label="Contraer el menú"', 'title="Contraer el menú"'], 'es');
+    expectAll(nav('es'), ['Contraer el menú'], 'es');
   });
 
   it('renders the English texts when the locale is en, with no Spanish left', () => {
@@ -233,13 +231,11 @@ describe('PAGES labels, titles and nav chrome (SSR, i18n)', () => {
         'Subscriptions &amp; APIs',
         'What gets checked and how each provider connects.',
         'aria-label="Settings sections"',
-        'aria-label="Expand the menu"',
-        'title="Expand the menu"',
-        'Collapse',
+        'Expand the menu',
       ],
       'en',
     );
-    expectAll(nav('en'), ['aria-label="Collapse the menu"', 'title="Collapse the menu"'], 'en');
+    expectAll(nav('en'), ['Collapse the menu'], 'en');
     expectNone(html, ['Proveedores', 'Suscripciones y APIs', 'Secciones de ajustes', 'Activos pero sin configurar', 'Expandir el menú', 'Contraer'], 'en');
   });
 });
