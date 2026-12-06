@@ -1,16 +1,20 @@
+// @vitest-environment jsdom
 // Corte visible de i18n para los paneles de APIs y las conexiones NaN/9Router
 // (#66, T2c slice 2 C2): OpenRouter, NaN Builders, 9Router, Anthropic API y
 // OpenAI API —incluidos NanConnect, NanProbe, NineRouterConnect y CodexInstall—
 // renderizados en servidor (renderToStaticMarkup, sin DOM falso) con los
 // literales exactos: en español tal y como estaban en el código y en inglés
-// tras la migración.
+// tras la migración. Los controles interactivos se prueban aparte en jsdom.
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CodexInstall } from './components/CodexInstall';
-import type { CodexInstallController, CodexInstallState, CodexSetupStatus } from './lib/codex-install';
 import { secretKey } from './lib/accounts';
+import type { CodexInstallController, CodexInstallState, CodexSetupStatus } from './lib/codex-install';
 import type { Account, AppConfig, Locale } from './lib/types';
 import { AccountEditor, AdminApiPanel, CliConnectView, NanConnect, NanPanel, NineRouterConnect, NineRouterPanel, OpenRouterPanel } from './Settings';
+import { CopilotPanel } from './settings/providers/panels';
 
 const noop = () => {};
 
@@ -25,6 +29,7 @@ const expectNone = (html: string, texts: string[], label: string) => {
 const base = {
   hiddenProviders: [],
   openrouter: { enabled: true },
+  copilot: { enabled: true, username: '', plan: 'pro', customAllowance: null },
   nan: {
     enabled: true,
     plan: 'community',
@@ -152,11 +157,6 @@ describe('API provider panels (SSR, i18n)', () => {
         'API key (alternativa)',
         'cloud.nan.builders',
         '› API Keys',
-        'nan_member</option>',
-        '<option value="gentle">Gentle</option>',
-        '<option value="inference">Inference</option>',
-        '<option value="premium">Premium</option>',
-        '>Community<',
         'Avanzado · URL, facturación y endpoint de consumo',
         'Base URL',
         'Día de inicio de facturación',
@@ -232,12 +232,6 @@ describe('API provider panels (SSR, i18n)', () => {
         'Periodo y desglose',
         'Periodo de uso',
         'Rango que muestra el orbe y su historial.',
-        '<option value="today">Hoy</option>',
-        '<option value="24h">Últimas 24 h</option>',
-        'Últimos 7 días</option>',
-        '<option value="30d">Últimos 30 días</option>',
-        '<option value="60d">Últimos 60 días</option>',
-        '<option value="all">Todo</option>',
         'Mostrar cada sub-proveedor como su propia cuenta',
         'Gasto mínimo por sub-proveedor (USD)',
         'Presupuesto (USD)',
@@ -268,9 +262,6 @@ describe('API provider panels (SSR, i18n)', () => {
         'Save and test',
         'Period and breakdown',
         'Usage period',
-        '<option value="today">Today</option>',
-        '<option value="24h">Last 24 h</option>',
-        '<option value="all">All</option>',
         'Show each sub-provider as its own account',
         'Minimum spend per sub-provider (USD)',
         'Budget (USD)',
@@ -332,6 +323,126 @@ describe('API provider panels (SSR, i18n)', () => {
     const openai = adminApi('en', 'openai_api');
     expectAll(openai, ['Pay-as-you-go · Admin key', 'Create it at', 'Organization › Admin keys'], 'en openai');
     expectNone(openai, ['Créala en', 'Mostrar gasto del mes'], 'en openai');
+  });
+});
+
+describe('Provider panel controls (DOM)', () => {
+  let host: HTMLDivElement;
+  let root: ReturnType<typeof createRoot>;
+  const drawerClose = vi.fn();
+  const onDrawerKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') drawerClose();
+  };
+  const key = (el: Element, value: string) => {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true }));
+  };
+  const options = () => [...document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')];
+
+  beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    // jsdom no implementa el scroll que usa el Select para enfocar la opción seleccionada.
+    Element.prototype.scrollIntoView ??= noop;
+    drawerClose.mockClear();
+    window.addEventListener('keydown', onDrawerKey);
+    host = document.body.appendChild(document.createElement('div'));
+    root = createRoot(host);
+  });
+
+  afterEach(() => {
+    window.removeEventListener('keydown', onDrawerKey);
+    act(() => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  });
+
+  const copilotPlans = ['Free · 50', 'Pro · 300', 'Pro+ · 1500', 'Business · 300', 'Enterprise · 1000'];
+  const nanPlans = ['nan_member', 'Gentle', 'Inference', 'Premium', 'Community'];
+  const periodsEs = ['Hoy', 'Últimas 24 h', 'Últimos 7 días', 'Últimos 30 días', 'Últimos 60 días', 'Todo'];
+  const periodsEn = ['Today', 'Last 24 h', 'Last 7 days', 'Last 30 days', 'Last 60 days', 'All'];
+
+  it.each([
+    ['copilot', 'es', CopilotPanel, 'Plan', [...copilotPlans, 'Otra cantidad'], 1, 5, { plan: 'custom' }],
+    ['copilot', 'en', CopilotPanel, 'Plan', [...copilotPlans, 'Other amount'], 1, 5, { plan: 'custom' }],
+    ['nan', 'es', NanPanel, 'Plan', nanPlans, 4, 0, { plan: 'member' }],
+    ['nan', 'en', NanPanel, 'Plan', nanPlans, 4, 0, { plan: 'member' }],
+    ['nineRouter', 'es', NineRouterPanel, 'Periodo de uso', periodsEs, 2, 5, { period: 'all' }],
+    ['nineRouter', 'en', NineRouterPanel, 'Usage period', periodsEn, 2, 5, { period: 'all' }],
+  ] as const)('operates the %s options by keyboard (%s)', async (provider, locale, Panel, name, labels, selected, target, patch) => {
+    const set = vi.fn();
+    act(() => root.render(<Panel {...common(locale)} set={set} />));
+    const trigger = host.querySelector<HTMLButtonElement>('[role="combobox"]');
+    assert(trigger, 'named combobox');
+    expect(trigger.labels?.[0]?.textContent).toBe(name);
+    expect(trigger.textContent).toBe(labels[selected]);
+    expect(trigger.tabIndex).toBe(0);
+    trigger.focus();
+    await act(async () => key(trigger, 'Enter'));
+    expect(options().map((option) => option.textContent?.trim())).toEqual(labels);
+
+    expect(document.activeElement).toBe(options()[selected]);
+    await act(async () => key(options()[selected], 'Escape'));
+    expect(options()).toHaveLength(0);
+    expect(drawerClose).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(trigger);
+    expect(set).not.toHaveBeenCalled();
+
+    await act(async () => key(trigger, 'Enter'));
+    await act(async () => {
+      key(options()[selected], target === 0 ? 'Home' : 'End');
+      await new Promise((done) => setTimeout(done, 0));
+    });
+    expect(document.activeElement).toBe(options()[target]);
+    await act(async () => key(options()[target], 'Enter'));
+    expect(set).toHaveBeenCalledExactlyOnceWith(provider, patch);
+    expect(document.activeElement).toBe(trigger);
+
+    act(() => key(trigger, 'Escape'));
+    expect(drawerClose).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['copilot', CopilotPanel, 'Free · 50'],
+    ['nan', NanPanel, 'nan_member'],
+  ] as const)('keeps the first option visible for an unmatched %s plan without writing it', (provider, Panel, label) => {
+    const set = vi.fn();
+    const cfg = { ...base, [provider]: { ...base[provider], plan: 'unlisted' } };
+    act(() => root.render(<Panel {...common('en', cfg)} set={set} />));
+    expect(host.querySelector('[role="combobox"]')?.textContent).toBe(label);
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('keeps the 9Router budget a labeled number input and clears it to null', () => {
+    const set = vi.fn();
+    const cfg = { ...base, nineRouter: { ...base.nineRouter, monthlyBudgetUsd: 25 } };
+    act(() => root.render(<NineRouterPanel {...common('en', cfg)} set={set} />));
+    const budget = [...host.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((input) => input.labels?.[0]?.textContent === 'Budget (USD)');
+    assert(budget, 'Budget (USD) spinbutton');
+    expect([budget.value, budget.min, budget.step]).toEqual(['25', '0', '1']);
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(budget, '');
+      budget.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(set).toHaveBeenCalledExactlyOnceWith('nineRouter', { monthlyBudgetUsd: null });
+  });
+
+  it('restores only the named hidden 9Router sub-orb', () => {
+    const set = vi.fn();
+    const cfg = { ...base, hiddenProviders: ['copilot', 'nine_router:kiro', 'nine_router:glm'] };
+    act(() => root.render(<NineRouterPanel {...common('en', cfg)} set={set} />));
+    const group = host.querySelector('[role="group"][aria-labelledby][aria-describedby]');
+    assert(group, 'named restore group');
+    expect(document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Hidden 9Router sub-orbs');
+    expect(document.getElementById(group.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'You hid them from their panel in the strip. Click to show them again.',
+    );
+    const [restore, remaining] = group.querySelectorAll('button');
+    expect(restore?.textContent).toBe('9Router · kiro · show');
+    expect(remaining?.textContent).toBe('9Router · glm · show');
+    restore.focus();
+    expect(document.activeElement).toBe(restore);
+    expect(set).not.toHaveBeenCalled();
+    act(() => restore.click());
+    expect(set).toHaveBeenCalledExactlyOnceWith('hiddenProviders', ['copilot', 'nine_router:glm']);
   });
 });
 

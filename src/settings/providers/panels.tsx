@@ -1,3 +1,5 @@
+import { Button, Field as DsField, FieldMessage, Input, Select, type SelectOption, Stack, Text } from '@egdev/ui';
+import { type KeyboardEvent, useId } from 'react';
 import { t } from '../../i18n';
 import type { CodexInstallController } from '../../lib/codex-install';
 import { isAccountVisible } from '../../lib/settings-visibility';
@@ -5,10 +7,21 @@ import type { AppConfig, Locale, NineRouterPeriod, SecretKey, SecretStatus } fro
 import { hiddenNineRouterIds, nineRouterSubName, revealIds } from '../../lib/visibility';
 import { LINKS } from '../links';
 import { Field, Link, SecretInput, Section, Toggle } from '../ui';
+import { copilotPlanOptions, nanPlanOptions } from './accounts';
 import { CliConnect } from './cli-connect';
 import { NanConnect, NanProbe, NineRouterConnect } from './connections';
 import { HealthStep, type HealthProps } from './health';
 import { numOrNull, strOrNull } from './input-values';
+
+// Don't let the drawer's window listener close it when Select already handled Escape.
+function keepSelectEscapeLocal(event: KeyboardEvent) {
+  if (event.key === 'Escape' && event.defaultPrevented) event.stopPropagation();
+}
+
+// Match the native select's first-option fallback without rewriting saved plans.
+function visiblePlan(options: SelectOption[], plan: string) {
+  return options.find(({ value }) => value === plan)?.value ?? options[0]?.value ?? '';
+}
 
 /** Lo que comparten los paneles por proveedor de suscripción de Ajustes › Proveedores. */
 type PanelProps = {
@@ -125,10 +138,10 @@ export function SubscriptionPanel({
       <details className="q-details">
         <summary>{t(locale, 'settings.providers.panels.advancedSessionLogin')}</summary>
         <Field label={info.file} aside={info.aside}>
-          <input type="text" spellCheck={false} value={cfg[p].credentialsPath ?? ''} onChange={(e) => set(p, { credentialsPath: strOrNull(e.target.value) })} />
+          <Input type="text" spellCheck={false} value={cfg[p].credentialsPath ?? ''} onChange={(e) => set(p, { credentialsPath: strOrNull(e.target.value) })} />
         </Field>
         <Field label={t(locale, 'settings.providers.panels.loginCommand')}>
-          <input type="text" spellCheck={false} value={cfg[p].loginCommand} onChange={(e) => set(p, { loginCommand: e.target.value })} />
+          <Input type="text" spellCheck={false} value={cfg[p].loginCommand} onChange={(e) => set(p, { loginCommand: e.target.value })} />
         </Field>
       </details>
     </Section>
@@ -168,7 +181,7 @@ export function CursorPanel({ locale, cfg, secrets, set, setVisibility, loadSecr
             </>
           }
         >
-          <input
+          <Input
             type="text"
             spellCheck={false}
             value={cfg.cursor.credentialsPath ?? ''}
@@ -201,6 +214,7 @@ export function AntigravityPanel({ locale, cfg, setVisibility, healthFor }: Pane
 }
 
 export function CopilotPanel({ locale, cfg, secrets, set, setVisibility, loadSecrets, healthFor }: PanelProps) {
+  const plans = copilotPlanOptions(locale);
   return (
     <Section kicker={t(locale, 'settings.providers.panels.kickerOfficialApi')} title="GitHub Copilot">
       <Toggle
@@ -214,7 +228,7 @@ export function CopilotPanel({ locale, cfg, secrets, set, setVisibility, loadSec
           <b>{t(locale, 'settings.providers.accountEditor.copilotUserPlan')}</b>
           <div className="q-cols">
             <Field label={t(locale, 'settings.providers.accountEditor.githubUser')}>
-              <input
+              <Input
                 type="text"
                 spellCheck={false}
                 placeholder="egdev6"
@@ -222,20 +236,13 @@ export function CopilotPanel({ locale, cfg, secrets, set, setVisibility, loadSec
                 onChange={(e) => set('copilot', { username: e.target.value })}
               />
             </Field>
-            <Field label={t(locale, 'settings.providers.planLabel')}>
-              <select value={cfg.copilot.plan} onChange={(e) => set('copilot', { plan: e.target.value })}>
-                <option value="free">Free · 50</option>
-                <option value="pro">Pro · 300</option>
-                <option value="pro_plus">Pro+ · 1500</option>
-                <option value="business">Business · 300</option>
-                <option value="enterprise">Enterprise · 1000</option>
-                <option value="custom">{t(locale, 'settings.providers.accountEditor.planCustom')}</option>
-              </select>
-            </Field>
+            <DsField label={t(locale, 'settings.providers.planLabel')} onKeyDown={keepSelectEscapeLocal}>
+              <Select options={plans} value={visiblePlan(plans, cfg.copilot.plan)} onValueChange={(plan) => set('copilot', { plan })} />
+            </DsField>
           </div>
           {cfg.copilot.plan === 'custom' && (
             <Field label={t(locale, 'settings.providers.accountEditor.customAllowance')}>
-              <input
+              <Input
                 type="number"
                 min={1}
                 value={cfg.copilot.customAllowance ?? ''}
@@ -312,7 +319,7 @@ export function MiniMaxPanel({ locale, cfg, secrets, set, setVisibility, loadSec
       <details className="q-details">
         <summary>{t(locale, 'settings.providers.panels.minimax.advanced')}</summary>
         <Field label="Base URL" hint={t(locale, 'settings.providers.panels.minimax.baseUrlHint')}>
-          <input type="text" spellCheck={false} value={cfg.minimax.baseUrl} onChange={(e) => set('minimax', { baseUrl: e.target.value })} />
+          <Input type="text" spellCheck={false} value={cfg.minimax.baseUrl} onChange={(e) => set('minimax', { baseUrl: e.target.value })} />
         </Field>
       </details>
     </Section>
@@ -416,6 +423,7 @@ export function OpenRouterPanel({ locale, cfg, secrets, setVisibility, loadSecre
 }
 
 export function NanPanel({ locale, cfg, secrets, set, setVisibility, loadSecrets, healthFor }: PanelProps) {
+  const plans = nanPlanOptions();
   return (
     <Section kicker={t(locale, 'settings.providers.panels.nan.kicker')} title="NaN Builders">
       <Toggle
@@ -446,36 +454,30 @@ export function NanPanel({ locale, cfg, secrets, set, setVisibility, loadSecrets
         </li>
         <li data-done>
           <b>{t(locale, 'settings.providers.planLabel')}</b>
-          <Field label={t(locale, 'settings.providers.planLabel')}>
-            <select value={cfg.nan.plan} onChange={(e) => set('nan', { plan: e.target.value })}>
-              <option value="member">nan_member</option>
-              <option value="gentle">Gentle</option>
-              <option value="inference">Inference</option>
-              <option value="premium">Premium</option>
-              <option value="community">Community</option>
-            </select>
-          </Field>
+          <DsField label={t(locale, 'settings.providers.planLabel')} onKeyDown={keepSelectEscapeLocal}>
+            <Select options={plans} value={visiblePlan(plans, cfg.nan.plan)} onValueChange={(plan) => set('nan', { plan })} />
+          </DsField>
         </li>
         <HealthStep id="nan" {...healthFor('nan', !cfg.nan.enabled)} />
       </ol>
       <details className="q-details">
         <summary>{t(locale, 'settings.providers.panels.nan.advancedSummary')}</summary>
         <Field label="Base URL">
-          <input type="text" spellCheck={false} value={cfg.nan.baseUrl} onChange={(e) => set('nan', { baseUrl: e.target.value })} />
+          <Input type="text" spellCheck={false} value={cfg.nan.baseUrl} onChange={(e) => set('nan', { baseUrl: e.target.value })} />
         </Field>
         <Field label={t(locale, 'settings.providers.panels.nan.billingDayLabel')} hint={t(locale, 'settings.providers.panels.nan.billingDayHint')}>
-          <input type="number" min={1} max={28} value={cfg.nan.billingDay} onChange={(e) => set('nan', { billingDay: Number(e.target.value) || 1 })} />
+          <Input type="number" min={1} max={28} value={cfg.nan.billingDay} onChange={(e) => set('nan', { billingDay: Number(e.target.value) || 1 })} />
         </Field>
         <NanProbe locale={locale} />
         <Field label={t(locale, 'settings.providers.panels.nan.usageEndpointLabel')} hint={t(locale, 'settings.providers.panels.nan.usageEndpointHint')}>
-          <input type="text" spellCheck={false} value={cfg.nan.usageUrl ?? ''} onChange={(e) => set('nan', { usageUrl: strOrNull(e.target.value) })} />
+          <Input type="text" spellCheck={false} value={cfg.nan.usageUrl ?? ''} onChange={(e) => set('nan', { usageUrl: strOrNull(e.target.value) })} />
         </Field>
         <div className="q-cols">
           <Field label={t(locale, 'settings.providers.panels.nan.pointerUsedLabel')} hint={t(locale, 'settings.providers.panels.nan.pointerUsedHint')}>
-            <input type="text" spellCheck={false} value={cfg.nan.usedPointer ?? ''} onChange={(e) => set('nan', { usedPointer: strOrNull(e.target.value) })} />
+            <Input type="text" spellCheck={false} value={cfg.nan.usedPointer ?? ''} onChange={(e) => set('nan', { usedPointer: strOrNull(e.target.value) })} />
           </Field>
           <Field label={t(locale, 'settings.providers.panels.nan.pointerLimitLabel')} hint={t(locale, 'settings.providers.panels.nan.pointerLimitHint')}>
-            <input
+            <Input
               type="text"
               spellCheck={false}
               value={cfg.nan.limitPointer ?? ''}
@@ -484,7 +486,7 @@ export function NanPanel({ locale, cfg, secrets, set, setVisibility, loadSecrets
           </Field>
         </div>
         <Field label={t(locale, 'settings.providers.panels.nan.usageLabelField')}>
-          <input
+          <Input
             type="text"
             value={cfg.nan.usageLabel ?? ''}
             placeholder={t(locale, 'settings.providers.panels.nan.usageLabelPlaceholder')}
@@ -497,6 +499,9 @@ export function NanPanel({ locale, cfg, secrets, set, setVisibility, loadSecrets
 }
 
 export function NineRouterPanel({ locale, cfg, secrets, set, setVisibility, loadSecrets, healthFor }: PanelProps) {
+  const hidden = hiddenNineRouterIds(cfg.hiddenProviders);
+  const hiddenTitleId = useId();
+  const hiddenHintId = useId();
   return (
     <Section kicker={t(locale, 'settings.providers.panels.nineRouter.kicker')} title="9Router">
       <Toggle label={t(locale, 'settings.providers.showInWidget')} checked={cfg.nineRouter.enabled} onChange={(v) => setVisibility('nine_router', v)} />
@@ -510,23 +515,31 @@ export function NineRouterPanel({ locale, cfg, secrets, set, setVisibility, load
         </li>
         <li data-done>
           <b>{t(locale, 'settings.providers.panels.nineRouter.periodTitle')}</b>
-          <Field label={t(locale, 'settings.providers.panels.nineRouter.periodLabel')} hint={t(locale, 'settings.providers.panels.nineRouter.periodHint')}>
-            <select value={cfg.nineRouter.period} onChange={(e) => set('nineRouter', { period: e.target.value as NineRouterPeriod })}>
-              <option value="today">{t(locale, 'settings.providers.panels.nineRouter.periodToday')}</option>
-              <option value="24h">{t(locale, 'settings.providers.panels.nineRouter.period24h')}</option>
-              <option value="7d">{t(locale, 'settings.providers.panels.nineRouter.period7d')}</option>
-              <option value="30d">{t(locale, 'settings.providers.panels.nineRouter.period30d')}</option>
-              <option value="60d">{t(locale, 'settings.providers.panels.nineRouter.period60d')}</option>
-              <option value="all">{t(locale, 'settings.providers.panels.nineRouter.periodAll')}</option>
-            </select>
-          </Field>
+          <DsField
+            label={t(locale, 'settings.providers.panels.nineRouter.periodLabel')}
+            hint={t(locale, 'settings.providers.panels.nineRouter.periodHint')}
+            onKeyDown={keepSelectEscapeLocal}
+          >
+            <Select
+              options={[
+                { value: 'today', label: t(locale, 'settings.providers.panels.nineRouter.periodToday') },
+                { value: '24h', label: t(locale, 'settings.providers.panels.nineRouter.period24h') },
+                { value: '7d', label: t(locale, 'settings.providers.panels.nineRouter.period7d') },
+                { value: '30d', label: t(locale, 'settings.providers.panels.nineRouter.period30d') },
+                { value: '60d', label: t(locale, 'settings.providers.panels.nineRouter.period60d') },
+                { value: 'all', label: t(locale, 'settings.providers.panels.nineRouter.periodAll') },
+              ]}
+              value={cfg.nineRouter.period}
+              onValueChange={(period) => set('nineRouter', { period: period as NineRouterPeriod })}
+            />
+          </DsField>
           <Toggle
             label={t(locale, 'settings.providers.panels.nineRouter.subprovidersToggle')}
             checked={cfg.nineRouter.showSubProviders}
             onChange={(v) => set('nineRouter', { showSubProviders: v })}
           />
           <Field label={t(locale, 'settings.providers.panels.nineRouter.minSpendLabel')} hint={t(locale, 'settings.providers.panels.nineRouter.minSpendHint')}>
-            <input
+            <Input
               type="number"
               min={0}
               step="0.5"
@@ -535,7 +548,7 @@ export function NineRouterPanel({ locale, cfg, secrets, set, setVisibility, load
             />
           </Field>
           <Field label={t(locale, 'settings.providers.panels.nineRouter.budgetLabel')} hint={t(locale, 'settings.providers.panels.nineRouter.budgetHint')}>
-            <input
+            <Input
               type="number"
               min={0}
               step="1"
@@ -549,27 +562,24 @@ export function NineRouterPanel({ locale, cfg, secrets, set, setVisibility, load
       <details className="q-details">
         <summary>{t(locale, 'settings.providers.panels.nineRouter.advancedSummary')}</summary>
         <Field label="Base URL" hint={t(locale, 'settings.providers.panels.nineRouter.baseUrlHint')}>
-          <input type="text" spellCheck={false} value={cfg.nineRouter.baseUrl} onChange={(e) => set('nineRouter', { baseUrl: e.target.value })} />
+          <Input type="text" spellCheck={false} value={cfg.nineRouter.baseUrl} onChange={(e) => set('nineRouter', { baseUrl: e.target.value })} />
         </Field>
       </details>
-      {(() => {
-        // Suborbes de 9Router ocultados desde el widget: se pueden recuperar aquí.
-        const hidden = hiddenNineRouterIds(cfg.hiddenProviders);
-        if (hidden.length === 0) return null;
-        return (
-          <div className="eg-field">
-            <span className="eg-field__label">{t(locale, 'settings.providers.panels.nineRouter.hiddenTitle')}</span>
-            <div className="q-chips">
-              {hidden.map((id) => (
-                <button key={id} type="button" className="eg-chip" onClick={() => set('hiddenProviders', revealIds(cfg.hiddenProviders, [id]))}>
-                  {nineRouterSubName(id)} · {t(locale, 'settings.providers.panels.nineRouter.hiddenShow')}
-                </button>
-              ))}
-            </div>
-            <small className="eg-field__hint">{t(locale, 'settings.providers.panels.nineRouter.hiddenHint')}</small>
+      {hidden.length > 0 && (
+        <Stack gap={2} role="group" aria-labelledby={hiddenTitleId} aria-describedby={hiddenHintId}>
+          <Text id={hiddenTitleId} variant="body">
+            {t(locale, 'settings.providers.panels.nineRouter.hiddenTitle')}
+          </Text>
+          <div className="q-chips">
+            {hidden.map((id) => (
+              <Button key={id} type="button" variant="neutral" size="sm" onClick={() => set('hiddenProviders', revealIds(cfg.hiddenProviders, [id]))}>
+                {nineRouterSubName(id)} · {t(locale, 'settings.providers.panels.nineRouter.hiddenShow')}
+              </Button>
+            ))}
           </div>
-        );
-      })()}
+          <FieldMessage id={hiddenHintId}>{t(locale, 'settings.providers.panels.nineRouter.hiddenHint')}</FieldMessage>
+        </Stack>
+      )}
     </Section>
   );
 }
@@ -610,7 +620,7 @@ export function AdminApiPanel({ locale, cfg, secrets, set, setVisibility, loadSe
         <li data-done={cfg[k].monthlyBudgetUsd != null || undefined}>
           <b>{t(locale, 'settings.providers.accountEditor.budgetTitle')}</b>
           <Field label={t(locale, 'settings.providers.accountEditor.budgetLabel')}>
-            <input
+            <Input
               type="number"
               min={0}
               step="any"
