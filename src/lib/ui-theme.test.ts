@@ -290,9 +290,8 @@ describe('cascade against the layered DS (#322)', () => {
     expect(theme).not.toContain('.q-settings__nav .eg-menu__item');
   });
 
-  it('keeps the DS hover and focus colour on the sidebar toggle, which out-specifies its muted resting colour', () => {
-    expect(rule('.q-nav-toggle').trim()).toBe('margin-top: auto;');
-    expect(rule('.q-nav-toggle:not(:hover, :focus-visible, .is-hover)').trim()).toBe('color: var(--color-fg-muted);');
+  it('leaves the Sidebar toggle styling to the DS', () => {
+    expect(theme).not.toContain('.q-nav-toggle');
   });
 
   it('lets the DS hover border show on the detail panel instead of pinning it with a border shorthand', () => {

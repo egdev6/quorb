@@ -1,68 +1,96 @@
-// Corte visible de i18n (T2b-U2 R7/R8): la navegación de Ajustes y los títulos
-// de la cabecera, renderizados en servidor (renderToStaticMarkup, sin DOM
-// falso) con las etiquetas exactas en español y en inglés.
+// @vitest-environment jsdom
+// Corte visible de i18n (T2b-U2 R7/R8): etiquetas exactas en español e inglés.
+// La navegación se comprueba por su landmark, nombres y estados ARIA.
+import type { ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Locale } from '../lib/types';
 import { SettingsHeadTitles, SettingsNav } from '../Settings';
 
-const navProps = (locale: Locale, navCollapsed = false) => ({
-  appName: 'Quorb',
-  section: 'look' as const,
-  locale,
-  navCollapsed,
-  onSelectSection: () => {},
-  onToggleNav: () => {},
-  pendingProviders: 0,
-  shortcutErrors: [],
-  shortcutWarnings: [],
-});
+function renderNav(locale: Locale, overrides: Partial<ComponentProps<typeof SettingsNav>> = {}) {
+  const html = renderToStaticMarkup(
+    <SettingsNav
+      appName="Quorb"
+      section="look"
+      locale={locale}
+      collapsed={false}
+      onSelectSection={() => {}}
+      onCollapsedChange={() => {}}
+      pendingProviders={0}
+      shortcutErrors={[]}
+      shortcutWarnings={[]}
+      {...overrides}
+    />,
+  );
+  return new DOMParser().parseFromString(html, 'text/html');
+}
+
+function actions(doc: Document, label: string) {
+  const landmark = doc.querySelector(`nav[aria-label="${label}"]`);
+  if (!landmark) throw new Error(`Missing navigation landmark: ${label}`);
+  return [...landmark.querySelectorAll('button')];
+}
+
+function nameOf(button: Element) {
+  const copy = button.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll('[aria-hidden="true"], [hidden]')) hidden.remove();
+  return (copy.getAttribute('aria-label') ?? copy.textContent ?? '').trim().replace(/\s+/g, ' ');
+}
 
 describe('SettingsNav (SSR)', () => {
-  it('renders the Spanish nav labels copied verbatim from the current literals', () => {
-    const html = renderToStaticMarkup(<SettingsNav {...navProps('es')} />);
-    for (const label of ['Proveedores', 'Apariencia', 'Alertas', 'Atajos', 'Actualizaciones', 'Ajustes']) {
-      expect(html, `falta «${label}» en es`).toContain(label);
-    }
-    expect(html).not.toContain('Providers');
-    expect(html).not.toContain('Appearance');
+  it('renders the Spanish nav labels and Quorb identity', () => {
+    const doc = renderNav('es');
+    expect(doc.body.textContent).toContain('Quorb');
+    expect(actions(doc, 'Secciones de ajustes').map(nameOf)).toEqual(['Proveedores', 'Apariencia', 'Alertas', 'Atajos', 'Actualizaciones']);
   });
 
   it('renders the English nav labels when the locale is en', () => {
-    const html = renderToStaticMarkup(<SettingsNav {...navProps('en')} />);
-    for (const label of ['Providers', 'Appearance', 'Alerts', 'Shortcuts', 'Updates', 'Settings']) {
-      expect(html, `falta «${label}» en en`).toContain(label);
-    }
-    expect(html).not.toContain('Proveedores');
-    expect(html).not.toContain('Apariencia');
+    expect(actions(renderNav('en'), 'Settings sections').map(nameOf)).toEqual(['Providers', 'Appearance', 'Alerts', 'Shortcuts', 'Updates']);
   });
 
-  it('keeps the localized label in the nav when collapsed', () => {
-    const html = renderToStaticMarkup(<SettingsNav {...navProps('en', true)} />);
-    expect(html).toContain('>Providers<');
+  it('keeps section names and both counts readable in the collapsed rail', () => {
+    const doc = renderNav('en', { collapsed: true, pendingProviders: 2, shortcutErrors: ['one error'], shortcutWarnings: ['one warning', 'another warning'] });
+    expect(actions(doc, 'Settings sections').map(nameOf)).toEqual([
+      expect.stringMatching(/^Providers\D*2$/),
+      'Appearance',
+      'Alerts',
+      expect.stringMatching(/^Shortcuts\D*3$/),
+      'Updates',
+    ]);
   });
 
-  // #181 (punto 1): los avisos de Wayland también cuentan en el badge de
-  // «Atajos», sumados a los errores de registro.
+  // #181 (punto 1): los avisos de Wayland cuentan junto a los errores de registro.
   it('counts shortcut warnings together with errors in the shortcuts nav badge', () => {
-    const html = renderToStaticMarkup(
-      <SettingsNav
-        {...navProps('es')}
-        {...{ shortcutErrors: ['Ctrl+Alt+U: no se pudo registrar'], shortcutWarnings: ['Mostrar / ocultar (Ctrl+Alt+H): vía X11/XWayland'] }}
-      />,
-    );
-    expect(html).toMatch(/>2<\/span>/);
-    expect(html).not.toMatch(/>1<\/span>/);
+    const doc = renderNav('es', {
+      shortcutErrors: ['Ctrl+Alt+U: no se pudo registrar'],
+      shortcutWarnings: ['Mostrar / ocultar (Ctrl+Alt+H): vía X11/XWayland'],
+    });
+    expect(actions(doc, 'Secciones de ajustes').map(nameOf)).toContainEqual(expect.stringMatching(/^Atajos\D*2$/));
   });
 
   it('shows a badge for warnings alone when there are no errors', () => {
-    const html = renderToStaticMarkup(<SettingsNav {...navProps('es')} {...{ shortcutErrors: [], shortcutWarnings: ['a', 'b', 'c'] }} />);
-    expect(html).toMatch(/>3<\/span>/);
+    const doc = renderNav('es', { shortcutWarnings: ['a', 'b', 'c'] });
+    expect(actions(doc, 'Secciones de ajustes').map(nameOf)).toContainEqual(expect.stringMatching(/^Atajos\D*3$/));
   });
 
   it('hides the shortcuts badge when there are neither errors nor warnings', () => {
-    const html = renderToStaticMarkup(<SettingsNav {...navProps('es')} />);
-    expect(html).not.toMatch(/>\d+<\/span>/);
+    expect(actions(renderNav('es'), 'Secciones de ajustes').map(nameOf)).toContain('Atajos');
+  });
+
+  it.each([
+    ['look', 'Apariencia', false],
+    ['providers', 'Proveedores', true],
+  ] as const)('marks only %s as the current section', (section, name, collapsed) => {
+    const buttons = actions(renderNav('es', { section, collapsed }), 'Secciones de ajustes');
+    expect(buttons.filter((button) => button.getAttribute('aria-current') === 'true').map(nameOf)).toEqual([name]);
+  });
+
+  it.each([
+    ['es', 'Contraer el menú', 'Expandir el menú'],
+    ['en', 'Collapse the menu', 'Expand the menu'],
+  ] as const)('localizes the built-in toggle in %s', (locale, collapse, expand) => {
+    expect([...renderNav(locale).querySelectorAll('button[aria-expanded="true"]')].map(nameOf)).toEqual([collapse]);
+    expect([...renderNav(locale, { collapsed: true }).querySelectorAll('button[aria-expanded="false"]')].map(nameOf)).toEqual([expand]);
   });
 });
 
@@ -98,33 +126,5 @@ describe('SettingsHeadTitles (SSR)', () => {
   it('renders the section descriptions in both locales', () => {
     expect(renderToStaticMarkup(<SettingsHeadTitles locale="es" section="providers" />)).toContain('Qué se consulta y cómo se conecta cada proveedor.');
     expect(renderToStaticMarkup(<SettingsHeadTitles locale="en" section="providers" />)).toContain('What gets checked and how each provider connects.');
-  });
-});
-
-// `aria-current` y `aria-expanded` siguen la sección seleccionada y el plegado
-// del menú (nota 3 de #204, T2c slice 2 C1b).
-describe('SettingsNav: aria-current and aria-expanded follow the state (SSR)', () => {
-  const count = (html: string, needle: string) => html.split(needle).length - 1;
-  const nav = (over: { section?: 'providers' | 'look'; navCollapsed?: boolean }) =>
-    renderToStaticMarkup(<SettingsNav {...navProps('es', over.navCollapsed ?? false)} section={over.section ?? 'look'} />);
-
-  it('marks only the selected section as the current page', () => {
-    const look = nav({ section: 'look' });
-    expect(count(look, 'aria-current="true"')).toBe(1);
-    expect(look.slice(look.indexOf('aria-current="true"'))).toMatch(/^[^<]*>[\s\S]*?Apariencia/);
-    expect(look.slice(0, look.indexOf('aria-current="true"'))).not.toContain('Apariencia');
-    const providers = nav({ section: 'providers' });
-    expect(count(providers, 'aria-current="true"')).toBe(1);
-    expect(providers.slice(providers.indexOf('aria-current="true"'))).toMatch(/^[^<]*>[\s\S]*?Proveedores/);
-    expect(providers.slice(0, providers.indexOf('aria-current="true"'))).not.toContain('Alertas');
-  });
-
-  it('sets aria-expanded on the toggle from the collapsed state', () => {
-    const open = nav({ navCollapsed: false });
-    expect(open).toContain('aria-expanded="true"');
-    expect(open).not.toContain('aria-expanded="false"');
-    const collapsed = nav({ navCollapsed: true });
-    expect(collapsed).toContain('aria-expanded="false"');
-    expect(collapsed).not.toContain('aria-expanded="true"');
   });
 });

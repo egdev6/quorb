@@ -80,14 +80,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#327.',
   },
   {
-    file: 'src/settings/chrome.tsx',
-    pattern:
-      "<button type=\"button\" className=\"eg-menu__item q-nav-toggle\" aria-expanded={!navCollapsed} aria-label={navCollapsed ? t(locale, 'settings.nav.expand') : t(locale, 'settings.nav.collapse')} title={navCollapsed ? t(locale, 'settings.nav.expand') : t(locale, 'settings.nav.collapse')} onClick={onToggleNav} >",
-    issue: 'egdev6/egdev-design-system#676',
-    reason:
-      'The collapse toggle is ours, outside NavList; remove when the DS ships the collapsed NavList rail mode (egdev-design-system#676) and Quorb adopts it.',
-  },
-  {
     file: 'src/settings/providers/panels.tsx',
     pattern:
       '<input type="text" spellCheck={false} value={cfg[p].credentialsPath ?? \'\'} onChange={(e) => set(p, { credentialsPath: strOrNull(e.target.value) })} />',
@@ -205,13 +197,5 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
       "<button ref={peekRef} type=\"button\" className=\"peek\" aria-label={placementFailed ? `${t(locale, 'widget.retryShow')}${placementReasonText ? `: ${placementReasonText}` : ''}` : t(locale, 'widget.show')} title={placementFailed ? (placementReasonText ?? undefined) : undefined} aria-controls=\"quorb-strip\" aria-hidden={(phase === 'open' && !peekFocused) || undefined} tabIndex={phase === 'hidden' || (placementFailed && (usesPeekWindow(phase) || phase === 'preparing')) ? 0 : -1} onTransitionEnd={(e) => { if (phase === 'leaving-handle' && e.target === e.currentTarget && e.propertyName === 'opacity') finishTransition(); }} onFocus={() => setPeekFocused(true)} onBlur={() => setPeekFocused(false)} onClick={() => { setCollapsed(false); setPlacementRetry((n) => n + 1); }} >",
     issue: 'quorb#326',
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#326.',
-  },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern: '<small className="q-field-aside" id={asideId}>',
-    issue: 'egdev6/egdev-design-system#682',
-    kind: 'component-gap',
-    comment: '// TODO(egdev-design-system#682): FieldMessage.children is `string` in 0.15.0, so rich secondary',
-    reason: 'Remove when the DS ships rich secondary field text (egdev-design-system#682) and Quorb adopts it.',
   },
 ];
