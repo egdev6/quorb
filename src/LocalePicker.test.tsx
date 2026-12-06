@@ -1,10 +1,23 @@
+// @vitest-environment jsdom
 // Selector de idioma del primer arranque (#235, S8). Sin idioma elegido no hay
 // textos traducibles: solo nombres nativos, sin foco ni selección previa (P4) y
 // sin detectar el idioma del sistema.
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import capability from '../src-tauri/capabilities/locale-picker.json';
+import { api } from './lib/api';
 import { fitToContent, LocalePicker, logicalPerCssPx, MIN_HEIGHT, MIN_WIDTH, PICKER_OPTIONS } from './LocalePicker';
+
+// El efecto de medición usa la ventana de Tauri; en jsdom se sustituye por un doble sin IPC.
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => ({
+    scaleFactor: async () => 1,
+    innerSize: async () => ({ toLogical: () => ({ width: 420, height: 240 }) }),
+    setSize: async () => {},
+  }),
+}));
 
 describe('fitToContent (P1)', () => {
   it('clamps content smaller than the minimum to 420x240', () => {
@@ -77,5 +90,86 @@ describe('LocalePicker', () => {
     // quedaría pegada a la izquierda cuando la ventana está en su mínimo de ancho.
     const html = renderToStaticMarkup(<LocalePicker />);
     expect(html).toContain('margin:0 auto');
+  });
+});
+
+// Regresión de #328: el control migrado al `Button` del DS sigue ofreciendo las
+// dos opciones y dispara `choose_locale` con el idioma elegido. `renderToStaticMarkup`
+// no ejecuta el click, así que este caso usa DOM real.
+describe('LocalePicker (DOM): locale switching', () => {
+  let container: HTMLDivElement;
+  let root: ReturnType<typeof createRoot>;
+  let chooseLocale: ReturnType<typeof vi.spyOn>;
+
+  beforeAll(() => {
+    (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+    if (!('ResizeObserver' in globalThis)) {
+      (globalThis as Record<string, unknown>).ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+    }
+    // jsdom no implementa la Font Loading API que usa el medidor para reajustar la ventana.
+    (document as unknown as { fonts: { ready: Promise<unknown> } }).fonts = { ready: Promise.resolve() };
+  });
+
+  beforeEach(() => {
+    chooseLocale = vi.spyOn(api, 'chooseLocale').mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+  });
+
+  const renderPicker = () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root.render(<LocalePicker />);
+    });
+    return container;
+  };
+
+  it.each([
+    ['es', 'Español'],
+    ['en', 'English'],
+  ] as const)('renders the options and switches to %s when its button is clicked', async (locale, label) => {
+    const picker = renderPicker();
+    const buttons = [...picker.querySelectorAll('button')];
+    expect(buttons.map((button) => button.textContent)).toEqual(['Español', 'English']);
+
+    const target = buttons.find((button) => button.textContent === label);
+    expect(target).toBeDefined();
+
+    await act(async () => {
+      target?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await Promise.resolve();
+    });
+
+    expect(chooseLocale).toHaveBeenCalledTimes(1);
+    expect(chooseLocale).toHaveBeenCalledWith(locale);
+  });
+
+  it('disables both options while the choice is being saved', async () => {
+    chooseLocale.mockReturnValue(new Promise<void>(() => {}));
+    const picker = renderPicker();
+    const [spanish, english] = [...picker.querySelectorAll('button')];
+
+    await act(async () => {
+      spanish.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await Promise.resolve();
+    });
+
+    expect(spanish.disabled).toBe(true);
+    expect(english.disabled).toBe(true);
+    await act(async () => {
+      english.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(chooseLocale).toHaveBeenCalledTimes(1);
   });
 });
