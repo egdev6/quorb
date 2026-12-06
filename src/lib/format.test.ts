@@ -543,7 +543,7 @@ describe('a different billing regime does not bring the old meters back (T31b)',
     // no revive el medidor por modelo de la cuenta de asignación por modelo.
     const previous: UsageReport = { ...base, status: 'ok', billingRegime: 'model-quota', meters: [modelQuotaMeter] };
     const credits: UsageReport = { ...base, status: 'warning', billingRegime: 'credits', message: 'suscripción inactiva', meters: [] };
-    const [merged] = mergeReports([previous], [credits]);
+    const [merged] = mergeReports([previous], [credits], BEFORE_WINDOW_END);
     // El medidor del régimen anterior no aparece.
     expect(merged.meters).toEqual([]);
     // Y no queda nada viejo que conservar: el informe no se marca desactualizado.
@@ -557,7 +557,7 @@ describe('a different billing regime does not bring the old meters back (T31b)',
     // los del régimen anterior no se conservan.
     const previous: UsageReport = { ...base, status: 'ok', billingRegime: 'model-quota', meters: [modelQuotaMeter] };
     const credits: UsageReport = { ...base, status: 'warning', billingRegime: 'credits', message: 'suscripción inactiva', meters: [rateMeter] };
-    const [merged] = mergeReports([previous], [credits]);
+    const [merged] = mergeReports([previous], [credits], BEFORE_WINDOW_END);
     expect(merged.meters.map((m) => m.id)).toEqual(['rate_requests']);
     expect(merged.meters[0].stale).toBeUndefined();
   });
@@ -567,7 +567,7 @@ describe('a different billing regime does not bring the old meters back (T31b)',
     // conservan como estaban (desactualizados, con su fecha).
     const previous: UsageReport = { ...base, status: 'ok', billingRegime: 'model-quota', meters: [modelQuotaMeter] };
     const failed: UsageReport = { ...base, status: 'warning', billingRegime: 'model-quota', message: 'cuota no disponible', meters: [] };
-    const [merged] = mergeReports([previous], [failed]);
+    const [merged] = mergeReports([previous], [failed], BEFORE_WINDOW_END);
     expect(merged.stale).toBe(true);
     expect(merged.meters.map((m) => m.id)).toEqual(['model:deepseek-v4-flash']);
     expect(merged.meters[0].readAt).toBe(previous.fetchedAt);
@@ -578,7 +578,7 @@ describe('a different billing regime does not bring the old meters back (T31b)',
     // comparación posible, así que el comportamiento es el de siempre.
     const previous: UsageReport = { ...base, status: 'ok', meters: [modelQuotaMeter] };
     const failed: UsageReport = { ...base, status: 'warning', message: 'sin cuota', meters: [] };
-    const [merged] = mergeReports([previous], [failed]);
+    const [merged] = mergeReports([previous], [failed], BEFORE_WINDOW_END);
     expect(merged.stale).toBe(true);
     expect(merged.meters.map((m) => m.id)).toEqual(['model:deepseek-v4-flash']);
   });
@@ -590,7 +590,7 @@ describe('a different billing regime does not bring the old meters back (T31b)',
     // conservan como estaban (desactualizados, con su fecha).
     const previous: UsageReport = { ...base, status: 'ok', meters: [modelQuotaMeter] };
     const failed: UsageReport = { ...base, status: 'warning', billingRegime: 'credits', message: 'sin cuota', meters: [] };
-    const [merged] = mergeReports([previous], [failed]);
+    const [merged] = mergeReports([previous], [failed], BEFORE_WINDOW_END);
     expect(merged.meters.map((m) => m.id)).toEqual(['model:deepseek-v4-flash']);
     // Con la fecha de su lectura.
     expect(merged.meters[0].readAt).toBe(previous.fetchedAt);
@@ -622,7 +622,7 @@ describe('a different billing regime does not bring the old meters back (T31b)',
     // comparación posible y el último ciclo correcto se sigue guardando.
     const previous: UsageReport = { ...base, status: 'ok', billingRegime: 'model-quota', meters: [modelQuotaMeter] };
     const failed: UsageReport = { ...base, status: 'warning', message: 'sin cuota', meters: [] };
-    const [merged] = mergeReports([previous], [failed]);
+    const [merged] = mergeReports([previous], [failed], BEFORE_WINDOW_END);
     expect(merged.stale).toBe(true);
     expect(merged.meters.map((m) => m.id)).toEqual(['model:deepseek-v4-flash']);
     expect(merged.meters[0].readAt).toBe(previous.fetchedAt);
