@@ -236,8 +236,6 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
   color: var(--color-action-primary-solid-fg);
   font: 800 22px/1 var(--font-display);
 }
-/* Campo con texto de ayuda o acción fuera de la descripción: el texto va debajo del control, no al lado. */
-.q-field-stack { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-2); min-width: 0; }
 
 .q-settings__main { display: flex; flex-direction: column; min-width: 0; overflow-y: auto; }
 .q-settings__content { display: flex; flex-direction: column; gap: 24px; padding: 32px 40px 32px; }
@@ -289,15 +287,6 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
   font-size: var(--text-row-description);
   line-height: var(--text-row-description--line-height);
   font-weight: var(--text-row-description--font-weight);
-}
-/* TODO(egdev-design-system#682): FieldMessage.children es `string` en 0.15, así que el texto
-   secundario rico junto a un campo (código, links, botón de restablecer) usa clase propia con el
-   tratamiento de descripción. Retirar cuando el DS publique el componente (#682) y Quorb lo adopte. */
-.q-field-aside {
-  font-size: var(--text-row-description);
-  line-height: var(--text-row-description--line-height);
-  font-weight: var(--text-row-description--font-weight);
-  color: var(--color-fg-muted);
 }
 .q-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

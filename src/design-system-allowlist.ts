@@ -240,12 +240,4 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     issue: 'quorb#326',
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#326.',
   },
-  {
-    file: 'src/settings/ui.tsx',
-    pattern: '<small className="q-field-aside" id={asideId}>',
-    issue: 'egdev6/egdev-design-system#682',
-    kind: 'component-gap',
-    comment: '// TODO(egdev-design-system#682): FieldMessage.children is `string` in 0.15.0, so rich secondary',
-    reason: 'Remove when the DS ships rich secondary field text (egdev-design-system#682) and Quorb adopts it.',
-  },
 ];
