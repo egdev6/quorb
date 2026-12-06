@@ -1,4 +1,4 @@
-import { cloneElement, createContext, useContext, useId, useState, type ReactElement, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactElement, type ReactNode } from 'react';
 import { Button, Field as DsField, Input, Link as DsLink, SectionPanel, Switch, Text } from '@egdev/ui';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { t } from '../i18n';
@@ -43,10 +43,7 @@ export function Rows({ children }: { children: ReactNode }) {
   return <div className="q-rows">{children}</div>;
 }
 
-/** `hint` is plain text, the DS contract. Rich content (code spans, buttons) goes in `aside`,
- *  rendered next to the field instead of inside its description. The DS `Field` Slot preserves
- *  child-first description ids, so the wrapper associates the aside with the control through
- *  `aria-describedby`; the DS hint message (if any) stays associated too. */
+/** Plain-text help goes in `hint`; rich secondary descriptions go in the DS `aside` slot. */
 export function Field({
   label,
   hint,
@@ -60,26 +57,10 @@ export function Field({
   className?: string;
   children: ReactElement;
 }) {
-  const asideId = useId();
-  const childDescribedBy = aside ? (children.props as Record<string, string | undefined>)['aria-describedby'] : undefined;
-  const control = aside
-    ? cloneElement(children as ReactElement<Record<string, unknown>>, { 'aria-describedby': [childDescribedBy, asideId].filter(Boolean).join(' ') })
-    : children;
-  const field = (
-    <DsField label={label} hint={hint} className={className}>
-      {control}
-    </DsField>
-  );
-  if (!aside) return field;
-  // TODO(egdev-design-system#682): FieldMessage.children is `string` in 0.15.0, so rich secondary
-  // text (code, links, the reset button) stays in this own-class small with the description treatment.
   return (
-    <div className="q-field-stack">
-      {field}
-      <small className="q-field-aside" id={asideId}>
-        {aside}
-      </small>
-    </div>
+    <DsField label={label} hint={hint} aside={aside} className={className}>
+      {children}
+    </DsField>
   );
 }
 
