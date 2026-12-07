@@ -117,7 +117,7 @@ export function orbIdAtPoint(x: number, y: number, doc?: HitTestDocument | null)
   } catch {
     return null;
   }
-  const orb = (el as { closest?: (s: string) => unknown } | null)?.closest?.('.orb[data-id]');
+  const orb = (el as { closest?: (s: string) => unknown } | null)?.closest?.('[data-orb][data-id]');
   const id = (orb as { getAttribute?: (n: string) => string | null } | null)?.getAttribute?.('data-id');
   return id ?? null;
 }

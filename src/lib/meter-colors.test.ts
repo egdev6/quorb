@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { meterColor } from './meter-colors';
+import { meterColor, resolveMeterHex } from './meter-colors';
 import type { Meter, UsageReport } from './types';
 
 const meter = (id: string, label: string, windowSeconds: number | null = null): Meter => ({
@@ -49,5 +49,23 @@ describe('meterColor without window duration', () => {
 
   it('keeps duration ahead of the id', () => {
     expect(meterColor(report(), meter('session', 'x', 7 * 86400), 0)).toBe('var(--ring-1)');
+  });
+});
+
+describe('resolveMeterHex', () => {
+  const colors = ['#ff0036', '#22d3ee', '#a3e635'] as const;
+  it('resolves ring vars and the popup primary to palette hex', () => {
+    expect(resolveMeterHex('var(--ring-1)', colors)).toBe('#ff0036');
+    expect(resolveMeterHex('var(--ring-3)', colors)).toBe('#a3e635');
+    expect(resolveMeterHex('var(--popup-primary, #ff0036)', colors)).toBe('#ff0036');
+  });
+  it('passes opaque hex through', () => {
+    expect(resolveMeterHex('#FFFFFF', colors)).toBe('#FFFFFF');
+  });
+  it('falls back to the first ring for anything the DS color prop would reject', () => {
+    expect(resolveMeterHex('var(--color-status-danger)', colors)).toBe('#ff0036');
+    expect(resolveMeterHex('red', colors)).toBe('#ff0036');
+    expect(resolveMeterHex('#fff', colors)).toBe('#ff0036');
+    expect(resolveMeterHex('rgb(255 0 54)', colors)).toBe('#ff0036');
   });
 });

@@ -16,23 +16,15 @@
 html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
 
 /* ───────── 1 · acento del usuario: anillos, marcas y barras ───────── */
-.eg-gauge__ring { --c: var(--ring-1); }
-.eg-gauge__ring:nth-of-type(2) { --c: var(--ring-2); }
-.eg-gauge__ring:nth-of-type(3) { --c: var(--ring-3); }
-.eg-gauge__key { background: var(--ring-1); }
-.eg-gauge__key--2 { background: var(--ring-2); }
-.eg-gauge__key--3 { background: var(--ring-3); }
-/* El consumo conserva la paleta; el halo de exceso sigue siendo una alarma. */
-.eg-gauge.is-over { box-shadow: 0 0 22px 4px color-mix(in srgb, var(--color-status-danger) 65%, transparent), 0 0 55px 8px color-mix(in srgb, var(--color-status-danger) 28%, transparent); }
+/* La marca de anillo del medidor es nuestra (MeterBar): punto de 8px. */
+.q-meter__key { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--ring-1); }
+.q-meter__key--2 { background: var(--ring-2); }
+.q-meter__key--3 { background: var(--ring-3); }
+/* El consumo conserva la paleta; el halo de exceso sigue siendo una alarma (ver [data-orb] abajo). */
 
-.q-meter[data-colored] .eg-gauge__key { background: var(--meter-color); }
-.q-meter .eg-progress__bar { background: var(--meter-color, var(--color-fg-muted)); box-shadow: none; }
-.q-meter[data-ring='1'] .eg-progress__bar {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--meter-color, var(--ring-1)) 72%, #fff), var(--meter-color, var(--ring-1)) 60%, color-mix(in srgb, var(--meter-color, var(--ring-1)) 85%, #000));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 12px -2px color-mix(in srgb, var(--meter-color, var(--ring-1)) 65%, transparent);
-}
-.q-meter[data-ring='2'] .eg-progress__bar { background: var(--meter-color, var(--ring-2)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-.q-meter[data-ring='3'] .eg-progress__bar { background: var(--meter-color, var(--ring-3)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.q-meter[data-colored] .q-meter__key { background: var(--meter-color); }
+/* El color por medidor va por la prop `color` del ProgressBar (hex); sin color la
+   barra es `muted` (gris), así que aquí ya no se repinta el fill del DS. */
 
 /* ───────── 2 · tira (GaugeStrip) ───────── */
 .strip {
@@ -53,33 +45,6 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
 .strip__grip { color: var(--color-fg-muted); border-radius: var(--radius-full); }
 .strip__grip:hover { color: var(--color-fg-secondary); background: var(--color-alpha-white-07); }
 
-.orb.eg-gauge { display: block; cursor: default; }
-.orb.eg-gauge::after { content: none; }
-/* Una cuenta por círculo: número siempre arriba a la derecha, sin depender de los resets. */
-.orb__acct { position: absolute; right: -2px; top: -2px; bottom: auto; z-index: 2; pointer-events: none; }
-.orb.eg-gauge:hover:not(:focus-visible):not(.is-warning):not(.is-over), .orb.eg-gauge.is-hover:not(:focus-visible):not(.is-warning):not(.is-over) { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring-1) 45%, transparent); }
-/* El puntero manda mientras cambia la selección React; en los huecos se conserva el halo activo. */
-.strip__orbs:has(.orb:hover) .orb.eg-gauge.is-hover:not(:hover):not(:focus-visible):not(.is-warning):not(.is-over) { box-shadow: none; }
-/* El hover genérico del DS no debe convertir el aviso ámbar en un destello rojo. */
-.orb.eg-gauge.is-warning:not(:focus-visible) { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-status-warning) 55%, transparent), 0 0 18px color-mix(in srgb, var(--color-status-warning) 35%, transparent); }
-/* .logo (styles.css) es un bloque a pantalla completa: dentro del Gauge vuelve a ser el hueco central del DS. */
-.eg-gauge__logo, .eg-gauge__logo.logo { position: absolute; inset: 28%; width: auto; height: auto; border-radius: 0; background: none; overflow: visible; }
-.q-card__logo.logo, .q-provider__logo.logo { background: none; border-radius: 0; overflow: visible; }
-/* Logo de la vista previa de Apariencia (GaugeGroup compacto): 44 % del orbe con 1, 2 o 3 anillos, como el
-   del widget, sin pasar del hueco central. Es nuestro contenido de `center`, no una pieza del DS. */
-.q-preview-logo.logo {
-  width: calc(var(--q-preview-size) * 0.44); height: calc(var(--q-preview-size) * 0.44); max-width: 100%; max-height: 100%;
-  border-radius: 0; background: none; overflow: visible;
-}
-.q-preview-logo .logo__art, .q-preview-logo .logo__svg { width: 100%; height: 100%; }
-.q-preview-logo .logo__svg svg { height: 100%; }
-.q-preview-logo .logo__art:has(.logo__tag) .logo__svg { height: 72%; }
-.q-preview-logo .logo__mono { font-size: calc(var(--q-preview-size) * 0.26); }
-.eg-gauge__logo .logo__art { width: 100%; height: 100%; }
-.eg-gauge__logo .logo__svg { width: 100%; height: 100%; }
-.eg-gauge__logo .logo__svg svg { height: 100%; }
-.eg-gauge__logo .logo__art:has(.logo__tag) .logo__svg { height: 72%; }
-.eg-gauge__logo .logo__mono { font-size: calc(var(--size) * 0.26); }
 .strip .icon-btn { border-radius: var(--radius-full); color: var(--color-fg-muted); }
 .strip .icon-btn:hover { color: var(--color-fg-default); background: var(--color-action-primary-bg-default); }
 .strip .icon-btn:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
@@ -87,6 +52,10 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
 /* ───────── 3 · panel de detalle (ModuleCard --glass) ───────── */
 /* El panel se escala entero con `zoom` (ver DetailPanel): dentro todo va a tamaño de DS. */
 .q-panel {
+  /* En main el panel llevaba eg-module-card (display:flex, column): sin ello
+     gap:16px no aplica y el contenido pierde los 3 huecos entre bloques. */
+  display: flex;
+  flex-direction: column;
   --k: 1;
   padding: 0;
   gap: 16px;
@@ -103,9 +72,11 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
 .q-card { display: flex; flex-direction: column; gap: 16px; }
 /* Alinear las bandas con el marco redondeado; medir la altura natural antes del transform. */
 .q-panel > .q-card { border-radius: inherit; }
-/* Panel en bandas (ModuleCard --glass --banded): cabecera surface-3, cuerpo, pie surface-1. */
-.q-panel > .q-card > :not(.eg-module-card__head), .q-panel > :not(.q-card):not(.panel__foot) { margin-inline: 20px; }
-.q-panel > .q-card > .eg-module-card__head {
+/* Cabecera de la tarjeta (antes .eg-module-card__head del DS): fila logo + nombre + chips. */
+.q-card__head { display: flex; align-items: center; gap: 10px; }
+/* Panel en bandas: cabecera surface-3, cuerpo, pie surface-1. */
+.q-panel > .q-card > :not(.q-card__head), .q-panel > :not(.q-card):not(.panel__foot) { margin-inline: 20px; }
+.q-panel > .q-card > .q-card__head {
   border-top-left-radius: inherit;
   border-top-right-radius: inherit;
   padding: 14px 20px;
@@ -117,7 +88,7 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
 .q-card__logo .logo__svg { width: 86%; }
 .q-card__logo .logo__mono { font-size: 12px; }
 .q-card__logo .logo__mono small, .q-card__logo .logo__tag { display: none; }
-.q-card .eg-module-card__name { font-family: var(--font-display); font-weight: 800; font-size: 20px; text-transform: uppercase; letter-spacing: 0.01em; }
+.q-card__name { margin: 0; flex: 1 1 auto; min-width: 0; font-family: var(--font-display); font-weight: 800; font-size: 20px; text-transform: uppercase; letter-spacing: 0.01em; }
 .q-card > .eg-btn { align-self: flex-start; }
 .q-validity { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; max-width: 100%; padding: 4px 8px; border: 1px solid var(--color-border-hairline-strong); border-radius: var(--radius-full); background: var(--color-surface-2); color: var(--color-primitive-red-200); font-size: 11px; line-height: 1.4; }
 .q-validity[data-kind='resets'] { color: var(--color-primitive-white); }
@@ -131,7 +102,7 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
 .q-validity--compact[data-kind='resets'] svg { width: clamp(9px, calc(var(--size) * 0.18), 12px); height: clamp(9px, calc(var(--size) * 0.18), 12px); flex: none; }
 .q-card__meters { display: flex; flex-direction: column; gap: 14px; }
 .q-card__stats { display: flex; gap: 8px; }
-.q-card__stats .eg-stat { flex: 1; }
+.q-card__stat { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 
 /* El saldo que declara el backend (los packs de crédito): es un saldo, no un límite,
    así que va en su propia línea, sin barra y sin porcentaje, con su caducidad. */
@@ -196,7 +167,6 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
   overflow: hidden;
 }
 .q-panel .panel__actions { margin: 0; gap: 4px; }
-.q-panel .panel__actions .eg-btn--sm { min-height: 34px; padding: 6px 10px; font-size: 13px; }
 .q-panel .panel__foot {
   border-bottom-left-radius: inherit;
   border-bottom-right-radius: inherit;
@@ -482,12 +452,7 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
   --q-button-focus: 0 0 0 2px var(--color-bg-canvas), 0 0 0 4px var(--color-status-danger);
   color: var(--color-status-danger);
 }
-.eg-btn--secondary {
-  --q-secondary-fill: var(--gradient-btn-secondary), var(--color-surface-1);
-  --q-secondary-border: color-mix(in srgb, var(--color-primitive-red-neon) 50%, transparent);
-  --q-secondary-shadow: var(--shadow-edge-strong), var(--shadow-elev-1);
-}
-.eg-btn:is(.eg-btn--ghost, .eg-btn--secondary, .eg-btn--destructive) {
+.eg-btn:is(.eg-btn--ghost, .eg-btn--destructive) {
   position: relative;
   isolation: isolate;
   background: transparent;
@@ -495,7 +460,7 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
   box-shadow: var(--q-secondary-shadow);
   transform: none;
 }
-.eg-btn:is(.eg-btn--ghost, .eg-btn--secondary, .eg-btn--destructive)::before {
+.eg-btn:is(.eg-btn--ghost, .eg-btn--destructive)::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -506,30 +471,49 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
   pointer-events: none;
   transition: opacity var(--duration-fast) var(--ease-out);
 }
-.eg-btn:is(.eg-btn--ghost, .eg-btn--secondary, .eg-btn--destructive):is(:hover, .is-hover):not(:disabled):not([aria-disabled='true'])::before {
+.eg-btn:is(.eg-btn--ghost, .eg-btn--destructive):is(:hover, .is-hover):not(:disabled):not([aria-disabled='true'])::before {
   opacity: 0.85;
 }
-.eg-btn:is(.eg-btn--ghost, .eg-btn--secondary, .eg-btn--destructive):is(:hover, .is-hover) .eg-btn__icon {
+.eg-btn:is(.eg-btn--ghost, .eg-btn--destructive):is(:hover, .is-hover) .eg-btn__icon {
   transform: none;
 }
-.eg-btn:is(.eg-btn--ghost, .eg-btn--secondary, .eg-btn--destructive):is(:active, .is-pressed) {
+.eg-btn:is(.eg-btn--ghost, .eg-btn--destructive):is(:active, .is-pressed) {
   transform: translateY(1px) scale(0.97);
 }
-.eg-btn:is(.eg-btn--ghost, .eg-btn--secondary, .eg-btn--destructive):is(:active, .is-pressed):not(:disabled):not([aria-disabled='true'])::before {
+.eg-btn:is(.eg-btn--ghost, .eg-btn--destructive):is(:active, .is-pressed):not(:disabled):not([aria-disabled='true'])::before {
   opacity: 0.7;
 }
-.eg-btn:is(.eg-btn--ghost, .eg-btn--secondary, .eg-btn--destructive):focus-visible {
+.eg-btn:is(.eg-btn--ghost, .eg-btn--destructive):focus-visible {
   box-shadow: var(--q-button-focus, var(--shadow-focus));
 }
-.eg-btn:is(.eg-btn--ghost, .eg-btn--secondary, .eg-btn--destructive):is(:disabled, [aria-disabled='true']) {
+.eg-btn:is(.eg-btn--ghost, .eg-btn--destructive):is(:disabled, [aria-disabled='true']) {
   box-shadow: none;
   transform: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .eg-btn:is(.eg-btn--ghost, .eg-btn--secondary, .eg-btn--destructive)::before {
+  .eg-btn:is(.eg-btn--ghost, .eg-btn--destructive)::before {
     transition: none;
   }
-  .eg-btn:is(.eg-btn--ghost, .eg-btn--secondary, .eg-btn--destructive):is(:active, .is-pressed) {
+  .eg-btn:is(.eg-btn--ghost, .eg-btn--destructive):is(:active, .is-pressed) {
     transform: none;
   }
 }
+
+/* Una cuenta por círculo: número siempre arriba a la derecha, sin depender de los resets. */
+.orb__acct { position: absolute; right: -2px; top: -2px; bottom: auto; z-index: 2; pointer-events: none; }
+/* .logo (styles.css) es un bloque a pantalla completa: dentro del `center` del GaugeGroup
+   vuelve a ser el hueco central del orbe (44 % del diámetro). */
+.q-card__logo.logo, .q-provider__logo.logo { background: none; border-radius: 0; overflow: visible; }
+/* Logo dentro del `center` de un GaugeGroup compacto (vista previa de Apariencia y
+   orbe del widget): 44 % del diámetro con 1, 2 o 3 anillos, sin pasar del hueco
+   central. Es nuestro contenido de `center`, no una pieza del DS. */
+.q-preview-logo.logo, .q-orb-logo.logo {
+  width: calc(var(--q-logo-size) * 0.44); height: calc(var(--q-logo-size) * 0.44); max-width: 100%; max-height: 100%;
+  border-radius: 0; background: none; overflow: visible;
+}
+.q-preview-logo.logo { --q-logo-size: var(--q-preview-size); }
+.q-orb-logo.logo { --q-logo-size: var(--q-orb-size); }
+.q-preview-logo .logo__art, .q-preview-logo .logo__svg, .q-orb-logo .logo__art, .q-orb-logo .logo__svg { width: 100%; height: 100%; }
+.q-preview-logo .logo__svg svg, .q-orb-logo .logo__svg svg { height: 100%; }
+.q-preview-logo .logo__art:has(.logo__tag) .logo__svg, .q-orb-logo .logo__art:has(.logo__tag) .logo__svg { height: 72%; }
+.q-preview-logo .logo__mono, .q-orb-logo .logo__mono { font-size: calc(var(--q-logo-size) * 0.26); }

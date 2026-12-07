@@ -22,3 +22,15 @@ export function meterColor(report: UsageReport, meter: Meter, index: number): st
   if (/^sesión\b/i.test(meter.label)) return 'var(--ring-2)';
   return 'var(--ring-3)';
 }
+
+/**
+ * Resuelve a hex (#rrggbb) el color de un medidor para las props `color` del DS
+ * (ProgressBar/GaugeGroup sólo aceptan hex opaco, no `var(--ring-N)`). La paleta
+ * viva es `colors` = [anillo 1, anillo 2, anillo 3] (derivePalette del acento).
+ */
+export function resolveMeterHex(color: string, colors: readonly [string, string, string]): string {
+  const ring = /^var\(--ring-([123])\)$/.exec(color);
+  const hex = ring ? colors[Number(ring[1]) - 1] : color.startsWith('var(--popup-primary') ? colors[0] : color;
+  // Las props `color` del DS sólo aceptan #rrggbb opaco: cualquier otra cosa cae al anillo 1.
+  return /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : colors[0];
+}

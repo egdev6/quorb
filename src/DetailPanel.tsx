@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { Button } from '@egdev/ui';
 import { emitTo, listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -283,7 +284,7 @@ export function DetailPanel() {
     >
       <div
         ref={panelRef}
-        className="panel q-panel eg-module-card eg-module-card--glass"
+        className="panel q-panel"
         role="dialog"
         aria-label={t(locale, 'details.panel.title', { name: data.report.name })}
         // No transitions/animations: a transitioned `transform` would make the measured
@@ -303,7 +304,7 @@ export function DetailPanel() {
           } as CSSProperties
         }
       >
-        <ProviderCard report={data.report} locale={locale} />
+        <ProviderCard report={data.report} locale={locale} colors={data.colors} />
         <section className="panel__insights" aria-labelledby="panel-insights-title">
           <h2 id="panel-insights-title" className="panel__heading">
             {t(locale, 'details.panel.insightsHeading')}
@@ -312,19 +313,19 @@ export function DetailPanel() {
         </section>
         <div className="panel__actions">
           {usageUrl && (
-            <button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => openUrl(usageUrl).catch(console.warn)}>
+            <Button variant="neutral" size="sm" onClick={() => openUrl(usageUrl).catch(console.warn)}>
               {t(locale, 'details.panel.officialUsage')}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className="eg-btn eg-btn--ghost eg-btn--sm"
+          <Button
+            variant="neutral"
+            size="sm"
             onClick={async () =>
               setToast((await copyText(reportSummary(data.report, new Date(), locale))) ? t(locale, 'details.copy.copied') : t(locale, 'details.copy.failed'))
             }
           >
             {toast ?? t(locale, 'details.copy.summary')}
-          </button>
+          </Button>
         </div>
         <footer className="panel__foot">
           <span>{t(locale, 'details.panel.updated', { when: updated })}</span>

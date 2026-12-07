@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { Badge, ProgressBar } from '@egdev/ui';
 import type { Locale, Meter } from '../lib/types';
 import { declaredLabel, formatAmount, formatPercent, formatResetIn, levelFor, quotaBasisNote, staleMark, unitLabel } from '../lib/format';
 import { t } from '../i18n';
@@ -6,7 +7,8 @@ import { t } from '../i18n';
 /**
  * Un límite del panel (EGDEV Foundation): marca del anillo + etiqueta + %,
  * ProgressBar --lg y cuándo se reinicia. `ring` = anillo del círculo (1–3) o null.
- * `color` conserva la identidad del límite, incluso cuando no cabe en el círculo.
+ * `color` conserva la identidad del límite en hex (#rrggbb, lo que acepta la prop
+ * `color` del DS), incluso cuando no cabe en el círculo.
  * Un medidor viejo se marca y se atenúa entero (por clase del tema).
  *
  * `stale` es el veredicto de obsolescencia, lo calcula `isStaleMeter` (el medidor lo
@@ -63,29 +65,21 @@ export function MeterBar({
       style={color ? ({ '--meter-color': color } as CSSProperties) : undefined}
     >
       <div className="q-meter__row">
-        {(ring != null || color) && <span className={`eg-gauge__key${ring != null && ring > 1 ? ` eg-gauge__key--${ring}` : ''}`} aria-hidden="true" />}
+        {(ring != null || color) && <span className={`q-meter__key${ring != null && ring > 1 ? ` q-meter__key--${ring}` : ''}`} aria-hidden="true" />}
         <span className="q-meter__label">
           {declaredLabel(meter, locale)}
           {basis && (
-            <span className="eg-status eg-status--neutral q-meter__basis" title={basis.title}>
+            <Badge tone="neutral" className="q-meter__basis" title={basis.title}>
               {basis.label}
-            </span>
+            </Badge>
           )}
         </span>
         <b className="q-meter__value">{pct != null ? formatPercent(pct) : amount}</b>
       </div>
       {pct != null && (
-        <span
-          className="eg-progress eg-progress--lg"
-          role="progressbar"
-          aria-label={declaredLabel(meter, locale)}
-          aria-valuenow={Math.round(pct)}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          style={{ '--p': Math.min(100, Math.max(0, pct)) / 100 } as CSSProperties}
-        >
-          <span className="eg-progress__bar" />
-        </span>
+        // El color del límite va por la prop `color` del DS (hex): sin color la
+        // barra es la serie de comparación (muted), como siempre.
+        <ProgressBar size="lg" value={pct} label={declaredLabel(meter, locale)} variant={color ? 'default' : 'muted'} color={color} />
       )}
       {meta && <span className="q-meter__meta">{meta}</span>}
       {stale && (

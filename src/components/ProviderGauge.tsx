@@ -1,8 +1,11 @@
 import type { ButtonHTMLAttributes, CSSProperties } from 'react';
+import { GaugeGroup, Pressable } from '@egdev/ui';
+import type { GaugeGroupItems } from '@egdev/ui';
 import type { Locale, Status, UsageReport } from '../lib/types';
 import { t } from '../i18n';
-import { peakMeter, currentMeters, hasStaleData } from '../lib/format';
-import { meterColor } from '../lib/meter-colors';
+import { currentMeters, declaredLabel, formatPercent, hasStaleData, peakMeter } from '../lib/format';
+import { meterColor, resolveMeterHex } from '../lib/meter-colors';
+import { DEFAULT_ACCENT, derivePalette } from '../lib/palette';
 import { ProviderLogo } from './ProviderLogo';
 import { ValidityBadge } from './ValidityBadge';
 import { validityInfo } from '../lib/validity';
@@ -33,8 +36,9 @@ const STATUS_REASON: Partial<Record<Status, 'details.status.needsLogin' | 'detai
 };
 
 /**
- * Círculo de la tira: Gauge del DS (hasta tres anillos concéntricos + logo), sin texto.
- * Los detalles se ven en el panel que se abre al pasar el ratón.
+ * Círculo de la tira: Button del DS con un GaugeGroup compacto (hasta tres anillos
+ * concéntricos + logo en el centro), sin texto. Los detalles se ven en el panel
+ * que se abre al pasar el ratón.
  */
 export function ProviderGauge({
   report,
@@ -47,6 +51,7 @@ export function ProviderGauge({
   threshold,
   dragging = false,
   order,
+  colors = derivePalette(DEFAULT_ACCENT),
   onHover,
   onPointerEnter,
   onPointerLeave,
@@ -66,6 +71,8 @@ export function ProviderGauge({
   showResets?: boolean;
   /** Umbral de aviso (%) */
   threshold?: number;
+  /** Paleta viva [anillo 1, anillo 2, anillo 3] en hex: la prop `color` del DS sólo acepta #rrggbb. */
+  colors?: [string, string, string];
   onHover: (el: HTMLElement) => void;
   /**
    * Entrada del puntero (#222): solo `mouseenter`. Si no se pasa, la entrada
@@ -114,29 +121,45 @@ export function ProviderGauge({
   const rings = small ? (peak ? [peak] : []) : all.slice(0, size < 40 ? 2 : 3);
   // Claude/Codex share period colors with the card, pace and history.
   // Model-based providers such as NaN retain ring-order colors, including their compact ring.
-  const list = rings.length
+  // La prop `color` del DS sólo acepta hex opaco: la paleta viva se resuelve aquí.
+  const ringHex = rings.length ? rings.map((meter, index) => resolveMeterHex(meterColor(report, meter, index), colors)) : [colors[0]];
+  const items = (rings.length
     ? rings.map((meter, index) => ({
-        percent: meter.percent ?? 0,
-        color: meterColor(report, meter, index),
+        label: declaredLabel(meter, locale),
+        value: Math.max(0, Math.min(100, meter.percent ?? 0)),
+        valueText: formatPercent(meter.percent ?? 0),
+        color: ringHex[index],
       }))
-    : [{ percent: 0, color: 'var(--ring-1)' }];
-  // Grosor y separación de los anillos escalan con el círculo (56 px = 4 px + 2 px, como el DS).
-  const w = Math.max(2.5, Math.round(size * (small ? 0.09 : 0.072) * 2) / 2);
-  const gap = Math.max(1.5, Math.round(size * 0.036 * 2) / 2);
+    : [{ label: report.name, value: 0, valueText: formatPercent(0), color: ringHex[0] }]) as unknown as GaugeGroupItems;
 
-  const cls = ['orb', 'eg-gauge', state && `is-${state}`, active && 'is-hover'].filter(Boolean).join(' ');
   return (
-    <button
+    <Pressable
       type="button"
-      className={cls}
+      radius="full"
+      label={accessibleTitle}
+      data-orb=""
       data-id={report.id}
       data-dragging={dragging || undefined}
       data-status={report.status}
       data-account={account}
-      aria-label={accessibleTitle}
+      data-orb-state={state ?? undefined}
+      data-active={active || undefined}
+      data-colors={ringHex.join(' ')}
       title={account || reason || validity || resets ? accessibleTitle : undefined}
       aria-expanded={active}
-      style={{ '--size': `${size}px`, '--w': `${w}px`, '--gap': `${gap}px`, order } as CSSProperties}
+      style={
+        {
+          '--size': `${size}px`,
+          order,
+          // Ancla de la insignia de cuenta y sin encogerse en la fila de orbes.
+          position: 'relative',
+          flex: 'none',
+          // El reordenamiento por puntero necesita touch-action none y el feedback
+          // de arrastre va en línea: son props del componente, no CSS sobre el DS.
+          touchAction: 'none',
+          ...(dragging ? { transform: 'scale(1.14)', opacity: 0.85 } : {}),
+        } as CSSProperties
+      }
       onMouseEnter={(e) => (onPointerEnter ?? onHover)(e.currentTarget)}
       onMouseLeave={(e) => onPointerLeave?.(e.currentTarget)}
       onFocus={(e) => {
@@ -152,13 +175,20 @@ export function ProviderGauge({
       // su propio handler, no al de la suelta.
       onPointerCancel={pointer?.onPointerCancel}
     >
-      {list.map(({ percent, color }, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: positional list with a fixed order that is never reordered or filtered; the index is its identity.
-        <span key={i} className="eg-gauge__ring" style={{ '--p': Math.max(0, Math.min(100, percent)) / 100, '--c': color } as CSSProperties} />
-      ))}
-      <span className="eg-gauge__logo logo">
-        <ProviderLogo id={report.id} name={report.name} />
-      </span>
+      {/* GaugeGroup decorativo: solo el diagrama, en contenido de frase y oculto a
+          las tecnologías de apoyo; el nombre accesible vive en el `label` del Pressable. */}
+      <GaugeGroup
+        label={report.name}
+        items={items}
+        size={size}
+        density="compact"
+        decorative
+        center={
+          <span className="logo q-orb-logo" style={{ '--q-orb-size': `${size}px` } as CSSProperties}>
+            <ProviderLogo id={report.id} name={report.name} />
+          </span>
+        }
+      />
       <ValidityBadge report={report} compact showResets={showResets} locale={locale} />
       {/* Badge ámbar (#214): solo los estados con acción; decorativo, el motivo legible va en el título. */}
       {/* Sin badge para `error`: la señal queda solo en el texto accesible. */}
@@ -168,6 +198,6 @@ export function ProviderGauge({
           {account}
         </span>
       )}
-    </button>
+    </Pressable>
   );
 }

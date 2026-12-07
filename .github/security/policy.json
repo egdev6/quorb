@@ -31,6 +31,11 @@
     { "path": "vendor/egdev/egdev-mcp-0.6.2-a319f7c.tgz", "sha256": "216e060da83ec2c4dd2bee0e3fa1189a524812254eca8be8e2375b7027517154" },
     { "path": "vendor/egdev/egdev-system-0.29.0-a319f7c.tgz", "sha256": "c432cd5f564d66baaae954171d651e6dbdc03a7c4d9364ff63d90e7618bb9477" },
     { "path": "vendor/egdev/egdev-tokens-0.15.0-a319f7c.tgz", "sha256": "518589a4aa3cd53b2a9bbab3bb31dac8572df65289e21f8ca90c36232381e482" },
-    { "path": "vendor/egdev/egdev-ui-0.26.0-a319f7c.tgz", "sha256": "7dd1fbf8ac217512843dc286ad5c3743cd267cac03ce8b67d17d141c4abdd0dd" }
+    { "path": "vendor/egdev/egdev-ui-0.26.0-a319f7c.tgz", "sha256": "7dd1fbf8ac217512843dc286ad5c3743cd267cac03ce8b67d17d141c4abdd0dd" },
+    { "path": "vendor/egdev/egdev-cli-0.12.0-5eb3e85.tgz", "sha256": "7090e8bcf0af52d002e063261b04c31bb81d1e322ee818f4b6c1cee534b38e47" },
+    { "path": "vendor/egdev/egdev-mcp-0.6.6-5eb3e85.tgz", "sha256": "b31eea0635348fe7378790be00571b1bc2638e624dd76f91332d61677ca03a92" },
+    { "path": "vendor/egdev/egdev-system-0.32.0-5eb3e85.tgz", "sha256": "1e4ef64a545b9800621d3b3f980703203ff8768cade84394eaabdc22337a6c17" },
+    { "path": "vendor/egdev/egdev-tokens-0.15.0-5eb3e85.tgz", "sha256": "518589a4aa3cd53b2a9bbab3bb31dac8572df65289e21f8ca90c36232381e482" },
+    { "path": "vendor/egdev/egdev-ui-0.30.0-5eb3e85.tgz", "sha256": "79240ac9aadf49257a9c2f1c3b261bb494cdb02c8c47bc2dd6133658779a60a5" }
   ]
 }

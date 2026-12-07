@@ -4,32 +4,6 @@ import type { GuardAllowlistEntry } from '@egdev/cli';
 // Migration debt: keep one entry per occurrence, even when opening tags match.
 export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
   {
-    file: 'src/components/ProviderCard.tsx',
-    pattern:
-      '<button type="button" className="eg-btn eg-btn--primary eg-btn--sm" title={report.stale ? t(locale, \'details.action.renewHint\') : undefined} onClick={() => { setError(null); api.openLogin(report.id).catch((e) => setError(String(e))); }} >',
-    issue: 'quorb#327',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#327.',
-  },
-  {
-    file: 'src/components/ProviderCard.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" onClick={() => api.openSettings().catch(console.error)}>',
-    issue: 'quorb#327',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#327.',
-  },
-  {
-    file: 'src/components/ProviderDetails.tsx',
-    pattern: '<button key={r.hours} type="button" role="tab" className="eg-tabs__item" aria-selected={hours === r.hours} onClick={() => setHours(r.hours)}>',
-    issue: 'quorb#327',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#327.',
-  },
-  {
-    file: 'src/components/ProviderGauge.tsx',
-    pattern:
-      "<button type=\"button\" className={cls} data-id={report.id} data-dragging={dragging || undefined} data-status={report.status} data-account={account} aria-label={accessibleTitle} title={account || reason || validity || resets ? accessibleTitle : undefined} aria-expanded={active} style={{ '--size': `${size}px`, '--w': `${w}px`, '--gap': `${gap}px`, order } as CSSProperties} onMouseEnter={(e) => (onPointerEnter ?? onHover)(e.currentTarget)} onMouseLeave={(e) => onPointerLeave?.(e.currentTarget)} onFocus={(e) => { // Windows can restore pointer-acquired focus when the popup hides. // Treating that as hover reopens it outside both windows, causing a loop. // Keep keyboard focus opening, and leave other platforms unchanged. if (/Windows/.test(navigator.userAgent) && !e.currentTarget.matches(':focus-visible')) return; onHover(e.currentTarget); }} onClick={(e) => (onClick ?? onHover)(e.currentTarget)} {...pointer} // #279: la cancelación del sistema no confirma el reordenamiento: va a // su propio handler, no al de la suelta. onPointerCancel={pointer?.onPointerCancel} >",
-    issue: 'quorb#327',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#327.',
-  },
-  {
     file: 'src/components/StripFallback.tsx',
     pattern: '<button type="button" className="btn btn--accent btn--sm" onClick={onRetry} title={error ?? undefined}>',
     issue: 'quorb#326',
@@ -65,19 +39,6 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     pattern: '<button type="button" className="icon-btn" onClick={onOpenSettings} title={t(locale, \'widget.settings\')}>',
     issue: 'quorb#326',
     reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#326.',
-  },
-  {
-    file: 'src/DetailPanel.tsx',
-    pattern: '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={() => openUrl(usageUrl).catch(console.warn)}>',
-    issue: 'quorb#327',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#327.',
-  },
-  {
-    file: 'src/DetailPanel.tsx',
-    pattern:
-      '<button type="button" className="eg-btn eg-btn--ghost eg-btn--sm" onClick={async () => setToast((await copyText(reportSummary(data.report, new Date(), locale))) ? t(locale, \'details.copy.copied\') : t(locale, \'details.copy.failed\')) } >',
-    issue: 'quorb#327',
-    reason: 'Remove when this element is replaced by an @egdev/ui component in quorb#327.',
   },
   {
     file: 'src/Widget.tsx',

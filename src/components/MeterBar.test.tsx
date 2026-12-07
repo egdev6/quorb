@@ -33,11 +33,18 @@ describe('MeterBar marca lo viejo (B2)', () => {
     readAt: localReadAt,
   };
 
-  it('renders a fresh meter exactly as before', () => {
-    // Un medidor fresco no cambia ni un byte: la marca sólo aparece con lo viejo.
-    expect(renderToStaticMarkup(<MeterBar meter={fresh} ring={null} locale="es" />)).toBe(
-      '<div class="q-meter" data-level="mid"><div class="q-meter__row"><span class="q-meter__label">Semana · todos</span><b class="q-meter__value">50%</b></div><span class="eg-progress eg-progress--lg" role="progressbar" aria-label="Semana · todos" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100" style="--p:0.5"><span class="eg-progress__bar"></span></span></div>',
-    );
+  it('renders a fresh meter with its public progressbar interface', () => {
+    // Un medidor fresco no cambia: la marca sólo aparece con lo viejo. La barra del
+    // DS se verifica por su interfaz pública (rol y ARIA), no por sus clases internas.
+    const html = renderToStaticMarkup(<MeterBar meter={fresh} ring={null} locale="es" />);
+    expect(html).toContain('class="q-meter"');
+    expect(html).toContain('data-level="mid"');
+    expect(html).not.toContain('data-stale');
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('aria-valuenow="50"');
+    expect(html).toContain('aria-valuetext="50%"');
+    expect(html).toContain('aria-label="Semana · todos"');
+    expect(html).not.toContain('data-colored');
   });
 
   it('marks a stale meter with data-stale and the time of its last reading', () => {
