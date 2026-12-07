@@ -31,10 +31,10 @@ describe('RingGauge classes (#322)', () => {
   it('keep their previous rules in the stylesheet, only under the new names', () => {
     expect(styles).toContain(`.quorb-ring { position: relative; flex: none; }
 .quorb-ring svg { display: block; overflow: visible; }
-.quorb-ring__track { fill: none; stroke: rgb(255 255 255 / 0.08); }
+.quorb-ring__track { fill: none; stroke: var(--color-alpha-white-08); }
 .quorb-ring__value { fill: none; stroke-linecap: round; transition: stroke-dasharray 0.6s ease; }
 .quorb-ring__value[data-hot] { filter: drop-shadow(0 0 3px currentColor); }
-.quorb-ring[data-muted] .quorb-ring__track { stroke-dasharray: 2 3; stroke: rgb(255 255 255 / 0.2); }
+.quorb-ring[data-muted] .quorb-ring__track { stroke-dasharray: 2 3; stroke: color-mix(in srgb, var(--color-primitive-white) 20%, transparent); }
 .quorb-ring[data-muted] .logo { opacity: 0.45; filter: grayscale(1); }
 .quorb-ring__center { position: absolute; display: grid; place-items: center; border-radius: 50%; }`);
     expect(styles).not.toMatch(/(?<![\w-])\.ring(?![\w-])/);

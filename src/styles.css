@@ -190,10 +190,10 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
 
 .quorb-ring { position: relative; flex: none; }
 .quorb-ring svg { display: block; overflow: visible; }
-.quorb-ring__track { fill: none; stroke: rgb(255 255 255 / 0.08); }
+.quorb-ring__track { fill: none; stroke: var(--color-alpha-white-08); }
 .quorb-ring__value { fill: none; stroke-linecap: round; transition: stroke-dasharray 0.6s ease; }
 .quorb-ring__value[data-hot] { filter: drop-shadow(0 0 3px currentColor); }
-.quorb-ring[data-muted] .quorb-ring__track { stroke-dasharray: 2 3; stroke: rgb(255 255 255 / 0.2); }
+.quorb-ring[data-muted] .quorb-ring__track { stroke-dasharray: 2 3; stroke: color-mix(in srgb, var(--color-primitive-white) 20%, transparent); }
 .quorb-ring[data-muted] .logo { opacity: 0.45; filter: grayscale(1); }
 .quorb-ring__center { position: absolute; display: grid; place-items: center; border-radius: 50%; }
 
@@ -203,16 +203,16 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #1f1f1f, #0a0a0a 75%);
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--color-primitive-white) 12%, var(--color-primitive-black)), var(--color-primitive-neutral-950) 75%);
   overflow: hidden;
 }
 .logo__img { width: 64%; height: 64%; object-fit: contain; }
-.logo__art { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; color: #fff; }
+.logo__art { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--color-primitive-white); }
 .logo__svg { display: grid; place-items: center; width: 64%; }
 .logo__svg svg { display: block; width: 100%; height: auto; max-height: 100%; }
 .logo__art[data-id='nan'] .logo__svg { width: 80%; }
 .logo__art:has(.logo__tag) .logo__svg { width: 50%; }
-.logo__tag { margin-top: 1px; color: var(--pink); font-family: var(--font-display); font-weight: 700; font-size: max(5px, calc(6px * var(--k, 1))); letter-spacing: 0.14em; line-height: 1; }
+.logo__tag { margin-top: 1px; color: var(--pink); font-family: var(--font-display); font-weight: var(--text-label-eyebrow--font-weight); font-size: max(5px, calc(6px * var(--k, 1))); letter-spacing: 0.14em; line-height: 1; }
 .card__logo .logo__tag { display: none; }
 .card__logo .logo__art .logo__svg { width: 62%; }
 .logo__mono {
@@ -220,7 +220,7 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
   flex-direction: column;
   align-items: center;
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: var(--text-display-stat--font-weight);
   font-stretch: condensed;
   font-size: calc(13px * var(--k, 1));
   line-height: 0.9;
@@ -382,7 +382,7 @@ html[data-window='overlay'], html[data-window='overlay'] body { background: tran
   position: fixed;
   inset: 0;
   /* «danger»: rojo siempre, con pulsos en los bordes de la pantalla */
-  box-shadow: inset 0 0 0 4px rgb(255 0 54 / 0.9), inset 0 0 80px 18px rgb(255 0 54 / 0.65), inset 0 0 220px 40px rgb(255 0 54 / 0.3);
+  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--color-primitive-red-neon) 90%, transparent), inset 0 0 80px 18px var(--color-alpha-red-65), inset 0 0 220px 40px var(--color-alpha-red-30);
   opacity: 0;
   animation: fx-danger 0.9s ease-in-out 3;
 }
