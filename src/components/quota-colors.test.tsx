@@ -63,7 +63,11 @@ const resolve = (c: string) => {
 const gauge = (r: UsageReport, small = false, size = 48) =>
   renderToStaticMarkup(<ProviderGauge report={r} small={small} size={size} active={false} onHover={() => {}} />);
 const ringColors = (r: UsageReport, small = false, size = 48) =>
-  [...gauge(r, small, size).matchAll(/class="eg-gauge-arc[^"]*"[^>]*style="[^"]*--eg-gauge-ring-color:([^;"]+)/g)].map((m) => resolve(m[1]));
+  // Interfaz pública propia: el orbe declara los hex de sus anillos en data-colors.
+  (gauge(r, small, size).match(/data-colors="([^"]*)"/)?.[1] ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((c) => resolve(c));
 const barColors = (r: UsageReport) =>
   [...renderToStaticMarkup(<ProviderCard report={r} />).matchAll(/class="q-meter"[^>]*style="[^"]*--meter-color:([^;"]+)/g)].map((m) => resolve(m[1]));
 const details = (r: UsageReport) => renderToStaticMarkup(<ProviderDetails report={r} />);
@@ -188,7 +192,8 @@ describe('active quota palette across gauge, card, pace and history', () => {
     expect(theme).toMatch(/\.q-meter\[data-colored\] \.q-meter__key\s*\{[^}]*background: var\(--meter-color\)/);
     // El relleno de la barra ya no se pinta por CSS: va por la prop `color` (hex) del ProgressBar.
     expect(theme).not.toMatch(/\.q-meter \.eg-progress-fill/);
-    expect(theme).toMatch(/\[data-orb-state='over'\]\s*\{[^}]*var\(--color-status-danger\)/);
+    // El halo de sobreconsumo del orbe es el del DS (estado vía data-orb-state, sin CSS propio).
+    expect(theme).not.toMatch(/\[data-orb-state='over'\]/);
     expect(theme).toContain(".q-panel .pace[data-status='over'] .pace__txt { color: var(--color-status-danger); }");
   });
 });

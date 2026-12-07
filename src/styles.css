@@ -153,30 +153,6 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
 @media (prefers-reduced-motion: reduce) { .strip__pending { animation: none; } }
 
 /* ───────── círculo (orb) ───────── */
-/* El orbe es un Button del DS identificado por data-orb (la clase `orb` ya no se
-   pasa al componente: el contrato de className del DS sólo admite placement). */
-[data-orb] {
-  position: relative;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  cursor: default;
-}
-[data-orb]:hover::after, [data-orb][data-active]::after {
-  /* halo del círculo al pasar el ratón o activarlo */
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  /* El halo y su brillo siguen el color elegido en Ajustes */
-  border: 1px solid color-mix(in srgb, var(--ring-1) 45%, transparent);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--ring-1) 30%, transparent);
-  pointer-events: none;
-}
-[data-orb]:focus-visible { outline: 2px solid var(--red-hover); outline-offset: 3px; }
 .orb__badge {
   position: absolute;
   top: 0;
@@ -338,9 +314,6 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
 }
 
 /* ───────── reordenar círculos ───────── */
-[data-orb] { touch-action: none; }
-.strip__orbs[data-reordering] [data-orb] { transition: transform 0.12s ease; cursor: grabbing; }
-[data-orb][data-dragging] { transform: scale(1.14); opacity: 0.85; }
 
 /* ───────── panel: desplegables independientes, ritmo e historial ───────── */
 .panel__insights { display: flex; flex-direction: column; gap: 14px; flex-shrink: 0; }

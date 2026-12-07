@@ -30,7 +30,7 @@ export function meterColor(report: UsageReport, meter: Meter, index: number): st
  */
 export function resolveMeterHex(color: string, colors: readonly [string, string, string]): string {
   const ring = /^var\(--ring-([123])\)$/.exec(color);
-  if (ring) return colors[Number(ring[1]) - 1];
-  if (color.startsWith('var(--popup-primary')) return colors[0];
-  return color;
+  const hex = ring ? colors[Number(ring[1]) - 1] : color.startsWith('var(--popup-primary') ? colors[0] : color;
+  // Las props `color` del DS sólo aceptan #rrggbb opaco: cualquier otra cosa cae al anillo 1.
+  return /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : colors[0];
 }

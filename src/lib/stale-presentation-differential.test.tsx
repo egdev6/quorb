@@ -57,7 +57,17 @@ const conGasto: UsageReport = rep({
 // este test —diferencial de COMPORTAMIENTO, no de assets—, así que se quita `<svg>…</svg>`
 // de las DOS caras (observado y esperado) antes de comparar, y con él cualquier CR/CRLF
 // que el checkout le meta: la comparación queda inmune a los finales de línea del asset.
-const stripSvg = (s: string) => s.replace(/<svg[\s\S]*?<\/svg>\s*/g, '').replace(/\r/g, '');
+// Las clases y estilos internos del DS (`eg-*`, utilidades) también son ruido de
+// presentación del componente, no comportamiento del proveedor: se quitan de las dos caras.
+const stripSvg = (s: string) =>
+  s
+    .replace(/<svg[\s\S]*?<\/svg>\s*/g, '')
+    .replace(/\r/g, '')
+    .replace(/ class="[^"]*"/g, '')
+    .replace(/ style="[^"]*"/g, '')
+    .replace(/ data-colors="[^"]*"/g, '')
+    .replace(/<span\b[^>]*>/g, '')
+    .replace(/<\/span>/g, '');
 const strip = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, stripSvg(v)]));
 
 // Salida observada de la BASE (c31675e) para el informe sano.

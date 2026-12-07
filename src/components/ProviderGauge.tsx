@@ -122,14 +122,15 @@ export function ProviderGauge({
   // Claude/Codex share period colors with the card, pace and history.
   // Model-based providers such as NaN retain ring-order colors, including their compact ring.
   // La prop `color` del DS sólo acepta hex opaco: la paleta viva se resuelve aquí.
+  const ringHex = rings.length ? rings.map((meter, index) => resolveMeterHex(meterColor(report, meter, index), colors)) : [colors[0]];
   const items = (rings.length
     ? rings.map((meter, index) => ({
         label: declaredLabel(meter, locale),
         value: Math.max(0, Math.min(100, meter.percent ?? 0)),
         valueText: formatPercent(meter.percent ?? 0),
-        color: resolveMeterHex(meterColor(report, meter, index), colors),
+        color: ringHex[index],
       }))
-    : [{ label: report.name, value: 0, valueText: formatPercent(0), color: colors[0] }]) as unknown as GaugeGroupItems;
+    : [{ label: report.name, value: 0, valueText: formatPercent(0), color: ringHex[0] }]) as unknown as GaugeGroupItems;
 
   return (
     <Button
@@ -143,10 +144,20 @@ export function ProviderGauge({
       data-account={account}
       data-orb-state={state ?? undefined}
       data-active={active || undefined}
+      data-colors={ringHex.join(' ')}
       aria-label={accessibleTitle}
       title={account || reason || validity || resets ? accessibleTitle : undefined}
       aria-expanded={active}
-      style={{ '--size': `${size}px`, order } as CSSProperties}
+      style={
+        {
+          '--size': `${size}px`,
+          order,
+          // El reordenamiento por puntero necesita touch-action none y el feedback
+          // de arrastre va en línea: son props del componente, no CSS sobre el DS.
+          touchAction: 'none',
+          ...(dragging ? { transform: 'scale(1.14)', opacity: 0.85 } : {}),
+        } as CSSProperties
+      }
       onMouseEnter={(e) => (onPointerEnter ?? onHover)(e.currentTarget)}
       onMouseLeave={(e) => onPointerLeave?.(e.currentTarget)}
       onFocus={(e) => {
@@ -162,18 +173,22 @@ export function ProviderGauge({
       // su propio handler, no al de la suelta.
       onPointerCancel={pointer?.onPointerCancel}
     >
-      <GaugeGroup
-        label={report.name}
-        items={items}
-        size={size}
-        density="compact"
-        hideList
-        center={
-          <span className="logo q-orb-logo" style={{ '--q-orb-size': `${size}px` } as CSSProperties}>
-            <ProviderLogo id={report.id} name={report.name} />
-          </span>
-        }
-      />
+      {/* El GaugeGroup (div/ol/role=meter) dentro de un <button> es HTML inválido:
+          su semántica queda oculta; el nombre accesible vive en aria-label del botón. */}
+      <span aria-hidden="true" style={{ display: 'contents' }}>
+        <GaugeGroup
+          label={report.name}
+          items={items}
+          size={size}
+          density="compact"
+          hideList
+          center={
+            <span className="logo q-orb-logo" style={{ '--q-orb-size': `${size}px` } as CSSProperties}>
+              <ProviderLogo id={report.id} name={report.name} />
+            </span>
+          }
+        />
+      </span>
       <ValidityBadge report={report} compact showResets={showResets} locale={locale} />
       {/* Badge ámbar (#214): solo los estados con acción; decorativo, el motivo legible va en el título. */}
       {/* Sin badge para `error`: la señal queda solo en el texto accesible. */}

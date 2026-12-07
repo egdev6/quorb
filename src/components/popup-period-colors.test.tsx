@@ -137,7 +137,8 @@ describe.each(surfaces)('popup period colors: $name', ({ render, colors }) => {
 describe('popup-only boundaries', () => {
   it.each(layouts)('leaves widget palette unchanged for $name', ({ meters }) => {
     const html = renderToStaticMarkup(<ProviderGauge report={report(meters)} small={false} size={48} active={false} onHover={() => {}} />);
-    expect([...html.matchAll(/class="eg-gauge-arc[^"]*"[^>]*style="[^"]*--eg-gauge-ring-color:([^;"]+)/g)].map((m) => m[1])).toEqual(
+    // Interfaz pública propia: el orbe declara los hex de sus anillos en data-colors.
+    expect((html.match(/data-colors="([^"]*)"/)?.[1] ?? '').split(' ').filter(Boolean)).toEqual(
       meters.slice(0, 3).map((m) => palette(m.windowSeconds! < day ? 2 : m.windowSeconds! >= 6 * day && m.windowSeconds! <= 8 * day ? 1 : 3)),
     );
     expect(html).not.toContain('--popup-primary');
@@ -148,7 +149,7 @@ describe('popup-only boundaries', () => {
     const html = renderToStaticMarkup(
       <ProviderGauge report={report([meter('Week', week, 10), meter('Session', hour, 95)])} small size={32} active={false} onHover={() => {}} />,
     );
-    expect([...html.matchAll(/class="eg-gauge-arc[^"]*"[^>]*style="[^"]*--eg-gauge-ring-color:([^;"]+)/g)].map((m) => m[1])).toEqual([palette(2)]);
+    expect((html.match(/data-colors="([^"]*)"/)?.[1] ?? '').split(' ').filter(Boolean)).toEqual([palette(2)]);
   });
 
   it.each([

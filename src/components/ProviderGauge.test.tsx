@@ -31,9 +31,11 @@ function colors(meters: Meter[], small = false, size = 60, id = 'claude') {
     fetchedAt: '',
   };
   const html = renderToStaticMarkup(<ProviderGauge report={report} small={small} size={size} active={false} onHover={() => {}} />);
-  return [...html.matchAll(/class="eg-gauge-arc[^"]*"[^>]*style="([^"]*)"/g)].map((match) =>
-    match[1].match(/--eg-gauge-ring-color:([^;]+)/)?.[1]?.toLowerCase(),
-  );
+  // Interfaz pública propia: el orbe declara los hex de sus anillos en data-colors.
+  return (html.match(/data-colors="([^"]*)"/)?.[1] ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((c) => c.toLowerCase());
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -278,5 +280,37 @@ describe('ProviderGauge semantic colors', () => {
   it('filters unknown percentages, limits small circles, and renders a fallback', () => {
     expect(colors([meter('Semana', 604800, null), meter('Sesión', 18000), meter('Mes', 2592000)], false, 32)).toEqual([R2, R3]);
     expect(colors([])).toEqual([R1]);
+  });
+  it('exposes each ring as role=meter with accessible name and value, hidden inside the button', () => {
+    const html = renderToStaticMarkup(
+      <ProviderGauge
+        report={{
+          id: 'claude',
+          name: 'Claude',
+          kind: 'subscription',
+          status: 'ok',
+          plan: null,
+          meters: [meter('Semana', 604800, 58), meter('Sesión', 18000, 37)],
+          spend: null,
+          message: null,
+          action: null,
+          fetchedAt: '',
+        }}
+        small={false}
+        size={60}
+        active={false}
+        onHover={() => {}}
+      />,
+    );
+    // El GaugeGroup va dentro de un <button> (HTML inválido): su semántica queda en aria-hidden.
+    expect(html).toContain('aria-hidden="true"');
+    const meters = [...html.matchAll(/<(\w+)[^>]*role="meter"[^>]*>/g)].map((m) => m[0]);
+    expect(meters).toHaveLength(2);
+    for (const tag of meters) {
+      expect(tag).toMatch(/aria-label="[^"]+"/);
+      expect(tag).toMatch(/aria-valuenow="\d+"/);
+    }
+    expect(meters[0]).toContain('aria-valuenow="58"');
+    expect(meters[1]).toContain('aria-valuenow="37"');
   });
 });

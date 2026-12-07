@@ -44,24 +44,6 @@ describe('auto-hide handle contrast', () => {
   });
 });
 
-describe('stable circle hover', () => {
-  it('keeps warning halos amber through pointer and selected-state changes', () => {
-    const warning = rule(".strip__orbs [data-orb].eg-btn[data-orb-state='warning']:not(:focus-visible)");
-    expect(warning).toContain('var(--color-status-warning) 55%');
-    expect(warning).toContain('var(--color-status-warning) 35%');
-    expect(warning).not.toContain('var(--ring-1)');
-  });
-
-  it('hands the hover halo to the pointed circle without clearing selection in the gaps', () => {
-    const handoff = rule(
-      ".strip__orbs:has([data-orb]:hover) [data-orb].eg-btn[data-active='true']:not(:hover):not(:focus-visible):not([data-orb-state='warning']):not([data-orb-state='over'])",
-    );
-    expect(handoff.trim()).toBe('box-shadow: none;');
-    // :has([data-orb]:hover) is deliberate: plain strip:hover would extinguish the halo in every gap.
-    expect(theme).not.toContain(".strip__orbs:hover [data-orb].eg-btn[data-active='true']");
-  });
-});
-
 describe('compact banked reset placement', () => {
   it('anchors the white reset count at bottom-right without overriding the shared reset color', () => {
     const reset = rule(".q-validity--compact[data-kind='resets']");
@@ -110,12 +92,6 @@ describe('compact banked reset placement', () => {
 });
 
 describe('consumption palette (#96)', () => {
-  it('keeps exceeded halos semantic rather than replacing them with the user accent', () => {
-    const over = rule(".strip__orbs [data-orb].eg-btn[data-orb-state='over']");
-    expect(over).toContain('var(--color-status-danger)');
-    expect(over).not.toContain('var(--ring-1)');
-  });
-
   it('preserves the selected palette for normal rings and bars across providers', () => {
     // Los anillos del orbe y el relleno de la barra ya no se pintan por CSS:
     // van por la prop `color` (hex) del DS, resuelta en JS desde la paleta viva.
