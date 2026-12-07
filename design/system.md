@@ -1,4 +1,4 @@
-<!-- Generated from EGDEV design system 424de64; regenerate: `egdev-system-md --write`. -->
+<!-- Generated from EGDEV design system 5eb3e85; regenerate: `egdev-system-md --write`. -->
 
 ## Composition guide
 
@@ -21,7 +21,7 @@ Schema: 1.0.0 (schemaVersion)
 | Package | Version | Source |
 | --- | --- | --- |
 | @egdev/tokens | 0.15.0 | packages[] · packages/tokens/package.json |
-| @egdev/ui | 0.29.0 | packages[] · packages/ui/package.json |
+| @egdev/ui | 0.30.0 | packages[] · packages/ui/package.json |
 Re-run: `pnpm exec egdev-system-md --write`
 
 ## Typography roles
@@ -1445,6 +1445,7 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · — (native group and
     - groupRowVariants base: text-body-default → --text-body-default
     - groupValueVariants base: text-body-default → --text-body-default
   - center: ReactNode; Decorative, non-interactive content already represented in the readings. (components[] · packages/ui/src/molecules/gauge-group/types.ts)
+  - decorative: boolean; Renders only the diagram as phrasing content hidden from assistive technology, without the list, meters or group name, so it is valid inside an action such as Pressable. The label is still validated but not exposed: the action's accessible name must summarize the readings that matter. (components[] · packages/ui/src/molecules/gauge-group/types.ts)
   - density: enum (compact, default); Controls the radial gap between rings. Compact uses half the stroke without changing the diameter. (components[] · packages/ui/src/molecules/gauge-group/types.ts)
   - hideList: boolean; Visually hides the readings list without removing it or its cues from the accessibility tree. (components[] · packages/ui/src/molecules/gauge-group/types.ts)
   - items: GaugeGroupItems; One to three independent ordered readings. (components[] · packages/ui/src/molecules/gauge-group/types.ts)
@@ -4068,7 +4069,7 @@ Not exported:
 - decorative-cover-mark: coverMark; approved; ArticleFeatureCover; One noninteractive decorative artwork element beside the generative cover word, never replacement media, a badge or a source of meaning. (propNaming[] · skills/_shared/prop-naming.json)
 - decorative-cover-word: coverWord; approved; ArticleFeatureCover; Oversized decorative word rendered as visual identity inside a media cover region and hidden from assistive technology. (propNaming[] · skills/_shared/prop-naming.json)
 - decorative-index: index; approved; ProjectCard; Decorative editorial identifier for a content card, not a collection position or selection state. (propNaming[] · skills/_shared/prop-naming.json)
-- decorative-separation: decorative; approved; Divider; Whether a passive separator is visual decoration rather than a meaningful content boundary exposed to assistive technology. (propNaming[] · skills/_shared/prop-naming.json)
+- decorative-separation: decorative; approved; Divider, GaugeGroup; Whether passive visual decoration is hidden from assistive technology rather than exposed as meaningful content, such as a separator beside text or a measurement diagram inside a named action. (propNaming[] · skills/_shared/prop-naming.json)
 - dialog-action-placement: actionsPlacement; proposed; DialogContent; Select where a Dialog sheet renders its existing consumer-supplied actions. (propNaming[] · skills/_shared/prop-naming.json)
 - dialog-header-layout: headerLayout; approved; AlertDialogContent, DialogContent; The arrangement of the title line and description in DialogContent and AlertDialogContent. (propNaming[] · skills/_shared/prop-naming.json)
 - dialog-overlay-scope: overlayScope; approved; AlertDialogContent, DialogContent; The layout boundary of a Dialog or AlertDialog modal overlay grid. (propNaming[] · skills/_shared/prop-naming.json)

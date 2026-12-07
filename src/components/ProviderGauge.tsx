@@ -175,22 +175,20 @@ export function ProviderGauge({
       // su propio handler, no al de la suelta.
       onPointerCancel={pointer?.onPointerCancel}
     >
-      {/* El GaugeGroup (div/ol/role=meter) dentro de un <button> es HTML inválido:
-          su semántica queda oculta; el nombre accesible vive en aria-label del botón. */}
-      <span aria-hidden="true" style={{ display: 'contents' }}>
-        <GaugeGroup
-          label={report.name}
-          items={items}
-          size={size}
-          density="compact"
-          hideList
-          center={
-            <span className="logo q-orb-logo" style={{ '--q-orb-size': `${size}px` } as CSSProperties}>
-              <ProviderLogo id={report.id} name={report.name} />
-            </span>
-          }
-        />
-      </span>
+      {/* GaugeGroup decorativo: solo el diagrama, en contenido de frase y oculto a
+          las tecnologías de apoyo; el nombre accesible vive en el `label` del Pressable. */}
+      <GaugeGroup
+        label={report.name}
+        items={items}
+        size={size}
+        density="compact"
+        decorative
+        center={
+          <span className="logo q-orb-logo" style={{ '--q-orb-size': `${size}px` } as CSSProperties}>
+            <ProviderLogo id={report.id} name={report.name} />
+          </span>
+        }
+      />
       <ValidityBadge report={report} compact showResets={showResets} locale={locale} />
       {/* Badge ámbar (#214): solo los estados con acción; decorativo, el motivo legible va en el título. */}
       {/* Sin badge para `error`: la señal queda solo en el texto accesible. */}
