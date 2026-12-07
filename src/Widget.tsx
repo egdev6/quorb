@@ -1232,7 +1232,7 @@ export function Widget() {
     setRevealUntil(Date.now() + 8000);
     setCollapsed(false);
     window.setTimeout(() => {
-      const el = orbsRef.current?.querySelector<HTMLElement>(`.orb[data-id="${top.id}"]`);
+      const el = orbsRef.current?.querySelector<HTMLElement>(`[data-orb][data-id="${top.id}"]`);
       if (!el) return;
       cancelTimers();
       setAnchorRel(relOf(el));
@@ -1590,7 +1590,7 @@ export function Widget() {
         setPanel(closePanel());
       }
       const ids = visible.map((r) => r.id);
-      const others = [...(orbsRef.current?.querySelectorAll<HTMLElement>('.orb') ?? [])].filter((el) => el.dataset.id !== id);
+      const others = [...(orbsRef.current?.querySelectorAll<HTMLElement>('[data-orb]') ?? [])].filter((el) => el.dataset.id !== id);
       // Los centros llegan en el orden del DOM, que durante el gesto no es el
       // visual (la vista previa va con el `order` de CSS): `dropIndex` los
       // ordena por posición.
@@ -1724,6 +1724,7 @@ export function Widget() {
               showResets={config?.showResets ?? true}
               threshold={config?.alerts.threshold}
               dragging={reorder?.id === r.id}
+              colors={[ring1, ring2, ring3]}
               // La vista previa del reordenamiento va con el `order` de CSS:
               // el DOM conserva el orden guardado y sólo cambia lo que se ve.
               order={reorder ? visualPos.get(r.id) : undefined}

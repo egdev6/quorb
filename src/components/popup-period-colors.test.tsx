@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Meter, Sample, UsageReport } from '../lib/types';
+import { DEFAULT_ACCENT, derivePalette } from '../lib/palette';
 import { ProviderCard } from './ProviderCard';
 import { ProviderDetails } from './ProviderDetails';
 import { ProviderGauge } from './ProviderGauge';
@@ -23,8 +24,16 @@ const hour = 5 * 3600;
 const day = 86400;
 const week = 7 * day;
 const white = '#ffffff';
-const accent = 'var(--popup-primary, #ff0036)';
-const palette = (n: number) => `var(--ring-${n})`;
+const [P1, P2, P3] = derivePalette(DEFAULT_ACCENT).map((c) => c.toLowerCase());
+const palette = (n: number) => [P1, P2, P3][n - 1] as string;
+const accent = P1;
+// La prop `color` del DS es hex: los var(--ring-N) del detalle se comparan por su hex.
+const resolve = (c: string) => {
+  const ring = /^var\(--ring-([123])\)$/.exec(c)?.[1];
+  if (ring) return palette(Number(ring));
+  if (c === 'var(--popup-primary, #ff0036)') return P1;
+  return c;
+};
 const meter = (label: string, windowSeconds: number, percent: number | null = 25): Meter => ({
   id: '',
   label,
@@ -50,11 +59,8 @@ const report = (meters: Meter[], id = 'codex:work', kind: UsageReport['kind'] = 
 
 // Accept direct meter colors or inherited popup ring declarations. Do not require
 // a new helper/export, or mistake the widget's unresolved palette for popup white.
-function popupColor(html: string, color: string): string {
-  const token = /^var\((--ring-[123])\)$/.exec(color)?.[1];
-  if (!token) return color;
-  const root = html.match(/^<div\b[^>]*>/)?.[0] ?? '';
-  return root.match(new RegExp(`${token}:([^;\"]+)`))?.[1] ?? color;
+function popupColor(_html: string, color: string): string {
+  return resolve(color);
 }
 
 const surfaces = [
@@ -131,7 +137,7 @@ describe.each(surfaces)('popup period colors: $name', ({ render, colors }) => {
 describe('popup-only boundaries', () => {
   it.each(layouts)('leaves widget palette unchanged for $name', ({ meters }) => {
     const html = renderToStaticMarkup(<ProviderGauge report={report(meters)} small={false} size={48} active={false} onHover={() => {}} />);
-    expect([...html.matchAll(/class="eg-gauge__ring" style="[^"]*--c:([^;"]+)/g)].map((m) => m[1])).toEqual(
+    expect([...html.matchAll(/class="eg-gauge-arc[^"]*"[^>]*style="[^"]*--eg-gauge-ring-color:([^;"]+)/g)].map((m) => m[1])).toEqual(
       meters.slice(0, 3).map((m) => palette(m.windowSeconds! < day ? 2 : m.windowSeconds! >= 6 * day && m.windowSeconds! <= 8 * day ? 1 : 3)),
     );
     expect(html).not.toContain('--popup-primary');
@@ -142,7 +148,7 @@ describe('popup-only boundaries', () => {
     const html = renderToStaticMarkup(
       <ProviderGauge report={report([meter('Week', week, 10), meter('Session', hour, 95)])} small size={32} active={false} onHover={() => {}} />,
     );
-    expect([...html.matchAll(/class="eg-gauge__ring" style="[^"]*--c:([^;"]+)/g)].map((m) => m[1])).toEqual([palette(2)]);
+    expect([...html.matchAll(/class="eg-gauge-arc[^"]*"[^>]*style="[^"]*--eg-gauge-ring-color:([^;"]+)/g)].map((m) => m[1])).toEqual([palette(2)]);
   });
 
   it.each([

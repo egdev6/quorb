@@ -5,6 +5,7 @@ import { ProviderCard } from './ProviderCard';
 import { ProviderGauge } from './ProviderGauge';
 import { MeterBar } from './MeterBar';
 import type { Meter, Sample, UsageReport } from '../lib/types';
+import { DEFAULT_ACCENT, derivePalette } from '../lib/palette';
 
 const { readFileSync } = await vi.importActual<{ readFileSync(path: URL, encoding: string): string }>('node:fs');
 const theme = readFileSync(new URL('../theme/theme.css', import.meta.url), 'utf8');
@@ -48,7 +49,7 @@ describe('provider detail sections', () => {
   describe.each([
     ['card', ProviderCard],
     ['details', ProviderDetails],
-  ] as const)('%s popup period identity', (_name, Component) => {
+  ] as const)('%s popup period identity', (name, Component) => {
     it.each([
       [18000, 604800, 604800],
       [604800, 18000],
@@ -72,7 +73,12 @@ describe('provider detail sections', () => {
       );
       expect(html).not.toMatch(/style="[^"]*--ring-[123]:/);
       const colors = [...html.matchAll(/(?:--meter-color:|background:)([^;\"]+)/g)].map((m) => m[1]);
-      expect(colors).toEqual(windows.map((seconds) => (seconds < 86400 ? '#ffffff' : 'var(--popup-primary, #ff0036)')));
+      // La tarjeta resuelve la paleta a hex (prop `color` del DS); el detalle
+      // conserva los var(--ring-N) de la serie de ritmo y el historial.
+      const expected = windows.map((seconds) =>
+        seconds < 86400 ? '#ffffff' : name === 'card' ? derivePalette(DEFAULT_ACCENT)[0].toLowerCase() : 'var(--popup-primary, #ff0036)',
+      );
+      expect(colors).toEqual(expected);
     });
   });
 
@@ -232,7 +238,7 @@ describe('stale data presentation (T31)', () => {
     const onlyOld: UsageReport = { ...report, status: 'warning', meters: [staleMeter()] };
     const html = renderToStaticMarkup(<ProviderGauge report={onlyOld} small={false} size={60} active={false} onHover={() => {}} />);
     // Sin lectura vigente el orbe no se pinta como el estado de ahora…
-    expect(html).toContain('is-muted');
+    expect(html).toContain('data-orb-state="muted"');
     expect(html).not.toContain('is-over');
     expect(html).not.toContain('is-warning');
     // …y el motivo accesible lo dice.
@@ -243,7 +249,7 @@ describe('stale data presentation (T31)', () => {
     // Informe entero conservado: sus medidores no van marcados, pero el informe sí.
     const whole: UsageReport = { ...report, status: 'warning', stale: true, meters: [staleMeter({ stale: undefined })] };
     const html = renderToStaticMarkup(<ProviderGauge report={whole} small={false} size={60} active={false} onHover={() => {}} />);
-    expect(html).toContain('is-muted');
+    expect(html).toContain('data-orb-state="muted"');
     expect(html).not.toContain('is-over');
     expect(html).not.toContain('is-warning');
   });

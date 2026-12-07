@@ -304,7 +304,7 @@ export function DetailPanel() {
           } as CSSProperties
         }
       >
-        <ProviderCard report={data.report} locale={locale} />
+        <ProviderCard report={data.report} locale={locale} colors={data.colors} />
         <section className="panel__insights" aria-labelledby="panel-insights-title">
           <h2 id="panel-insights-title" className="panel__heading">
             {t(locale, 'details.panel.insightsHeading')}

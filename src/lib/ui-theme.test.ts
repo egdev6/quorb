@@ -46,17 +46,19 @@ describe('auto-hide handle contrast', () => {
 
 describe('stable circle hover', () => {
   it('keeps warning halos amber through pointer and selected-state changes', () => {
-    const warning = rule('.orb.eg-gauge.is-warning:not(:focus-visible)');
+    const warning = rule(".strip__orbs [data-orb].eg-btn[data-orb-state='warning']:not(:focus-visible)");
     expect(warning).toContain('var(--color-status-warning) 55%');
     expect(warning).toContain('var(--color-status-warning) 35%');
     expect(warning).not.toContain('var(--ring-1)');
   });
 
   it('hands the hover halo to the pointed circle without clearing selection in the gaps', () => {
-    const handoff = rule('.strip__orbs:has(.orb:hover) .orb.eg-gauge.is-hover:not(:hover):not(:focus-visible):not(.is-warning):not(.is-over)');
+    const handoff = rule(
+      ".strip__orbs:has([data-orb]:hover) [data-orb].eg-btn[data-active='true']:not(:hover):not(:focus-visible):not([data-orb-state='warning']):not([data-orb-state='over'])",
+    );
     expect(handoff.trim()).toBe('box-shadow: none;');
-    // :has(.orb:hover) is deliberate: plain strip:hover would extinguish the halo in every gap.
-    expect(theme).not.toContain('.strip__orbs:hover .orb.eg-gauge.is-hover');
+    // :has([data-orb]:hover) is deliberate: plain strip:hover would extinguish the halo in every gap.
+    expect(theme).not.toContain(".strip__orbs:hover [data-orb].eg-btn[data-active='true']");
   });
 });
 
@@ -109,19 +111,22 @@ describe('compact banked reset placement', () => {
 
 describe('consumption palette (#96)', () => {
   it('keeps exceeded halos semantic rather than replacing them with the user accent', () => {
-    const over = rule('.eg-gauge.is-over');
+    const over = rule(".strip__orbs [data-orb].eg-btn[data-orb-state='over']");
     expect(over).toContain('var(--color-status-danger)');
     expect(over).not.toContain('var(--ring-1)');
   });
 
   it('preserves the selected palette for normal rings and bars across providers', () => {
-    expect(rule('.eg-gauge__ring')).toContain('var(--ring-1)');
+    // Los anillos del orbe y el relleno de la barra ya no se pintan por CSS:
+    // van por la prop `color` (hex) del DS, resuelta en JS desde la paleta viva.
+    expect(theme).not.toMatch(/\.eg-gauge__ring/);
+    expect(theme).not.toMatch(/\.q-meter\[data-ring=.*\] \.eg-progress-fill/);
+    // Lo que queda en CSS: las llaves de la leyenda del medidor.
+    expect(rule('.q-meter__key')).toContain('var(--ring-1)');
     for (const ring of [2, 3]) {
-      expect(rule(`.eg-gauge__ring:nth-of-type(${ring})`)).toContain(`var(--ring-${ring})`);
+      expect(rule(`.q-meter__key--${ring}`)).toContain(`var(--ring-${ring})`);
     }
-    for (const ring of [1, 2, 3]) {
-      expect(rule(`.q-meter[data-ring='${ring}'] .eg-progress-fill`)).toContain(`var(--ring-${ring})`);
-    }
+    expect(rule('.q-meter[data-colored] .q-meter__key')).toContain('var(--meter-color)');
     expect(theme).not.toMatch(/\.eg-gauge\.is-warning\s*\{/); // foundation's amber signal stays intact
   });
 });

@@ -17,6 +17,8 @@ import {
 import { t } from '../i18n';
 import { MeterBar } from './MeterBar';
 import { popupMeterColor } from '../lib/popup-preferences';
+import { resolveMeterHex } from '../lib/meter-colors';
+import { DEFAULT_ACCENT, derivePalette } from '../lib/palette';
 import { api } from '../lib/api';
 import { ProviderLogo } from './ProviderLogo';
 import { ValidityBadge } from './ValidityBadge';
@@ -62,7 +64,15 @@ function ActionButton({ report, locale = 'es' }: { report: UsageReport; locale?:
 }
 
 /** Cabecera y límites del panel de detalle (ModuleCard --glass del DS). */
-export function ProviderCard({ report, locale = 'es' }: { report: UsageReport; locale?: Locale }) {
+export function ProviderCard({
+  report,
+  locale = 'es',
+  colors = derivePalette(DEFAULT_ACCENT),
+}: {
+  report: UsageReport;
+  locale?: Locale;
+  colors?: [string, string, string];
+}) {
   const { spend } = report;
   const tone = STATUS_TONE[report.status];
   // Los medidores vigentes con porcentaje: la lista que comparte con el orbe y el detalle.
@@ -116,7 +126,7 @@ export function ProviderCard({ report, locale = 'es' }: { report: UsageReport; l
                 key={m.id || m.label}
                 meter={m}
                 ring={r}
-                color={index >= 0 ? popupMeterColor(report, m, index) : undefined}
+                color={index >= 0 ? resolveMeterHex(popupMeterColor(report, m, index), colors) : undefined}
                 locale={locale}
                 // El veredicto de obsolescencia es uno solo (`isStaleMeter`): el
                 // medidor lo marca o lo marca el informe entero. La barra no puede

@@ -2440,7 +2440,7 @@ describe('the reorder preview keeps the DOM still (#264/L18)', () => {
 
   /** Los orbes del markup: su id y su `order` de CSS, en el orden del DOM. */
   const orbs = (markup: string) =>
-    [...markup.matchAll(/<button[^>]*class="orb eg-gauge"[^>]*>/g)].map((m) => ({
+    [...markup.matchAll(/<button[^>]*data-orb=""[^>]*>/g)].map((m) => ({
       id: m[0].match(/data-id="([^"]*)"/)?.[1],
       order: m[0].match(/style="([^"]*)"/)?.[1]?.match(/(?:^|;)\s*order:\s*(\d+)/)?.[1],
     }));

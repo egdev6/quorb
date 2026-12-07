@@ -7,7 +7,8 @@ import { t } from '../i18n';
 /**
  * Un límite del panel (EGDEV Foundation): marca del anillo + etiqueta + %,
  * ProgressBar --lg y cuándo se reinicia. `ring` = anillo del círculo (1–3) o null.
- * `color` conserva la identidad del límite, incluso cuando no cabe en el círculo.
+ * `color` conserva la identidad del límite en hex (#rrggbb, lo que acepta la prop
+ * `color` del DS), incluso cuando no cabe en el círculo.
  * Un medidor viejo se marca y se atenúa entero (por clase del tema).
  *
  * `stale` es el veredicto de obsolescencia, lo calcula `isStaleMeter` (el medidor lo
@@ -76,10 +77,9 @@ export function MeterBar({
         <b className="q-meter__value">{pct != null ? formatPercent(pct) : amount}</b>
       </div>
       {pct != null && (
-        // TODO(egdev-design-system#724): el color por medidor (--meter-color) espera
-        // a que ProgressBar acepte color por instancia; hasta entonces el tema lo
-        // pinta sobre el fill del DS (deuda de migración en src/theme/).
-        <ProgressBar size="lg" value={pct} label={declaredLabel(meter, locale)} />
+        // El color del límite va por la prop `color` del DS (hex): sin color la
+        // barra es la serie de comparación (muted), como siempre.
+        <ProgressBar size="lg" value={pct} label={declaredLabel(meter, locale)} variant={color ? 'default' : 'muted'} color={color} />
       )}
       {meta && <span className="q-meter__meta">{meta}</span>}
       {stale && (
