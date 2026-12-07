@@ -90,6 +90,10 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
 /* ───────── 3 · panel de detalle (ModuleCard --glass) ───────── */
 /* El panel se escala entero con `zoom` (ver DetailPanel): dentro todo va a tamaño de DS. */
 .q-panel {
+  /* En main el panel llevaba eg-module-card (display:flex, column): sin ello
+     gap:16px no aplica y el contenido pierde los 3 huecos entre bloques. */
+  display: flex;
+  flex-direction: column;
   --k: 1;
   padding: 0;
   gap: 16px;
@@ -183,6 +187,24 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
   font: 700 16px/1.3 var(--font-sans);
 }
 .q-panel .details { gap: 14px; padding-top: 0; }
+/* El Tabs del DS (historial) reproduce la tira vieja de main: pill segmentado
+   alineado a la derecha (antes .details__head con justify-content:flex-end) y
+   el hueco de .details__body (padding-top 8px de styles.css) sobre la tira.
+   Los items vuelven al tamaño de eg-tabs--sm y el activo pierde el borde
+   brand y el anillo ::before que el DS añade en variant segmented. */
+.q-panel .details__body .eg-tabs > [role='tablist'] { margin-left: auto; padding: 3px; gap: 2px; }
+.q-panel .details__body .eg-tabs [role='tab'] { min-height: 36px; padding: 0 var(--space-2); font-size: 14px; line-height: 14px; border: 0; border-radius: calc(var(--radius-md) - 3px); }
+.q-panel .details__body .eg-tabs [role='tab'][data-state='active'] { background: var(--gradient-sheen), var(--color-surface-3); }
+.q-panel .details__body .eg-tabs [role='tab'][data-state='active']::before { content: none; }
+.q-meter .eg-progress { height: 10px; }
+.q-panel .details__body .eg-tabs > [role='tabpanel']:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: max(5px, calc(7px * var(--k)));
+  padding: max(5px, calc(7px * var(--k))) 0 0;
+}
+/* El Badge del DS sustituye a .eg-status: misma caja, misma tipografía. */
+.q-panel .eg-badge { padding: 6px calc(var(--space-2) + 2px); font-size: 13px; line-height: 1; font-weight: 600; }
 .q-panel .details__sec + .details__sec { border-top: 1px solid var(--color-border-subtle); padding-top: 14px; }
 .q-panel .details__title { font: 700 14px/1.3 var(--font-display); letter-spacing: 0.08em; color: var(--color-fg-secondary); }
 .q-panel .pace__row { font-size: 13px; }
@@ -201,7 +223,27 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
   overflow: hidden;
 }
 .q-panel .panel__actions { margin: 0; gap: 4px; }
-.q-panel .panel__actions .eg-btn--sm { min-height: 34px; padding: 6px 10px; font-size: 13px; }
+/* El Button del DS (size="sm") ya no lleva la clase eg-btn--sm: el panel
+   compacta los botones de acción como la tira vieja (ghost transparente). */
+.q-panel .panel__actions .eg-btn {
+  position: relative;
+  isolation: isolate;
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  background: transparent;
+  color: var(--color-fg-secondary);
+}
+.q-panel .panel__actions .eg-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--gradient-sheen), var(--color-surface-2);
+  pointer-events: none;
+}
 .q-panel .panel__foot {
   border-bottom-left-radius: inherit;
   border-bottom-right-radius: inherit;
