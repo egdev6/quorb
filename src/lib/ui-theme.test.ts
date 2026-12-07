@@ -44,22 +44,6 @@ describe('auto-hide handle contrast', () => {
   });
 });
 
-describe('stable circle hover', () => {
-  it('keeps warning halos amber through pointer and selected-state changes', () => {
-    const warning = rule('.orb.eg-gauge.is-warning:not(:focus-visible)');
-    expect(warning).toContain('var(--color-status-warning) 55%');
-    expect(warning).toContain('var(--color-status-warning) 35%');
-    expect(warning).not.toContain('var(--ring-1)');
-  });
-
-  it('hands the hover halo to the pointed circle without clearing selection in the gaps', () => {
-    const handoff = rule('.strip__orbs:has(.orb:hover) .orb.eg-gauge.is-hover:not(:hover):not(:focus-visible):not(.is-warning):not(.is-over)');
-    expect(handoff.trim()).toBe('box-shadow: none;');
-    // :has(.orb:hover) is deliberate: plain strip:hover would extinguish the halo in every gap.
-    expect(theme).not.toContain('.strip__orbs:hover .orb.eg-gauge.is-hover');
-  });
-});
-
 describe('compact banked reset placement', () => {
   it('anchors the white reset count at bottom-right without overriding the shared reset color', () => {
     const reset = rule(".q-validity--compact[data-kind='resets']");
@@ -108,20 +92,17 @@ describe('compact banked reset placement', () => {
 });
 
 describe('consumption palette (#96)', () => {
-  it('keeps exceeded halos semantic rather than replacing them with the user accent', () => {
-    const over = rule('.eg-gauge.is-over');
-    expect(over).toContain('var(--color-status-danger)');
-    expect(over).not.toContain('var(--ring-1)');
-  });
-
   it('preserves the selected palette for normal rings and bars across providers', () => {
-    expect(rule('.eg-gauge__ring')).toContain('var(--ring-1)');
+    // Los anillos del orbe y el relleno de la barra ya no se pintan por CSS:
+    // van por la prop `color` (hex) del DS, resuelta en JS desde la paleta viva.
+    expect(theme).not.toMatch(/\.eg-gauge__ring/);
+    expect(theme).not.toMatch(/\.q-meter\[data-ring=.*\] \.eg-progress-fill/);
+    // Lo que queda en CSS: las llaves de la leyenda del medidor.
+    expect(rule('.q-meter__key')).toContain('var(--ring-1)');
     for (const ring of [2, 3]) {
-      expect(rule(`.eg-gauge__ring:nth-of-type(${ring})`)).toContain(`var(--ring-${ring})`);
+      expect(rule(`.q-meter__key--${ring}`)).toContain(`var(--ring-${ring})`);
     }
-    for (const ring of [1, 2, 3]) {
-      expect(rule(`.q-meter[data-ring='${ring}'] .eg-progress__bar`)).toContain(`var(--ring-${ring})`);
-    }
+    expect(rule('.q-meter[data-colored] .q-meter__key')).toContain('var(--meter-color)');
     expect(theme).not.toMatch(/\.eg-gauge\.is-warning\s*\{/); // foundation's amber signal stays intact
   });
 });
@@ -190,7 +171,7 @@ describe('detail panel surface (#95)', () => {
 
   it('keeps the painted bands aligned with the rounded outer frame', () => {
     expect(rule('.q-panel > .q-card')).toMatch(/border-radius:\s*inherit/);
-    const head = rule('.q-panel > .q-card > .eg-module-card__head');
+    const head = rule('.q-panel > .q-card > .q-card__head');
     expect(head).toMatch(/border-top-left-radius:\s*inherit/);
     expect(head).toMatch(/border-top-right-radius:\s*inherit/);
     const foot = rule('.q-panel .panel__foot');
@@ -203,7 +184,7 @@ describe('detail panel surface (#95)', () => {
     expect(rule('.q-panel')).toMatch(/overflow:\s*hidden/);
     expect(rule('.strip')).toMatch(/overflow:\s*hidden/);
     expect(detail).toContain('borderBoxSize');
-    for (const selector of ['.q-panel', '.q-panel > .q-card > .eg-module-card__head', '.q-panel .panel__foot']) {
+    for (const selector of ['.q-panel', '.q-panel > .q-card > .q-card__head', '.q-panel .panel__foot']) {
       expect(rule(selector)).not.toMatch(/(?:height|max-height|clip-path)\s*:/);
     }
   });

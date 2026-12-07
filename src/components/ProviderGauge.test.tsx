@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ProviderGauge } from './ProviderGauge';
+import { DEFAULT_ACCENT, derivePalette } from '../lib/palette';
 import type { Meter, UsageReport } from '../lib/types';
+
+// La prop `color` del DS sólo acepta hex: el orbe resuelve la paleta viva a hex.
+const [R1, R2, R3] = derivePalette(DEFAULT_ACCENT).map((c) => c.toLowerCase());
 
 const meter = (label: string, windowSeconds: number | null, percent: number | null = 20): Meter => ({
   id: '',
@@ -27,7 +31,11 @@ function colors(meters: Meter[], small = false, size = 60, id = 'claude') {
     fetchedAt: '',
   };
   const html = renderToStaticMarkup(<ProviderGauge report={report} small={small} size={size} active={false} onHover={() => {}} />);
-  return [...html.matchAll(/class="eg-gauge__ring" style="([^"]*)"/g)].map((match) => match[1].match(/--c:([^;]+)/)?.[1]);
+  // Interfaz pública propia: el orbe declara los hex de sus anillos en data-colors.
+  return (html.match(/data-colors="([^"]*)"/)?.[1] ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((c) => c.toLowerCase());
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -233,7 +241,7 @@ describe('ProviderGauge visual order', () => {
     const html = gauge(2);
     expect(html).toContain('order:2');
     // El resto del contrato del orbe no cambia.
-    expect(html).toContain('class="orb eg-gauge"');
+    expect(html).toContain('data-orb=""');
     expect(html).toContain('data-id="claude"');
   });
 
@@ -246,35 +254,63 @@ describe('ProviderGauge visual order', () => {
 describe('ProviderGauge semantic colors', () => {
   it.each(['nan', 'nan:work', 'gemini', 'cursor', 'copilot', 'openrouter'])('keeps one configured color per ring for %s', (id) => {
     const meters = [meter('Modelo A', 2592000), meter('Modelo B', null), meter('Modelo C', 86400)];
-    expect(colors(meters, false, 60, id)).toEqual(['var(--ring-1)', 'var(--ring-2)', 'var(--ring-3)']);
-    expect(colors(meters, true, 60, id)).toEqual(['var(--ring-1)']);
+    expect(colors(meters, false, 60, id)).toEqual([R1, R2, R3]);
+    expect(colors(meters, true, 60, id)).toEqual([R1]);
   });
   it.each(['claude:work', 'codex', 'codex:work'])('retains semantic colors for session-based accounts %s', (id) => {
-    expect(colors([meter('Sesión', 18000), meter('Semana', 604800)], false, 60, id)).toEqual(['var(--ring-2)', 'var(--ring-1)']);
+    expect(colors([meter('Sesión', 18000), meter('Semana', 604800)], false, 60, id)).toEqual([R2, R1]);
   });
   it('uses configured weekly, hourly and other colors instead of ring positions', () => {
-    expect(colors([meter('Sesión · 5 h', 18000), meter('Semana', 604800), meter('Mes', 2592000)])).toEqual(['var(--ring-2)', 'var(--ring-1)', 'var(--ring-3)']);
+    expect(colors([meter('Sesión · 5 h', 18000), meter('Semana', 604800), meter('Mes', 2592000)])).toEqual([R2, R1, R3]);
   });
   it('does not change color when provider order changes or a meter is missing', () => {
-    expect(colors([meter('Semana', 604800), meter('Sesión', 18000)])).toEqual(['var(--ring-1)', 'var(--ring-2)']);
-    expect(colors([meter('Diario', 86400)])).toEqual(['var(--ring-3)']);
+    expect(colors([meter('Semana', 604800), meter('Sesión', 18000)])).toEqual([R1, R2]);
+    expect(colors([meter('Diario', 86400)])).toEqual([R3]);
   });
   it('keeps the peak meter category in compact mode', () => {
-    expect(colors([meter('Semana', 604800, 10), meter('Sesión', 18000, 90)], true)).toEqual(['var(--ring-2)']);
-    expect(colors([meter('Semana', 604800, 90), meter('Sesión', 18000, 10)], true)).toEqual(['var(--ring-1)']);
+    expect(colors([meter('Semana', 604800, 10), meter('Sesión', 18000, 90)], true)).toEqual([R2]);
+    expect(colors([meter('Semana', 604800, 90), meter('Sesión', 18000, 10)], true)).toEqual([R1]);
   });
   it('recognizes legacy labels without durations', () => {
-    expect(colors([meter('Sesión · 5 h', null), meter('Semana · todos', null), meter('Uso extra (mes)', null)])).toEqual([
-      'var(--ring-2)',
-      'var(--ring-1)',
-      'var(--ring-3)',
-    ]);
+    expect(colors([meter('Sesión · 5 h', null), meter('Semana · todos', null), meter('Uso extra (mes)', null)])).toEqual([R2, R1, R3]);
   });
   it('uses duration metadata even with unrelated labels', () => {
-    expect(colors([meter('Quota A', 604800), meter('Quota B', 14400), meter('Quota C', null)])).toEqual(['var(--ring-1)', 'var(--ring-2)', 'var(--ring-3)']);
+    expect(colors([meter('Quota A', 604800), meter('Quota B', 14400), meter('Quota C', null)])).toEqual([R1, R2, R3]);
   });
   it('filters unknown percentages, limits small circles, and renders a fallback', () => {
-    expect(colors([meter('Semana', 604800, null), meter('Sesión', 18000), meter('Mes', 2592000)], false, 32)).toEqual(['var(--ring-2)', 'var(--ring-3)']);
-    expect(colors([])).toEqual(['var(--ring-1)']);
+    expect(colors([meter('Semana', 604800, null), meter('Sesión', 18000), meter('Mes', 2592000)], false, 32)).toEqual([R2, R3]);
+    expect(colors([])).toEqual([R1]);
+  });
+  it('exposes each ring as role=meter with accessible name and value, hidden inside the button', () => {
+    const html = renderToStaticMarkup(
+      <ProviderGauge
+        report={{
+          id: 'claude',
+          name: 'Claude',
+          kind: 'subscription',
+          status: 'ok',
+          plan: null,
+          meters: [meter('Semana', 604800, 58), meter('Sesión', 18000, 37)],
+          spend: null,
+          message: null,
+          action: null,
+          fetchedAt: '',
+        }}
+        small={false}
+        size={60}
+        active={false}
+        onHover={() => {}}
+      />,
+    );
+    // El GaugeGroup va dentro de un <button> (HTML inválido): su semántica queda en aria-hidden.
+    expect(html).toContain('aria-hidden="true"');
+    const meters = [...html.matchAll(/<(\w+)[^>]*role="meter"[^>]*>/g)].map((m) => m[0]);
+    expect(meters).toHaveLength(2);
+    for (const tag of meters) {
+      expect(tag).toMatch(/aria-label="[^"]+"/);
+      expect(tag).toMatch(/aria-valuenow="\d+"/);
+    }
+    expect(meters[0]).toContain('aria-valuenow="58"');
+    expect(meters[1]).toContain('aria-valuenow="37"');
   });
 });

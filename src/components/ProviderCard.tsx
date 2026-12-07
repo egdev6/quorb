@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Badge, Button, Notice, Stat } from '@egdev/ui';
 import type { Locale, UsageReport } from '../lib/types';
 import {
   declaredLabel,
@@ -16,6 +17,8 @@ import {
 import { t } from '../i18n';
 import { MeterBar } from './MeterBar';
 import { popupMeterColor } from '../lib/popup-preferences';
+import { resolveMeterHex } from '../lib/meter-colors';
+import { DEFAULT_ACCENT, derivePalette } from '../lib/palette';
 import { api } from '../lib/api';
 import { ProviderLogo } from './ProviderLogo';
 import { ValidityBadge } from './ValidityBadge';
@@ -35,9 +38,9 @@ function ActionButton({ report, locale = 'es' }: { report: UsageReport; locale?:
   if (report.action === 'login') {
     return (
       <>
-        <button
-          type="button"
-          className="eg-btn eg-btn--primary eg-btn--sm"
+        <Button
+          variant="primary"
+          size="sm"
           title={report.stale ? t(locale, 'details.action.renewHint') : undefined}
           onClick={() => {
             setError(null);
@@ -45,27 +48,31 @@ function ActionButton({ report, locale = 'es' }: { report: UsageReport; locale?:
           }}
         >
           {report.stale ? t(locale, 'details.action.renew') : t(locale, 'details.action.login')}
-        </button>
-        {error && (
-          <div className="eg-notice eg-notice--sm eg-notice--warning" role="alert">
-            <span className="eg-notice__text">{error}</span>
-          </div>
-        )}
+        </Button>
+        {error && <Notice tone="warning" size="sm" role="alert" summary={error} />}
       </>
     );
   }
   if (report.action === 'settings') {
     return (
-      <button type="button" className="eg-btn eg-btn--secondary eg-btn--sm" onClick={() => api.openSettings().catch(console.error)}>
+      <Button variant="secondary" size="sm" onClick={() => api.openSettings().catch(console.error)}>
         {t(locale, 'details.action.configure')}
-      </button>
+      </Button>
     );
   }
   return null;
 }
 
 /** Cabecera y límites del panel de detalle (ModuleCard --glass del DS). */
-export function ProviderCard({ report, locale = 'es' }: { report: UsageReport; locale?: Locale }) {
+export function ProviderCard({
+  report,
+  locale = 'es',
+  colors = derivePalette(DEFAULT_ACCENT),
+}: {
+  report: UsageReport;
+  locale?: Locale;
+  colors?: [string, string, string];
+}) {
   const { spend } = report;
   const tone = STATUS_TONE[report.status];
   // Los medidores vigentes con porcentaje: la lista que comparte con el orbe y el detalle.
@@ -82,29 +89,27 @@ export function ProviderCard({ report, locale = 'es' }: { report: UsageReport; l
   // La marca de lo viejo para el gasto conservado: el importe y su presupuesto son
   // de la misma lectura vieja, así que los dos se marcan igual.
   const spendMark = staleSpend ? (
-    <span className="eg-stat__delta">
-      {/* Mismas marcas que los medidores viejos (el CSS no cambia). */}
-      <span className="eg-status eg-status--neutral q-spend__stale" title={t(locale, 'details.staleChipTitle')}>
-        {staleMark(report.fetchedAt, locale)}
-      </span>
-    </span>
+    // Mismas marcas que los medidores viejos (el CSS no cambia).
+    <Badge tone="neutral" className="q-spend__stale" title={t(locale, 'details.staleChipTitle')}>
+      {staleMark(report.fetchedAt, locale)}
+    </Badge>
   ) : null;
   return (
     <div className="q-card" data-status={report.status} data-provider={report.id}>
-      <div className="eg-module-card__head">
+      <div className="q-card__head">
         <span className="q-card__logo logo">
           <ProviderLogo id={report.id} name={report.name} />
         </span>
-        <h2 className="eg-module-card__name">{report.name}</h2>
+        <h2 className="q-card__name">{report.name}</h2>
         {report.plan ? (
-          <span className="eg-status eg-status--neutral">{planLabel(report.plan, locale)}</span>
+          <Badge tone="neutral">{planLabel(report.plan, locale)}</Badge>
         ) : (
-          report.status !== 'ok' && <span className={`eg-status eg-status--${tone}`}>{t(locale, `details.status.${report.status}`)}</span>
+          report.status !== 'ok' && <Badge tone={tone}>{t(locale, `details.status.${report.status}`)}</Badge>
         )}
         {report.stale && (
-          <span className="eg-status eg-status--neutral" title={t(locale, 'details.staleChipTitle')}>
+          <Badge tone="neutral" title={t(locale, 'details.staleChipTitle')}>
             {t(locale, 'details.staleChip')}
-          </span>
+          </Badge>
         )}
       </div>
 
@@ -121,7 +126,7 @@ export function ProviderCard({ report, locale = 'es' }: { report: UsageReport; l
                 key={m.id || m.label}
                 meter={m}
                 ring={r}
-                color={index >= 0 ? popupMeterColor(report, m, index) : undefined}
+                color={index >= 0 ? resolveMeterHex(popupMeterColor(report, m, index), colors) : undefined}
                 locale={locale}
                 // El veredicto de obsolescencia es uno solo (`isStaleMeter`): el
                 // medidor lo marca o lo marca el informe entero. La barra no puede
@@ -148,9 +153,9 @@ export function ProviderCard({ report, locale = 'es' }: { report: UsageReport; l
                 <span className="q-balance__value">
                   {m.used != null ? `${formatAmount(m.used, m.unit, locale)}${unit ? ` ${unit}` : ''}` : '—'}
                   {stale && (
-                    <span className="eg-status eg-status--neutral q-balance__stale" title={t(locale, 'details.staleChipTitle')}>
+                    <Badge tone="neutral" className="q-balance__stale" title={t(locale, 'details.staleChipTitle')}>
                       {staleMark(m.readAt ?? report.fetchedAt, locale)}
-                    </span>
+                    </Badge>
                   )}
                 </span>
               </div>
@@ -176,15 +181,13 @@ export function ProviderCard({ report, locale = 'es' }: { report: UsageReport; l
 
       {spend && (
         <div className="q-card__stats">
-          <div className="eg-stat eg-stat--sm">
-            <span className="eg-stat__label">{spend.periodLabel}</span>
-            <span className="eg-stat__value">{formatMoney(spend.amount, spend.currency)}</span>
+          <div className="q-card__stat">
+            <Stat size="sm" label={spend.periodLabel} value={formatMoney(spend.amount, spend.currency)} />
             {spendMark}
           </div>
           {spend.budget != null && spend.budget > 0 && (
-            <div className="eg-stat eg-stat--sm">
-              <span className="eg-stat__label">{t(locale, 'details.budget')}</span>
-              <span className="eg-stat__value">{formatMoney(spend.budget, spend.currency)}</span>
+            <div className="q-card__stat">
+              <Stat size="sm" label={t(locale, 'details.budget')} value={formatMoney(spend.budget, spend.currency)} />
               {spendMark}
             </div>
           )}
@@ -193,11 +196,7 @@ export function ProviderCard({ report, locale = 'es' }: { report: UsageReport; l
 
       <ValidityBadge report={report} locale={locale} />
 
-      {report.message && (
-        <div className={`eg-notice eg-notice--sm eg-notice--${report.status === 'ok' ? 'info' : tone === 'neutral' ? 'info' : tone}`} role="status">
-          <span className="eg-notice__text">{report.message}</span>
-        </div>
-      )}
+      {report.message && <Notice tone={report.status === 'ok' || tone === 'neutral' ? 'info' : tone} size="sm" role="status" summary={report.message} />}
       <ActionButton report={report} locale={locale} />
     </div>
   );

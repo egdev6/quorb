@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Meter, Sample, UsageReport } from '../lib/types';
+import { DEFAULT_ACCENT, derivePalette } from '../lib/palette';
 import { ProviderGauge } from './ProviderGauge';
 import { ProviderCard } from './ProviderCard';
 import { ProviderDetails } from './ProviderDetails';
@@ -49,25 +50,37 @@ const report = (meters: Meter[], id = 'codex', kind: UsageReport['kind'] = 'subs
   action: null,
   fetchedAt: '2098-12-31T00:00:00Z',
 });
-const palette = (n: number) => `var(--ring-${n})`;
+const [P1, P2, P3] = derivePalette(DEFAULT_ACCENT).map((c) => c.toLowerCase());
+const palette = (n: number) => [P1, P2, P3][n - 1] as string;
+const accent = P1;
+// La prop `color` del DS es hex: los var(--ring-N) del detalle se comparan por su hex.
+const resolve = (c: string) => {
+  const ring = /^var\(--ring-([123])\)$/.exec(c)?.[1];
+  if (ring) return palette(Number(ring));
+  if (c === 'var(--popup-primary, #ff0036)') return P1;
+  return c;
+};
 const gauge = (r: UsageReport, small = false, size = 48) =>
   renderToStaticMarkup(<ProviderGauge report={r} small={small} size={size} active={false} onHover={() => {}} />);
 const ringColors = (r: UsageReport, small = false, size = 48) =>
-  [...gauge(r, small, size).matchAll(/class="eg-gauge__ring" style="[^"]*--c:([^;"]+)/g)].map((m) => m[1]);
+  // Interfaz pública propia: el orbe declara los hex de sus anillos en data-colors.
+  (gauge(r, small, size).match(/data-colors="([^"]*)"/)?.[1] ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((c) => resolve(c));
 const barColors = (r: UsageReport) =>
-  [...renderToStaticMarkup(<ProviderCard report={r} />).matchAll(/class="q-meter"[^>]*style="[^"]*--meter-color:([^;"]+)/g)].map((m) => m[1]);
+  [...renderToStaticMarkup(<ProviderCard report={r} />).matchAll(/class="q-meter"[^>]*style="[^"]*--meter-color:([^;"]+)/g)].map((m) => resolve(m[1]));
 const details = (r: UsageReport) => renderToStaticMarkup(<ProviderDetails report={r} />);
-const paceColors = (r: UsageReport) => [...details(r).matchAll(/class="pace__fill" style="[^"]*background:([^;"]+)/g)].map((m) => m[1]);
+const paceColors = (r: UsageReport) => [...details(r).matchAll(/class="pace__fill" style="[^"]*background:([^;"]+)/g)].map((m) => resolve(m[1]));
 
 function historyColors(r: UsageReport) {
   history.samples = r.meters.flatMap((m) => [1, 2].map((t) => ({ t, p: r.id, l: m.label, v: 25 })));
-  return [...details(r).matchAll(/<polyline[^>]*stroke="([^"]+)"/g)].map((m) => m[1]);
+  return [...details(r).matchAll(/<polyline[^>]*stroke="([^"]+)"/g)].map((m) => resolve(m[1]));
 }
 
 // The widget keeps the selected palette; qualifying subscription popups now
 // intentionally diverge. Keep explicit expectations rather than calling the helper under test.
 const white = '#ffffff';
-const accent = 'var(--popup-primary, #ff0036)';
 function expectSurfaces(r: UsageReport, expected: string[], popupExpected = expected) {
   expect(ringColors(r)).toEqual(expected.slice(0, 3));
   expect(barColors(r)).toEqual(popupExpected);
@@ -115,7 +128,7 @@ describe('active quota palette across gauge, card, pace and history', () => {
     expectSurfaces(r, [2, 1, 1, 1].map(palette), [white, accent, accent, accent]);
     const card = renderToStaticMarkup(<ProviderCard report={r} />);
     expect([...card.matchAll(/data-colored="true"/g)]).toHaveLength(4);
-    expect([...card.matchAll(/class="eg-gauge__key/g)]).toHaveLength(4);
+    expect([...card.matchAll(/class="q-meter__key/g)]).toHaveLength(4);
   });
 
   it.each(['nan', 'nan:work', 'nan_cloud', 'gemini', 'cursor', 'openrouter:work'])(
@@ -162,23 +175,25 @@ describe('active quota palette across gauge, card, pace and history', () => {
       ['error', 105, 'muted'],
     ] as const) {
       const r = { ...report([meter('Session', hour, percent)]), status };
-      expect(gauge(r)).toContain(`is-${state}`);
+      expect(gauge(r)).toContain(`data-orb-state="${state}"`);
       expect(ringColors(r)).toEqual([palette(2)]);
       expect(barColors(r)).toEqual([palette(2)]);
     }
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2098-12-31T22:00:00Z'));
     const r = report([meter('Session', hour, 90)]);
-    expect(details(r)).toContain('eg-notice--warning');
+    expect(details(r)).toContain('data-tone="warning"'); // Notice del DS, tono warning
     expect(details(r)).toContain('antes del reinicio');
     expect(paceColors(r)).toEqual([palette(2)]);
     expect(renderToStaticMarkup(<ProviderCard report={report([meter('Week', week, 105)])} />)).toContain('data-level="max"');
   });
 
   it('uses the meter token in CSS without removing alarm styling', () => {
-    expect(theme).toMatch(/\.q-meter\[data-colored\] \.eg-gauge__key\s*\{[^}]*background: var\(--meter-color\)/);
-    expect(theme).toMatch(/\.q-meter \.eg-progress__bar\s*\{[^}]*background: var\(--meter-color/);
-    expect(theme).toMatch(/\.eg-gauge\.is-over\s*\{[^}]*var\(--color-status-danger\)/);
+    expect(theme).toMatch(/\.q-meter\[data-colored\] \.q-meter__key\s*\{[^}]*background: var\(--meter-color\)/);
+    // El relleno de la barra ya no se pinta por CSS: va por la prop `color` (hex) del ProgressBar.
+    expect(theme).not.toMatch(/\.q-meter \.eg-progress-fill/);
+    // El halo de sobreconsumo del orbe es el del DS (estado vía data-orb-state, sin CSS propio).
+    expect(theme).not.toMatch(/\[data-orb-state='over'\]/);
     expect(theme).toContain(".q-panel .pace[data-status='over'] .pace__txt { color: var(--color-status-danger); }");
   });
 });

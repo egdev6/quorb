@@ -47,12 +47,10 @@ function buttonClasses(text: string): Map<string, string[]> {
         const props = node.openingElement.attributes.properties;
         const attr = props.find((prop) => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'className');
         const variant = props.find((prop) => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'variant');
-        // DS Button renders `eg-btn eg-btn--<variant>`; map the variant prop to that class.
-        const variantClass =
-          variant && ts.isJsxAttribute(variant) && variant.initializer && ts.isStringLiteral(variant.initializer)
-            ? `eg-btn--${variant.initializer.text}`
-            : undefined;
-        const classes = attr && ts.isJsxAttribute(attr) && attr.initializer && ts.isStringLiteral(attr.initializer) ? attr.initializer.text : variantClass;
+        // Interfaz pública: la prop `variant` del DS (no sus clases internas eg-btn--*).
+        const variantValue =
+          variant && ts.isJsxAttribute(variant) && variant.initializer && ts.isStringLiteral(variant.initializer) ? variant.initializer.text : undefined;
+        const classes = attr && ts.isJsxAttribute(attr) && attr.initializer && ts.isStringLiteral(attr.initializer) ? attr.initializer.text : variantValue;
         if (classes) {
           const title = props.find((prop) => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'title');
           const key = (title && ts.isJsxAttribute(title) ? jsxText(source, title.initializer) : undefined) ?? label;
@@ -74,16 +72,16 @@ describe('destructive button variants', () => {
   it('uses the DS neutral variant for the migrated key removal', () => {
     const matches = settings.get('Eliminar key');
     expect(matches).toHaveLength(1);
-    expect(matches?.[0].split(/\s+/)).toContain('eg-btn--neutral');
-    expect(matches?.[0].split(/\s+/)).not.toContain('eg-btn--ghost');
+    expect(matches?.[0]).toBe('neutral');
+    expect(matches?.[0]).not.toBe('ghost');
   });
 
   // DS Button has no destructive variant; the migrated removals use the quiet neutral treatment (precedent: #343).
   it.each(['Desconectar', 'Desconectar 9Router', 'Eliminar esta cuenta'])('uses the DS neutral variant for %s', (label) => {
     const matches = settings.get(label);
     expect(matches).toHaveLength(1);
-    expect(matches?.[0].split(/\s+/)).toContain('eg-btn--neutral');
-    expect(matches?.[0].split(/\s+/)).not.toContain('eg-btn--ghost');
+    expect(matches?.[0]).toBe('neutral');
+    expect(matches?.[0]).not.toBe('ghost');
   });
 
   it('does not offer a hide action in the detail popup', () => {
@@ -100,8 +98,8 @@ describe('destructive button variants', () => {
     // (The shortcut recorder's clear is a `messages.clear` prop, not a JSX button.)
     expect(settings.get('Quitar')).toHaveLength(1);
     const controls = [settings.get('Cerrar'), settings.get('Quitar'), ...resets.map(([, value]) => value)];
-    for (const classes of controls.flat()) {
-      expect(classes?.split(/\s+/)).not.toContain('eg-btn--destructive');
+    for (const variant of controls.flat()) {
+      expect(variant).not.toBe('destructive');
     }
   });
 });
