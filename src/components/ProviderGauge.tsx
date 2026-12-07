@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, CSSProperties } from 'react';
-import { Button, GaugeGroup } from '@egdev/ui';
+import { GaugeGroup, Pressable } from '@egdev/ui';
 import type { GaugeGroupItems } from '@egdev/ui';
 import type { Locale, Status, UsageReport } from '../lib/types';
 import { t } from '../i18n';
@@ -133,10 +133,10 @@ export function ProviderGauge({
     : [{ label: report.name, value: 0, valueText: formatPercent(0), color: ringHex[0] }]) as unknown as GaugeGroupItems;
 
   return (
-    <Button
+    <Pressable
       type="button"
-      variant="neutral"
-      size="sm"
+      radius="full"
+      label={accessibleTitle}
       data-orb=""
       data-id={report.id}
       data-dragging={dragging || undefined}
@@ -145,13 +145,15 @@ export function ProviderGauge({
       data-orb-state={state ?? undefined}
       data-active={active || undefined}
       data-colors={ringHex.join(' ')}
-      aria-label={accessibleTitle}
       title={account || reason || validity || resets ? accessibleTitle : undefined}
       aria-expanded={active}
       style={
         {
           '--size': `${size}px`,
           order,
+          // Ancla de la insignia de cuenta y sin encogerse en la fila de orbes.
+          position: 'relative',
+          flex: 'none',
           // El reordenamiento por puntero necesita touch-action none y el feedback
           // de arrastre va en línea: son props del componente, no CSS sobre el DS.
           touchAction: 'none',
@@ -198,6 +200,6 @@ export function ProviderGauge({
           {account}
         </span>
       )}
-    </Button>
+    </Pressable>
   );
 }

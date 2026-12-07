@@ -1,4 +1,4 @@
-<!-- Generated from EGDEV design system a319f7c; regenerate: `egdev-system-md --write`. -->
+<!-- Generated from EGDEV design system 424de64; regenerate: `egdev-system-md --write`. -->
 
 ## Composition guide
 
@@ -21,7 +21,7 @@ Schema: 1.0.0 (schemaVersion)
 | Package | Version | Source |
 | --- | --- | --- |
 | @egdev/tokens | 0.15.0 | packages[] · packages/tokens/package.json |
-| @egdev/ui | 0.26.0 | packages[] · packages/ui/package.json |
+| @egdev/ui | 0.29.0 | packages[] · packages/ui/package.json |
 Re-run: `pnpm exec egdev-system-md --write`
 
 ## Typography roles
@@ -678,6 +678,7 @@ catalog[] · docs/catalog.json · @egdev/ui · organism · —
     - closingGridVariants base: gap-10 → --spacing-10
     - closingGridVariants media=true: [@media(width<=860px)]:gap-2 → --spacing-2
     - closingGridVariants media=true: [@media(width>860px)]:[:root[data-eg-register=pulso]_&]:gap-(--gap-pulso-closing-grid) → unresolved
+    - closingHeadingVariants titleVariant=show: [:root[data-eg-register=pulso]_&>.eg-heading]:[font-size:min(var(--text-title-show),var(--text-display-show))] → --text-title-show, --text-display-show
     - closingLedeVariants base: font-sans → --font-sans
     - closingLedeVariants base: text-body-large → --text-body-large
     - closingVariants base: font-sans → --font-sans
@@ -689,7 +690,7 @@ catalog[] · docs/catalog.json · @egdev/ui · organism · —
   - level: enum (1, 2, 3, 4, 5, 6); Heading rank chosen by the host. (components[] · packages/ui/src/organisms/closing/types.ts)
   - media: ReactNode; Optional decorative, non-focusable media; never interactive or the sole source of meaning. (components[] · packages/ui/src/organisms/closing/types.ts)
   - title: string; Main heading text. Supply trailing whitespace when the accent needs a separator. (components[] · packages/ui/src/organisms/closing/types.ts)
-  - titleVariant: enum (hero, show); Display recipe of the scene's own heading: `hero` (default) or the smaller `show` step, so a long title can fit its column. Independent of `level`; the accent glows only with `hero`. (components[] · packages/ui/src/organisms/closing/types.ts)
+  - titleVariant: enum (hero, show); Display recipe of the scene's own heading: `hero` (default) or the smaller `show` step, so a long title can fit its column. Under the Pulso document register, Closing caps `show` at the display-show step. Independent of `level`; the accent glows only with `hero`. (components[] · packages/ui/src/organisms/closing/types.ts)
 ### Footer
 catalog[] · docs/catalog.json · @egdev/ui · organism · — (native footer and navigation)
 - Footer (components[] · packages/ui/src/organisms/footer/types.ts): Passive site footer; the host owns its placement and, unless the Grafito register is selected, its background.
@@ -1213,7 +1214,7 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · — (native scroll an
   - label: string; Non-empty visible and accessible collection name, without repeating its role description. (components[] · packages/ui/src/molecules/carousel/types.ts)
   - messages: Partial<CarouselMessages>; Partial localizable dictionary. Each omitted or blank text falls back independently to English. (components[] · packages/ui/src/molecules/carousel/types.ts)
   - onValueChange: ((value: string) => void); One request for a changed identity per user navigation or settled scroll; never for prop updates. (components[] · packages/ui/src/molecules/carousel/types.ts)
-  - trackLayout: enum (default, full-width, rail); Track spacing and scrollbar presentation. `rail` centers the current item, can reveal neighbors and keeps the platform scrollbar unless `hideScrollbar` is enabled. In Pulso, give the rail the available section width; only its header and progress use the inset content row. `full-width` always hides the scrollbar with native scrolling and inset focus. (components[] · packages/ui/src/molecules/carousel/types.ts)
+  - trackLayout: enum (default, full-width, rail); Track spacing and scrollbar presentation. `rail` centers the current item, can reveal neighbors and keeps the platform scrollbar unless `hideScrollbar` is enabled. In Pulso, give the rail the available section width; only its header and progress use the inset content row. `full-width` always hides the scrollbar with native scrolling and inset focus. Only accepted rail navigation from previous/next or Arrow/Home/End keys scrolls smoothly; it stays instant under reduced motion. Initial positioning and resize corrections stay instant. (components[] · packages/ui/src/molecules/carousel/types.ts)
   - value: string; Controlled accepted identity. Missing or unknown identities resolve to the first available item. (components[] · packages/ui/src/molecules/carousel/types.ts)
   - variant: enum (current-emphasis, default); Visual treatment of the slides. `current-emphasis` reserves a border and frames the current slide with a brand border and glow. Without coverflow, the Pulso rail also dims neighboring TipCards' decorative backing, not their artwork, labels or focus. `full-width` resolves to `default`. (components[] · packages/ui/src/molecules/carousel/types.ts)
 ### ChipGroup
@@ -2321,6 +2322,12 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · —
   - children: ReactNode; Plain text works with every tone. An empty string renders nothing. Rich description, such as code, a link or a supplemental button. Null, undefined, booleans and the empty string render nothing. (components[] · packages/ui/src/atoms/field-message/types.ts)
   - icon: enum (alert, arrow-down, arrow-left, arrow-right, arrow-up-right, bell, bookmark, bot, calendar, check, chevron-down, circle-alert, circle-check, close, compass, copy, discord, download, external-link, flask, github, grip, hammer, inbox, info, instagram, keyboard, layout-grid, lightbulb, linkedin, log-out, menu, minus, palette, panel-left-close, panel-left-open, pause, pencil, play, plug, plus, radio, refresh-cw, search, send, settings, shuffle, terminal, tiktok, trash, twitch, upload, user, users, x, youtube); Optional decorative glyph override. When omitted, semantic tones derive their status glyph; description has no glyph. No accessible label is added to the icon. (components[] · packages/ui/src/atoms/field-message/types.ts)
   - tone: enum (description, error, info, success, warning); Semantic text treatment; does not set control validity or a live-region role. Rich content is available only in the description tone, including when tone is omitted. (components[] · packages/ui/src/atoms/field-message/types.ts)
+### Flag
+catalog[] · docs/catalog.json · @egdev/ui · atom · —
+- Flag (components[] · packages/ui/src/atoms/flag/types.ts): One decorative national flag with fixed inline SVG artwork for a named host.
+  - Visual anatomy (source classes; unresolved is not a guessed value):
+    - flagFrameVariants base: rounded-[calc(var(--radius-sm)/2)] → --radius-sm
+  - code: enum (es, gb); Lowercase country code: Spain (es) or the United Kingdom (gb). (components[] · packages/ui/src/atoms/flag/types.ts)
 ### Gauge
 catalog[] · docs/catalog.json · @egdev/ui · atom · — (native role=meter)
 - Gauge (components[] · packages/ui/src/atoms/gauge/types.ts): A passive, bounded circular measurement; center content must be non-interactive.
@@ -2851,6 +2858,20 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · Portal
     - No statically extracted anatomy.
   - children: ReactNode; Layered content to render out of tree. The property is required, but ReactNode may be empty. (components[] · packages/ui/src/primitives/portal/types.ts)
   - container: Element \| DocumentFragment \| null; Ready client-side mount node. Absent or null uses document.body after mounting. To wait for a node, render Portal conditionally; null does not defer mounting. Do not supply a DOM container during server rendering. (components[] · packages/ui/src/primitives/portal/types.ts)
+### Pressable
+catalog[] · docs/catalog.json · @egdev/ui · primitive · native button / Slot
+- Pressable (components[] · packages/ui/src/primitives/pressable/types.ts): Content-sized native action or slotted host with a required name and no surface paint.
+  - Visual anatomy (source classes; unresolved is not a guessed value):
+    - pressableVariants base: p-0 → --spacing-0
+    - pressableVariants base: shadow-none → unresolved
+    - pressableVariants base: text-inherit → unresolved
+    - pressableVariants base: focus-visible:[box-shadow:var(--shadow-focus)] → --shadow-focus
+    - pressableVariants radius=md: rounded-md → --radius-md
+    - pressableVariants radius=full: rounded-full → --radius-full
+  - asChild: boolean; Merge onto one compatible host through Radix Slot instead of rendering a native button. (components[] · packages/ui/src/primitives/pressable/types.ts)
+  - children: ReactNode \| ReactElement<unknown, string \| JSXElementConstructor<any>>; Phrasing content without nested controls or tab stops; sizes the button. One keyboard-operable host, such as a button or link, that spreads props and forwards its ref. (components[] · packages/ui/src/primitives/pressable/types.ts)
+  - label: string; Meaningful, non-blank accessible name. A non-blank native aria-label overrides it; aria-labelledby keeps its standard precedence. (components[] · packages/ui/src/primitives/pressable/types.ts)
+  - radius: enum (full, md); Corner radius only. Full gives a circle around square content and a pill otherwise. (components[] · packages/ui/src/primitives/pressable/types.ts)
 ### Prose
 catalog[] · docs/catalog.json · @egdev/ui · primitive · —
 - Prose (components[] · packages/ui/src/primitives/prose/types.ts): Passive reading column for converted, sanitized long-form content: one div that gives bare semantic children a token-backed presentation with a built-in reading measure.
@@ -4001,7 +4022,7 @@ Not exported:
 - absolute-deadline-text: deadlineText; approved; Countdown; Human-readable date, time and timezone describing the absolute deadline independently of the changing remaining duration. (propNaming[] · skills/_shared/prop-naming.json)
 - accent-line-break: accentBreak; approved; Heading, SectionHeader, Text; Whether the component's trailing text accent begins on a separate visual line. (propNaming[] · skills/_shared/prop-naming.json)
 - accepted-file-types: acceptedTypes; approved; AttachmentField; Explicit list of MIME types a file field accepts; files outside it are rejected by the component itself. (propNaming[] · skills/_shared/prop-naming.json)
-- accessible-name: label; approved; AppIcon, AttachmentField, Avatar, Breadcrumb, BreadcrumbItem, ButtonGroup, CalendarGrid, Carousel, CarouselItem, ChipGroup, ChipGroupOption, ColorSwatchGroup, ColorSwatchGroupOption, CommandPalette, CommandPaletteItem, Countdown, Dropzone, Embed, Field, FooterNavigation, FooterNavigationItem, Gauge, GaugeGroup, GaugeGroupRing, Icon, IconButton, Kbd, LanguageSwitcher, LanguageSwitcherItem, Logo, MeterRow, NavList, NavListAction, NowStrip, Pagination, PopoverContent, ProgressBar, ProjectCardCode, RadioGroup, SearchTrigger, SectionNav, SelectTile, SelectTileOption, Slider, SocialLinkItem, SocialLinks, Spinner, Stat, StepMeter, TabBar, Table, Tabs, TerminalCard, Timeline, ToastProvider, Toggle, TopBar, TopBarMobileNavigation; The accessible name of the control or displayed magnitude. (propNaming[] · skills/_shared/prop-naming.json)
+- accessible-name: label; approved; AppIcon, AttachmentField, Avatar, Breadcrumb, BreadcrumbItem, ButtonGroup, CalendarGrid, Carousel, CarouselItem, ChipGroup, ChipGroupOption, ColorSwatchGroup, ColorSwatchGroupOption, CommandPalette, CommandPaletteItem, Countdown, Dropzone, Embed, Field, FooterNavigation, FooterNavigationItem, Gauge, GaugeGroup, GaugeGroupRing, Icon, IconButton, Kbd, LanguageSwitcher, LanguageSwitcherItem, Logo, MeterRow, NavList, NavListAction, NowStrip, Pagination, PopoverContent, Pressable, ProgressBar, ProjectCardCode, RadioGroup, SearchTrigger, SectionNav, SelectTile, SelectTileOption, Slider, SocialLinkItem, SocialLinks, Spinner, Stat, StepMeter, TabBar, Table, Tabs, TerminalCard, Timeline, ToastProvider, Toggle, TopBar, TopBarMobileNavigation; The accessible name of the control or displayed magnitude. (propNaming[] · skills/_shared/prop-naming.json)
 - action-alternative-text: actionAltText; approved; Toast; Text describing how to perform a transient component's action through another, persistent route. (propNaming[] · skills/_shared/prop-naming.json)
 - active-row: activeRowId; approved; Table; Id of the consumer-designated current row of a data collection, exposed as aria-current and given a distinct non-color cue; independent of selection. (propNaming[] · skills/_shared/prop-naming.json)
 - active-section-id: activeId; approved; SectionNav; The host-designated identity of the current section in an ordered section navigation. (propNaming[] · skills/_shared/prop-naming.json)
@@ -4038,7 +4059,7 @@ Not exported:
 - content-tags: tags; approved; DetailHeader; Ordered short classification labels of a content unit, rendered as non-interactive pills. (propNaming[] · skills/_shared/prop-naming.json)
 - control-label-wrap: labelWrap; approved; Button, Tabs; Whether a control permits its visible label to wrap, including inside long unbroken words. (propNaming[] · skills/_shared/prop-naming.json)
 - corner-badge-icon: badgeIcon; approved; Indicator; System glyph shown in a small decorative badge overlaid on a corner of the component, such as the network of a channel avatar. (propNaming[] · skills/_shared/prop-naming.json)
-- corner-radius: radius; approved; Surface; Preset corner radius of a container, mapped to radius tokens. (propNaming[] · skills/_shared/prop-naming.json)
+- corner-radius: radius; approved; Pressable, Surface; Preset corner radius of a container, mapped to radius tokens. (propNaming[] · skills/_shared/prop-naming.json)
 - cover-badge: coverBadge; approved; ArticleFeatureCover, TipCard; Short non-interactive category or flag annotation rendered as a Badge over or beside a media cover or poster, outside selectable-option semantics. (propNaming[] · skills/_shared/prop-naming.json)
 - cross-axis-alignment: alignItems; approved; Cluster, Grid, Stack; Alignment of a layout container's children along its cross axis. (propNaming[] · skills/_shared/prop-naming.json)
 - deadline-expiration: onExpire; approved; Countdown; Notification that the client observed a countdown deadline reached, receiving the expired instant in Unix epoch milliseconds. (propNaming[] · skills/_shared/prop-naming.json)
@@ -4073,6 +4094,7 @@ Not exported:
 - files-received: onFiles; approved; Dropzone; Notification carrying the files the user picked, dropped or pasted into a file target. (propNaming[] · skills/_shared/prop-naming.json)
 - files-rejected: onFilesRejected; approved; AttachmentField; Notification carrying the files a file field refused to attach, each with the rule it broke. (propNaming[] · skills/_shared/prop-naming.json)
 - filled-glyph: filled; approved; Icon; Renders a stroke glyph with a solid currentColor fill in addition to its stroke. (propNaming[] · skills/_shared/prop-naming.json)
+- flag-country-code: code; proposed; Flag; Lowercase country code identifying one flag in the component's closed artwork set. (propNaming[] · skills/_shared/prop-naming.json)
 - floating-align: align; approved; Menu, PopoverContent; Alignment of floating content along the chosen side of its trigger (start, center or end) before collision handling. (propNaming[] · skills/_shared/prop-naming.json)
 - floating-side: side; approved; Menu, PopoverContent, Tooltip; The preferred side of the trigger where floating content is placed before collision handling. (propNaming[] · skills/_shared/prop-naming.json)
 - grid-columns: columnCount; approved; Grid; Number of equal-width columns of a grid layout container. (propNaming[] · skills/_shared/prop-naming.json)
@@ -4181,7 +4203,7 @@ Not exported:
 - side-navigation: sideNavigation; approved; AppShell; Consumer-supplied primary navigation region that a layout template docks beside its main content, such as a sidebar or compact rail organism. (propNaming[] · skills/_shared/prop-naming.json)
 - signal-pulse: pulse; approved; Skeleton, StatusDot; Whether a decorative signal indicator or placeholder plays its pulse animation; reduced-motion preferences always stop it. (propNaming[] · skills/_shared/prop-naming.json)
 - single-line-text-truncation: truncate; approved; Text; Opt in to visually eliding overflowing text to one line without removing its underlying content. (propNaming[] · skills/_shared/prop-naming.json)
-- slot-composition: asChild; approved; AlertDialogAction, AlertDialogCancel, AlertDialogTrigger, ArticleFeature, Button, Cluster, DialogClose, DialogTrigger, Grid, GridItem, IconButton, Link, ListItem, PopoverClose, PopoverTrigger, Stack, Surface, Text, VisuallyHidden; Render the component's behavior and styling onto its single child element through Radix Slot instead of its default element. (propNaming[] · skills/_shared/prop-naming.json)
+- slot-composition: asChild; approved; AlertDialogAction, AlertDialogCancel, AlertDialogTrigger, ArticleFeature, Button, Cluster, DialogClose, DialogTrigger, Grid, GridItem, IconButton, Link, ListItem, PopoverClose, PopoverTrigger, Pressable, Stack, Surface, Text, VisuallyHidden; Render the component's behavior and styling onto its single child element through Radix Slot instead of its default element. (propNaming[] · skills/_shared/prop-naming.json)
 - sort-change: onSortChange; approved; Table; Notification that the user requested a different sort column or direction, receiving the next sort state. (propNaming[] · skills/_shared/prop-naming.json)
 - square-particle-direction: squareDirection; approved; ; Screen-space movement direction of the square particle family. (propNaming[] · skills/_shared/prop-naming.json)
 - step-count: steps; approved; StepMeter; Total number of discrete steps of a stepped scale. (propNaming[] · skills/_shared/prop-naming.json)
