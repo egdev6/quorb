@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, CSSProperties } from 'react';
-import { Button, GaugeGroup } from '@egdev/ui';
+import { GaugeGroup, Pressable } from '@egdev/ui';
 import type { GaugeGroupItems } from '@egdev/ui';
 import type { Locale, Status, UsageReport } from '../lib/types';
 import { t } from '../i18n';
@@ -133,10 +133,10 @@ export function ProviderGauge({
     : [{ label: report.name, value: 0, valueText: formatPercent(0), color: ringHex[0] }]) as unknown as GaugeGroupItems;
 
   return (
-    <Button
+    <Pressable
       type="button"
-      variant="neutral"
-      size="sm"
+      radius="full"
+      label={accessibleTitle}
       data-orb=""
       data-id={report.id}
       data-dragging={dragging || undefined}
@@ -145,13 +145,15 @@ export function ProviderGauge({
       data-orb-state={state ?? undefined}
       data-active={active || undefined}
       data-colors={ringHex.join(' ')}
-      aria-label={accessibleTitle}
       title={account || reason || validity || resets ? accessibleTitle : undefined}
       aria-expanded={active}
       style={
         {
           '--size': `${size}px`,
           order,
+          // Ancla de la insignia de cuenta y sin encogerse en la fila de orbes.
+          position: 'relative',
+          flex: 'none',
           // El reordenamiento por puntero necesita touch-action none y el feedback
           // de arrastre va en línea: son props del componente, no CSS sobre el DS.
           touchAction: 'none',
@@ -173,22 +175,20 @@ export function ProviderGauge({
       // su propio handler, no al de la suelta.
       onPointerCancel={pointer?.onPointerCancel}
     >
-      {/* El GaugeGroup (div/ol/role=meter) dentro de un <button> es HTML inválido:
-          su semántica queda oculta; el nombre accesible vive en aria-label del botón. */}
-      <span aria-hidden="true" style={{ display: 'contents' }}>
-        <GaugeGroup
-          label={report.name}
-          items={items}
-          size={size}
-          density="compact"
-          hideList
-          center={
-            <span className="logo q-orb-logo" style={{ '--q-orb-size': `${size}px` } as CSSProperties}>
-              <ProviderLogo id={report.id} name={report.name} />
-            </span>
-          }
-        />
-      </span>
+      {/* GaugeGroup decorativo: solo el diagrama, en contenido de frase y oculto a
+          las tecnologías de apoyo; el nombre accesible vive en el `label` del Pressable. */}
+      <GaugeGroup
+        label={report.name}
+        items={items}
+        size={size}
+        density="compact"
+        decorative
+        center={
+          <span className="logo q-orb-logo" style={{ '--q-orb-size': `${size}px` } as CSSProperties}>
+            <ProviderLogo id={report.id} name={report.name} />
+          </span>
+        }
+      />
       <ValidityBadge report={report} compact showResets={showResets} locale={locale} />
       {/* Badge ámbar (#214): solo los estados con acción; decorativo, el motivo legible va en el título. */}
       {/* Sin badge para `error`: la señal queda solo en el texto accesible. */}
@@ -198,6 +198,6 @@ export function ProviderGauge({
           {account}
         </span>
       )}
-    </Button>
+    </Pressable>
   );
 }

@@ -281,7 +281,7 @@ describe('ProviderGauge semantic colors', () => {
     expect(colors([meter('Semana', 604800, null), meter('Sesión', 18000), meter('Mes', 2592000)], false, 32)).toEqual([R2, R3]);
     expect(colors([])).toEqual([R1]);
   });
-  it('exposes each ring as role=meter with accessible name and value, hidden inside the button', () => {
+  it('renders the rings as a decorative diagram of phrasing content inside the named button', () => {
     const html = renderToStaticMarkup(
       <ProviderGauge
         report={{
@@ -302,15 +302,13 @@ describe('ProviderGauge semantic colors', () => {
         onHover={() => {}}
       />,
     );
-    // El GaugeGroup va dentro de un <button> (HTML inválido): su semántica queda en aria-hidden.
-    expect(html).toContain('aria-hidden="true"');
-    const meters = [...html.matchAll(/<(\w+)[^>]*role="meter"[^>]*>/g)].map((m) => m[0]);
-    expect(meters).toHaveLength(2);
-    for (const tag of meters) {
-      expect(tag).toMatch(/aria-label="[^"]+"/);
-      expect(tag).toMatch(/aria-valuenow="\d+"/);
-    }
-    expect(meters[0]).toContain('aria-valuenow="58"');
-    expect(meters[1]).toContain('aria-valuenow="37"');
+    // GaugeGroup decorativo: el botón conserva el nombre y dentro solo hay contenido de frase.
+    expect(html).toMatch(/^<button[^>]*aria-label="Claude"/);
+    // El diagrama sigue ahí, oculto: el logo va en su centro y cada anillo lleva su valor.
+    expect(html).toMatch(/^<button[^>]*><span\b[^>]*aria-hidden="true"[^>]*>[\s\S]*<span\b[^>]*role="img"[^>]*aria-label="Claude"/);
+    expect(html).toContain('--eg-gauge-value:58');
+    expect(html).toContain('--eg-gauge-value:37');
+    expect(html).not.toContain('role="meter"');
+    expect(html).not.toMatch(/<(div|ol|ul|li|p)[\s>]/);
   });
 });

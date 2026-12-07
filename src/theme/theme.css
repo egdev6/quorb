@@ -499,26 +499,6 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
   }
 }
 
-/* TODO(egdev-design-system#741): el orbe es un control circular sin pintura de
-   botón que envuelve al GaugeGroup compacto (anillos + logo en `center`). Hasta
-   que el DS lo cubra, el Button neutral se reduce al círculo del diámetro pedido.
-   Condición de retiro: egdev6/egdev-design-system#741. */
-.strip__orbs [data-orb].eg-btn {
-  position: relative;
-  display: block;
-  flex: none;
-  width: var(--size);
-  height: var(--size);
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  box-shadow: none;
-  cursor: default;
-  gap: 0;
-  white-space: normal;
-}
 /* Una cuenta por círculo: número siempre arriba a la derecha, sin depender de los resets. */
 .orb__acct { position: absolute; right: -2px; top: -2px; bottom: auto; z-index: 2; pointer-events: none; }
 /* .logo (styles.css) es un bloque a pantalla completa: dentro del `center` del GaugeGroup
