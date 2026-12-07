@@ -304,7 +304,10 @@ describe('ProviderGauge semantic colors', () => {
     );
     // GaugeGroup decorativo: el botón conserva el nombre y dentro solo hay contenido de frase.
     expect(html).toMatch(/^<button[^>]*aria-label="Claude"/);
-    expect(html).toContain('aria-hidden="true"');
+    // El diagrama sigue ahí, oculto: el logo va en su centro y cada anillo lleva su valor.
+    expect(html).toMatch(/^<button[^>]*><span\b[^>]*aria-hidden="true"[^>]*>[\s\S]*<span\b[^>]*role="img"[^>]*aria-label="Claude"/);
+    expect(html).toContain('--eg-gauge-value:58');
+    expect(html).toContain('--eg-gauge-value:37');
     expect(html).not.toContain('role="meter"');
     expect(html).not.toMatch(/<(div|ol|ul|li|p)[\s>]/);
   });
