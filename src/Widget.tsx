@@ -1666,6 +1666,7 @@ export function Widget() {
           ref={peekRef}
           type="button"
           data-peek=""
+          radius="full"
           label={placementFailed ? `${t(locale, 'widget.retryShow')}${placementReasonText ? `: ${placementReasonText}` : ''}` : t(locale, 'widget.show')}
           title={placementFailed ? (placementReasonText ?? undefined) : undefined}
           aria-controls="quorb-strip"
@@ -1681,9 +1682,11 @@ export function Widget() {
             setPlacementRetry((n) => n + 1);
           }}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m6 14 6-6 6 6" />
-          </svg>
+          <span className="q-peek">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 14 6-6 6 6" />
+            </svg>
+          </span>
         </Pressable>
       )}
 

@@ -1,3 +1,4 @@
+import stripTools from '../components/StripTools.tsx?raw';
 import detail from '../DetailPanel.tsx?raw';
 import main from '../main.tsx?raw';
 import widget from '../Widget.tsx?raw';
@@ -12,12 +13,13 @@ const { existsSync, readdirSync, readFileSync } = await vi.importActual<{
 const theme = readFileSync(new URL('../theme/theme.css', import.meta.url), 'utf8');
 const styles = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 
-const rule = (selector: string) => {
-  const start = theme.indexOf(`\n${selector} {`);
-  if (start < 0) throw new Error(`Missing app rule: ${selector}`);
-  const body = theme.indexOf('{', start) + 1;
-  return theme.slice(body, theme.indexOf('}', body));
+const ruleIn = (css: string, selector: string) => {
+  const start = css.indexOf(`\n${selector} {`);
+  if (start < 0) throw new Error(`Missing rule: ${selector}`);
+  const body = css.indexOf('{', start) + 1;
+  return css.slice(body, css.indexOf('}', body));
 };
+const rule = (selector: string) => ruleIn(theme, selector);
 
 describe('settings sidebar icons', () => {
   it('leaves the current icon colour to NavList, so Quorb does not paint the old menu markup', () => {
@@ -28,7 +30,7 @@ describe('settings sidebar icons', () => {
 
 describe('auto-hide handle contrast', () => {
   it('enlarges only the arrow and keeps its pulse stationary', () => {
-    expect(styles).toMatch(/\.dock \[data-peek\] svg\s*\{[^}]*width: 24px; height: 24px;/);
+    expect(theme).toMatch(/\.q-peek svg\s*\{[^}]*width: 24px; height: 24px;/);
     expect(styles).not.toContain('transform: translateY(1px)');
     expect(styles).not.toContain('transform: translateY(-1px)');
   });
@@ -161,7 +163,7 @@ describe('detail panel surface (#95)', () => {
   it('uses a light foreground blur without overriding the user opacity', () => {
     for (const selector of ['.strip', '.q-panel']) {
       expect(rule(selector)).toContain('backdrop-filter: blur(6px) saturate(150%);');
-      expect(rule(selector)).toContain('background: rgb(35 36 40 / var(--panel-alpha));');
+      expect(rule(selector)).toContain('background: rgb(var(--q-surface-graphite) / var(--panel-alpha));');
     }
   });
   it('overrides clipped native-popup elevation while retaining its inset edge', () => {
@@ -356,5 +358,94 @@ describe('Tailwind utilities shipped by @egdev/ui (#322)', () => {
     for (const known of ['hidden', 'flex']) expect(utilities.has(known)).toBe(true);
     const clashes = [...selectorClasses(`${styles}\n${theme}`)].filter((name) => !name.startsWith('eg-') && utilities.has(name));
     expect(clashes).toEqual([]);
+  });
+});
+
+describe('DS046 guard: a DS element is placement-only from outside', () => {
+  const hooks = ['[data-peek]', '[data-strip-tool]'];
+  const paintOrSize =
+    /^(background|border|box-shadow|color|fill|stroke|backdrop-filter|-webkit-backdrop-filter|outline|width|height|min-|max-|padding|font-size|gap)/;
+
+  const declarationsOn = (css: string, hook: string) =>
+    [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, prelude]) =>
+        prelude.split(',').some((selector) =>
+          (
+            selector
+              .trim()
+              .split(/[\s>+~]+/)
+              .slice(-1)[0] ?? ''
+          ).includes(hook),
+        ),
+      )
+      .flatMap(([, body]) => body.split(';'))
+      .map((declaration) => declaration.trim())
+      .filter((declaration) => declaration.includes(':'))
+      .map((declaration) => (declaration.split(':', 1)[0] ?? '').trim().toLowerCase());
+
+  it('never paints or sizes a DS element through a data-* hook', () => {
+    for (const hook of hooks) {
+      for (const css of [styles, theme]) {
+        expect(declarationsOn(css, hook).filter((property) => paintOrSize.test(property))).toEqual([]);
+      }
+    }
+  });
+
+  it('keeps the graphite base in one documented Quorb custom property', () => {
+    expect(ruleIn(theme, ':root')).toContain('--q-surface-graphite: 35 36 40;');
+    for (const selector of ['.strip', '.q-peek', '.q-panel']) {
+      expect(ruleIn(theme, selector)).toContain('background: rgb(var(--q-surface-graphite) / var(--panel-alpha));');
+    }
+    expect(theme).not.toMatch(/rgb\(\s*35\s+36\s+40/);
+  });
+
+  it('keeps the handle artwork inside our own span, not on the DS element', () => {
+    expect(widget).toMatch(/<span className="q-peek">[\s\S]*<\/span>\s*<\/Pressable>/);
+  });
+});
+
+describe('strip tools: update signal on our own markup (#326)', () => {
+  it('keeps the pulsing dot in a span sibling of the IconButton, never inside it', () => {
+    // El envoltorio `q-strip-tool` posiciona; el punto es hermano del botón del DS.
+    expect(stripTools).toMatch(
+      /<span className="q-strip-tool">[\s\S]*data-strip-tool="update"[\s\S]*\/>\s*\{update\.phase === 'available' && <span className="q-strip-tool__dot" \/>}/,
+    );
+  });
+
+  it('marks availability with the primary variant and keeps installing on ghost', () => {
+    expect(stripTools).toContain("variant={update.phase === 'available' ? 'primary' : 'ghost'}");
+  });
+
+  it('moves data-spin to our own icon span instead of the DS button', () => {
+    expect(stripTools).toMatch(/<span className="q-strip-tool__icon" data-spin=\{/);
+    // Todos los data-spin del componente viven en el span propio, ninguno en el DS.
+    const spins = stripTools.match(/data-spin=\{/g) ?? [];
+    const ownSpins = stripTools.match(/q-strip-tool__icon" data-spin=\{/g) ?? [];
+    expect(spins.length).toBeGreaterThan(0);
+    expect(ownSpins.length).toBe(spins.length);
+  });
+
+  it('keeps the original dot colour and corner position from main', () => {
+    const dot = rule('.q-strip-tool__dot');
+    for (const declaration of ['top: 2px;', 'right: 2px;', 'width: 5px;', 'height: 5px;', 'background: var(--ring-1, var(--red));']) {
+      expect(dot).toContain(declaration);
+    }
+  });
+
+  it('stops the dot pulse and the icon spin under reduced motion', () => {
+    expect(theme).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.q-strip-tool__dot, \.q-strip-tool__icon\[data-spin\] \{\s*animation: none;\s*\}/);
+  });
+
+  it('spins its own span, not the DS element', () => {
+    expect(rule('.q-strip-tool__icon[data-spin]')).toContain('animation: spin 0.9s linear infinite;');
+  });
+
+  it('routes every tool icon through our span so its paint is ours (DS leaves consumer svg unstyled)', () => {
+    // El DS no aplica `fill:none/stroke:currentColor` a un svg ajeno: sin el
+    // span, el icono cae en el relleno negro por defecto (defecto visto en
+    // after-open: engranaje negro). Las tres herramientas van por el span.
+    for (const tool of ['update', 'refresh', 'settings']) {
+      expect(stripTools).toMatch(new RegExp(`icon=\\{\\s*<span className="q-strip-tool__icon"[^>]*>\\s*\\{icons\\.${tool === 'settings' ? 'gear' : tool}}`));
+    }
   });
 });

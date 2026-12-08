@@ -36,26 +36,35 @@ export function StripTools({
   return (
     <div className="strip__tools">
       {updaterMode === 'native' && (update.phase === 'available' || update.phase === 'installing') && (
-        <IconButton
-          type="button"
-          variant="ghost"
-          size="sm"
-          label={
-            update.phase === 'installing'
-              ? t(locale, 'widget.updatingTo', { version: update.info.version, detail: update.progress != null ? ` · ${update.progress} %` : '…' })
-              : t(locale, 'widget.updateTo', { version: update.info.version })
-          }
-          title={
-            update.phase === 'installing'
-              ? t(locale, 'widget.updatingTo', { version: update.info.version, detail: update.progress != null ? ` · ${update.progress} %` : '…' })
-              : t(locale, 'widget.updateTo', { version: update.info.version })
-          }
-          icon={icons.update}
-          onClick={onStartUpdate}
-          disabled={update.phase === 'installing'}
-          data-strip-tool="update"
-          data-spin={update.phase === 'installing' || undefined}
-        />
+        // #326: el `IconButton` es del DS; el punto de «hay versión nueva» es un
+        // span propio HERMANO del botón (nunca dentro, nunca pintando el DS),
+        // y el giro de instalación anima nuestro span del icono, no el botón.
+        <span className="q-strip-tool">
+          <IconButton
+            type="button"
+            variant={update.phase === 'available' ? 'primary' : 'ghost'}
+            size="sm"
+            label={
+              update.phase === 'installing'
+                ? t(locale, 'widget.updatingTo', { version: update.info.version, detail: update.progress != null ? ` · ${update.progress} %` : '…' })
+                : t(locale, 'widget.updateTo', { version: update.info.version })
+            }
+            title={
+              update.phase === 'installing'
+                ? t(locale, 'widget.updatingTo', { version: update.info.version, detail: update.progress != null ? ` · ${update.progress} %` : '…' })
+                : t(locale, 'widget.updateTo', { version: update.info.version })
+            }
+            icon={
+              <span className="q-strip-tool__icon" data-spin={update.phase === 'installing' || undefined}>
+                {icons.update}
+              </span>
+            }
+            onClick={onStartUpdate}
+            disabled={update.phase === 'installing'}
+            data-strip-tool="update"
+          />
+          {update.phase === 'available' && <span className="q-strip-tool__dot" />}
+        </span>
       )}
       <IconButton
         type="button"
@@ -63,10 +72,13 @@ export function StripTools({
         size="sm"
         label={t(locale, 'widget.refreshNow')}
         title={t(locale, 'widget.refreshNow')}
-        icon={icons.refresh}
+        icon={
+          <span className="q-strip-tool__icon" data-spin={loading || undefined}>
+            {icons.refresh}
+          </span>
+        }
         onClick={onRefresh}
         data-strip-tool="refresh"
-        data-spin={loading || undefined}
       />
       <IconButton
         type="button"
@@ -74,7 +86,7 @@ export function StripTools({
         size="sm"
         label={t(locale, 'widget.settings')}
         title={t(locale, 'widget.settings')}
-        icon={icons.gear}
+        icon={<span className="q-strip-tool__icon">{icons.gear}</span>}
         onClick={onOpenSettings}
         data-strip-tool="settings"
       />
