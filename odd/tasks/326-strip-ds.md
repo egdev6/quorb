@@ -2,7 +2,7 @@
 
 - Issue: https://github.com/egdev6/quorb/issues/326
 - Branch: `chore/326-strip-ds`
-- Base: `origin/main` @ `6912080` — DS 0.30.0 (`@egdev/ui` 0.30.0 / `@egdev/system` 0.32.0 / `@egdev/mcp` 0.6.6); rebase + `npm ci` pending (local work uncommitted, 8 commits behind)
+- Base: `origin/main` @ `6912080` — DS 0.30.0 (`@egdev/ui` 0.30.0 / `@egdev/system` 0.32.0 / `@egdev/mcp` 0.6.6); rebased and `npm ci` run (T6).
 - Assigned: 2026-12-07 (issue comment 7475035360)
 - Delivery strategy: `ask-on-risk` (default; small scope, ~7 raw elements)
 - TDD mode: off (no test runner change requested; existing SSR tests updated as needed)
@@ -45,15 +45,15 @@ Excludes:
 
 ## Acceptance criteria
 
-- [ ] No raw `<button>` remain in `Widget.tsx` peek, `StripTools.tsx`, `StripFallback.tsx` (except none; pending span stays).
-- [ ] All 7 `quorb#326` allowlist entries removed; no obsolete allowlist entries.
-- [ ] `npm run ds:doctor` passes with no #326 exceptions.
-- [ ] `npm test` passes.
-- [ ] `npm run typecheck` passes.
-- [ ] `npx biome ci` passes.
-- [ ] `node scripts/i18n-inventory.mjs --ref HEAD --check` passes (or stop/report if unrelated failure).
-- [ ] Before/after screenshots noted for open/hidden/fallback strip (manual capture evidence to include in PR).
-- [ ] DS053 delta in `src/styles.css` reported.
+- [x] No raw `<button>` remain in `Widget.tsx` peek, `StripTools.tsx`, `StripFallback.tsx` (except none; pending span stays).
+- [x] All 7 `quorb#326` allowlist entries removed; no obsolete allowlist entries.
+- [x] `npm run ds:doctor` passes with no #326 exceptions.
+- [x] `npm test` passes.
+- [x] `npm run typecheck` passes.
+- [x] `npx biome ci` passes.
+- [x] `node scripts/i18n-inventory.mjs --ref HEAD --check` passes (or stop/report if unrelated failure).
+- [x] Before/after screenshots noted for open/hidden/fallback strip (manual capture evidence to include in PR).
+- [x] DS053 delta in `src/styles.css` reported.
 
 ## Tasks
 
@@ -64,10 +64,10 @@ Excludes:
 - [x] T5. Remove 7 `quorb#326` allowlist entries (allowlist now `[]`).
 - [x] T6. Rebased onto `origin/main` @ `6912080` + `npm ci` (DS 0.30.0). Updated `auto-hide.test.ts` peek markup assertions for Pressable (`data-peek`/`label`) and ran checks.
 - [x] T7. Faithful before/after screenshots vs real `origin/main` (open/hidden/fallback) captured and validated by user (`screenshots-326/faithful/`).
-- [ ] T8. Create work-unit commit(s) for #326 code changes.
-- [ ] T9. Regenerate `docs/i18n-inventory.md` after the last code commit (`node scripts/i18n-inventory.mjs --ref HEAD --out docs/i18n-inventory.md`) and commit the inventory update.
-- [ ] T10. Push `chore/326-strip-ds` to fork.
-- [ ] T11. Prepare PR body for #326 (include DS053 delta + screenshots).
+- [x] T8. Create work-unit commit(s) for #326 code changes: `52d561b` (migration + allowlist removal in the same commit, as the issue requires) and `65b10d6` (this task document).
+- [x] T9. Regenerate `docs/i18n-inventory.md` after the last code commit: `6867cab`. Only the emptied allowlist section and the `src/` tree hash moved.
+- [x] T10. Push `chore/326-strip-ds` to `fork` (`SrStamm/quorb`); Lefthook pre-push passed (biome ci + cargo fmt).
+- [ ] T11. Open the PR with the prepared body (DS053 delta + manual before/after screenshots uploaded by the contributor).
 
 ## Evidence
 
@@ -75,11 +75,11 @@ Excludes:
 - 2026-12-08 (post-rebase, DS 0.30.0, branch rebased on `origin/main` @ `6912080`, `npm ci`): `npm run typecheck` ✅; `npm run ds:doctor` ✅ (0 errors, 119 warnings total, no #326 allowlist entries); `npx biome ci` ✅; `npm test` ✅ (392 passed, 0 failed); `npx vitest run` ✅ (1360 tests passed). `auto-hide.test.ts` peek assertions updated for Pressable.
 - DS053 (`src/styles.css`): 121 warnings on `origin/main` build -> 119 on this branch = **-2**.
 - Scope diff (code): `Widget.tsx`, `StripTools.tsx`, `StripFallback.tsx`, `design-system-allowlist.ts`, `styles.css`, `theme/theme.css`, `StripTools.test.tsx`, `ui-theme.test.ts`, `auto-hide.test.ts`.
-- Screenshots (validated by user): `screenshots-326/faithful/before-open.png`, `after-open.png`, `before-hidden.png`, `after-hidden.png`, `before-fallback.png`, `after-fallback.png`.
+- Screenshots (validated by user, kept out of the repository): `screenshots-326/faithful/before-open.png`, `after-open.png`, `before-hidden.png`, `after-hidden.png`, `before-fallback.png`, `after-fallback.png`.
+- 2026-12-08 (delivery, same tree as the commits): `npm run typecheck` ✅; `npx biome ci` ✅ (192 warnings, 33 infos, none failing); `npm test` ✅ (vitest 1360 passed / 90 files, node tests 392 passed); `npm run ds:doctor` ✅ 0 errors, 119 warnings, 3 skipped; `node scripts/i18n-inventory.mjs --ref HEAD --check` ✅ after regeneration.
+- DS053 re-measured on `origin/main` @ `6912080` (worktree, real guard): 121 warnings -> 119 on this branch = **-2**.
 
-## Next step (mañana)
+## Next step
 
-1. T8: crear commit(s) de los cambios de #326.
-2. T9: regenerar `docs/i18n-inventory.md` con `--ref HEAD` y commitear el inventario.
-3. T10: pushear la rama `chore/326-strip-ds` al fork.
-4. T11: darte el body para la PR.
+1. T11: open the PR against `egdev6/quorb:main` with the drafted body, attaching the 6 manual PNGs (not committed).
+2. Merge is the maintainer's decision; the branch does not publish DS tarballs.
