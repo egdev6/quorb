@@ -116,6 +116,15 @@ export const api = {
    * puede volver a armar la puerta que ya se desarmó.
    */
   setDragActive: (active: boolean, seq: number) => invoke<void>('set_drag_active', { active, seq }),
+  /**
+   * Pide al backend la semilla de la secuencia del arrastre (#314, S16).
+   *
+   * El contador del front se reinicia en cada carga del webview y el del
+   * backend no: la semilla es la base con la que el front sigue contando, así
+   * que sus avisos nunca son más viejos que los que el backend ya aplicó (si lo
+   * fueran, se descartarían y la puerta del arrastre nunca se armaría).
+   */
+  dragSessionSeq: () => invoke<number>('drag_session_seq'),
   setSurfaceClip: (clip: SurfaceClip, backdrop = true) => invoke<void>('set_surface_clip', { clip, backdrop }),
   setTrayTooltip: (text: string) => invoke<void>('set_tray_tooltip', { text }),
   getHistory: (provider: string, hours: number) => invoke<Sample[]>('get_history', { provider, hours }),

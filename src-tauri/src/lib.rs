@@ -181,6 +181,20 @@ async fn set_drag_active(active: bool, seq: u64) {
     widget_placement::set_dragging(active, seq);
 }
 
+/// La semilla de la secuencia del arrastre (#314, S16).
+///
+/// El contador del frontend se reinicia en cada carga del webview y el del
+/// backend no: sin esta semilla, el primer aviso del front tras una recarga
+/// sería más viejo que el último aplicado, el backend lo descartaría y la
+/// puerta nunca se armaría (la regla pelearía con la persona que arrastra).
+///
+/// La semilla no arma ni desarma la puerta: sólo dice por dónde seguir
+/// contando.
+#[tauri::command]
+fn drag_session_seq() -> u64 {
+    widget_placement::mint_drag_seq()
+}
+
 /// Atajos registrados → acción, y errores y avisos del último registro
 /// (para Ajustes). Los `errors` son fallos de registro (parse o register);
 /// los `warnings` avisos no bloqueantes, p. ej. registro bajo Wayland vía
@@ -2038,6 +2052,7 @@ pub fn run() {
             set_widget_bounds,
             cancel_widget_placement,
             set_drag_active,
+            drag_session_seq,
             set_surface_clip,
             set_tray_tooltip,
             get_history,

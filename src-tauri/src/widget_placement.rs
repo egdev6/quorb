@@ -174,6 +174,49 @@ pub(crate) fn set_dragging(active: bool, seq: u64) {
     }
 }
 
+/// Ahora, en milisegundos desde epoch (#314, S16).
+///
+/// Es la escala de la semilla: un número que ningún contador de avisos puede
+/// alcanzar, así que el frontend puede seguir contando por encima de lo que
+/// el backend ya aplicó.
+fn ahora_en_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// La semilla de la secuencia del arrastre (#314, S16).
+///
+/// El contador del frontend se reinicia en cada carga del webview y el del
+/// backend no: tras una recarga, el primer aviso del front (su número vuelve
+/// a cero) sería más viejo que el último aplicado, el backend lo descartaría y
+/// la puerta nunca se armaría —la regla pelearía con la persona que
+/// arrastra—. El backend dice la semilla y el frontend la usa como base: sus
+/// números quedan por encima de los que el backend ya aplicó.
+///
+/// La semilla **sólo** sube la secuencia de la puerta: no arma ni desarma y no
+/// toca el plazo.
+pub(crate) fn mint_drag_seq() -> u64 {
+    mint_drag_seq_at(ahora_en_ms())
+}
+
+/// La semilla con el reloj ya calculado: el seam que permite comprobar el
+/// clampeo cuando el reloj del sistema salta hacia atrás.
+pub(crate) fn mint_drag_seq_at(now_ms: u64) -> u64 {
+    let mut gate = drag_state().lock().unwrap_or_else(|e| e.into_inner());
+    // El clampeo: la semilla nunca baja, ni aunque el reloj salte hacia atrás.
+    let semilla = now_ms.max(gate.seq.saturating_add(1));
+    gate.seq = semilla;
+    semilla
+}
+
+/// La secuencia que el backend aplicó por última vez, para las pruebas.
+#[cfg(test)]
+pub(crate) fn drag_gate_seq() -> u64 {
+    drag_state().lock().unwrap_or_else(|e| e.into_inner()).seq
+}
+
 /// Deja la puerta como recién arrancada, para las pruebas: sin plazo y con la
 /// secuencia a cero (los avisos de un test no pueden descartar los del otro).
 #[cfg(test)]

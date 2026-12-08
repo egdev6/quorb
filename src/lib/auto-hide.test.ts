@@ -1,5 +1,5 @@
 import widget from '../Widget.tsx?raw';
-import { Widget } from '../Widget';
+import { Widget, nextDragSeq } from '../Widget';
 import { createElement, isValidElement, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import hook from './useDockReveal.ts?raw';
@@ -162,6 +162,9 @@ const widgetEffects = vi.hoisted(() => ({
   // La puerta del arrastre (#314): el backend tiene que saber si la persona
   // arrastra.
   drag: vi.fn(async (_active: boolean, _seq: number) => {}),
+  // La semilla de la secuencia del arrastre (#314, S16): el backend dice por
+  // dónde sigue contando el front.
+  dragSeq: vi.fn(async (): Promise<number> => 0),
   // El gesto del compositor (#180/#314): `startDragging` delega el movimiento.
   startDragging: vi.fn(async () => {}),
   listeners: new Map<string, ((event?: { payload?: unknown }) => void)[]>(),
@@ -230,6 +233,7 @@ vi.mock('./api', () => ({
     patchConfig: widgetEffects.patch,
     cancelWidgetPlacement: widgetEffects.cancel,
     setDragActive: widgetEffects.drag,
+    dragSessionSeq: widgetEffects.dragSeq,
     getConfig: widgetEffects.getConfig,
     openSettings: widgetEffects.openSettings,
   },
@@ -1603,6 +1607,65 @@ describe('Widget effect mutation ordering', () => {
     red.disparar('blur');
     expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'la red desarma la puerta').toBe(false);
     if (typeof cleanup === 'function') cleanup();
+  });
+
+  // ───── la semilla de la secuencia (#314, S16) ─────
+  //
+  // El contador del front se reinicia con cada carga del webview y el del
+  // backend no: la semilla que da el backend es la base con la que el front
+  // sigue contando. Estos tests van **antes** del de la semilla buena: la
+  // base del módulo es estado compartido y, una vez elevada, ya no distingue
+  // al fallback del reloj.
+  const SECUENCIA_ALTA = 1_000_000_000;
+
+  it('the drag sequence only grows (#314, S16)', () => {
+    // Dentro de una sesión los números suben de a uno (así una renovación
+    // tardía se sigue descartando) y la base los pone por encima de lo que el
+    // backend ya aplicó.
+    expect(nextDragSeq(0, 0)).toBe(1);
+    expect(nextDragSeq(7, 0)).toBe(8);
+    expect(nextDragSeq(3, 100)).toBe(100);
+    expect(nextDragSeq(100, 50)).toBe(101);
+  });
+
+  it('asks the backend for the drag sequence seed when it mounts (#314, S16)', async () => {
+    widgetEffects.dragSeq.mockResolvedValueOnce(0);
+    dragFixture();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragSeqSeed');
+    expect(efecto, 'el front pide la semilla al montar').toBeDefined();
+    efecto?.run();
+    await flush();
+    expect(widgetEffects.dragSeq, 'la semilla se pide al backend').toHaveBeenCalled();
+  });
+
+  it('keeps a valid base when the seed request fails (#314, S16)', async () => {
+    // La red: si el pedido al backend falla, el front sigue con la base del
+    // reloj (nunca cero), así que su primer aviso no lo descarta el backend
+    // como viejo.
+    widgetEffects.dragSeq.mockRejectedValueOnce(new Error('sin backend'));
+    const f = dragFixture();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragSeqSeed');
+    efecto?.run();
+    await flush();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    const seq = widgetEffects.drag.mock.calls.at(-1)?.[1] as number;
+    expect(seq, 'el front no queda con base cero').toBeGreaterThan(SECUENCIA_ALTA);
+  });
+
+  it('uses the seed of the backend as the base of the notices (#314, S16)', async () => {
+    // La semilla manda: es mayor que el reloj del sistema, así que el primer
+    // aviso del front queda por encima de lo que el backend ya aplicó.
+    const semilla = 10_000_000_000_000;
+    widgetEffects.dragSeq.mockResolvedValueOnce(semilla);
+    const f = dragFixture();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragSeqSeed');
+    efecto?.run();
+    await flush();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    const seq = widgetEffects.drag.mock.calls.at(-1)?.[1] as number;
+    expect(seq, 'el aviso lleva la base que dio el backend').toBeGreaterThanOrEqual(semilla);
   });
 });
 

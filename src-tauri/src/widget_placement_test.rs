@@ -1726,6 +1726,22 @@ fn los_cables_de_la_regla_estan_puestos() {
         "el comando está registrado en el `invoke_handler`"
     );
 
+    // (B2) El comando de la semilla de la secuencia (#314, S16) existe y está
+    // registrado: sin él, el front recargado vuelve a contar desde cero, el
+    // backend descarta sus avisos y la puerta nunca se arma.
+    let semilla = source
+        .find("fn drag_session_seq(")
+        .expect("el comando de la semilla de la secuencia existe");
+    let cuerpo = bloque_que_abre(source, semilla);
+    assert!(
+        cuerpo.contains("widget_placement::mint_drag_seq()"),
+        "el comando devuelve la semilla que mintea el backend: {cuerpo}"
+    );
+    assert!(
+        lista.contains("drag_session_seq"),
+        "el comando de la semilla está registrado en el `invoke_handler`"
+    );
+
     // (C) La regla se aplica en el funnel de colocación de la tira.
     let colocacion = include_str!("widget_placement.rs");
     let place = colocacion
@@ -2002,6 +2018,93 @@ fn un_aviso_tardio_no_rearma_la_puerta_despues_del_desarme() {
     assert!(dragging(), "un aviso nuevo sigue armando la puerta");
     set_dragging(false, 5);
     assert!(!dragging(), "y el desarme nuevo la desarma");
+}
+
+/// La secuencia del front se reinicia con cada carga del webview y la del
+/// backend no (#314, S16).
+///
+/// Sin la semilla del backend, el primer aviso tras recargar el webview
+/// tendría un número más viejo que el que el backend ya aplicó: se descartaría
+/// y la puerta nunca se armaría —la regla pelearía con la persona que
+/// arrastra—. La semilla que da el backend es la base del front.
+#[test]
+fn la_semilla_arma_la_puerta_despues_de_recargar_el_webview() {
+    let _guard = GateGuard::take();
+    // Una sesión anterior: el backend ya aplicó avisos y su secuencia quedó
+    // alta.
+    mint_drag_seq_at(57);
+    assert_eq!(
+        drag_gate_seq(),
+        57,
+        "la sesión anterior dejó la secuencia del backend alta"
+    );
+
+    // El webview se recarga: el front pide la semilla al backend y la usa
+    // como base de sus avisos.
+    let semilla = mint_drag_seq();
+    assert!(
+        semilla > 57,
+        "la semilla supera lo que el backend ya aplicó: {semilla}"
+    );
+    assert!(
+        !dragging(),
+        "la semilla no arma la puerta por su cuenta: sólo dice por dónde contar"
+    );
+
+    // El primer aviso del front, con la semilla, arma la puerta (no se
+    // descarta como viejo).
+    set_dragging(true, semilla);
+    assert!(dragging(), "el primer aviso tras la recarga arma la puerta");
+    set_dragging(false, semilla);
+    assert!(
+        !dragging(),
+        "el desarme con la misma semilla desarma la puerta"
+    );
+}
+
+/// La semilla no baja aunque el reloj del sistema salte hacia atrás (#314,
+/// S16).
+///
+/// El clampeo (`max(ahora, secuencia + 1)`) es lo que garantiza que la
+/// semilla nunca retrocede: sin él, un salto del reloj haría que el front
+/// volviera a contar por debajo de lo que el backend ya aplicó.
+#[test]
+fn la_semilla_no_baja_cuando_el_reloj_salta_atras() {
+    let _guard = GateGuard::take();
+    mint_drag_seq_at(500);
+    assert_eq!(drag_gate_seq(), 500, "la secuencia del backend quedó alta");
+
+    // El reloj salta hacia atrás: la semilla no puede bajar.
+    let semilla = mint_drag_seq_at(100);
+    assert!(
+        semilla > 500,
+        "la semilla no baja con el reloj atrás: {semilla}"
+    );
+    assert_eq!(semilla, 501, "la semilla sigue contando por encima");
+}
+
+/// Mintear la semilla no desarma la puerta (#314, S16).
+///
+/// La semilla es sólo un número: no toca el plazo de la puerta ni la arma ni
+/// la desarma. Si la desarmara, el gesto en curso perdería la protección
+/// (la regla corregiría la ventana con la persona arrastrándola).
+#[test]
+fn mintear_la_semilla_no_desarma_la_puerta() {
+    let _guard = GateGuard::take();
+    // El gesto armó la puerta.
+    avisar(true);
+    assert!(dragging(), "el gesto armó la puerta");
+
+    // La semilla no toca el plazo.
+    let semilla = mint_drag_seq_at(10_000);
+    assert!(
+        dragging(),
+        "mintear la semilla no desarma la puerta: el plazo no se tocó"
+    );
+
+    // Y el desarme (con la secuencia vigente) sí la desarma.
+    set_dragging(false, semilla);
+    assert!(!dragging(), "el desarme con la semilla desarma la puerta");
 }
 
 /// Dos `Moved` en la misma posición programan dos intentos con el mismo

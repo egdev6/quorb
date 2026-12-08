@@ -121,10 +121,22 @@ async function resolveGeo(name: string | null): Promise<Geo | null> {
  * que una renovación tardía no vuelve a armar la puerta.
  */
 function notifyDragActive(active: boolean): void {
-  dragGate.seq += 1;
+  dragGate.seq = nextDragSeq(dragGate.seq, dragSeqBase);
   void api.setDragActive(active, dragGate.seq).catch((e) => {
     console.warn('quorb: no se pudo avisar al backend del arrastre', e);
   });
+}
+
+/**
+ * El número del siguiente aviso del arrastre (#314, S16): **sólo crece**.
+ *
+ * Dentro de una sesión los números suben de a uno (así una renovación tardía
+ * se sigue descartando); entre sesiones, la base los pone por encima de los
+ * que el backend ya aplicó. Con la base a cero el número nunca es cero: el
+ * front siempre manda algo que el backend no puede tomar por viejo.
+ */
+export function nextDragSeq(current: number, base: number): number {
+  return Math.max(current + 1, base);
 }
 
 /**
@@ -135,6 +147,43 @@ function notifyDragActive(active: boolean): void {
  * de la sesión. Aquí se lleva la cuenta de si está armada y con qué puntero.
  */
 const dragGate = { armed: false, pointer: -1, timer: 0, seq: 0 };
+
+/**
+ * La base de la secuencia del arrastre (#314, S16).
+ *
+ * El backend dice la semilla al montar (su contador no se reinicia con el
+ * webview) y aquí se guarda **el máximo** de las semillas recibidas: la
+ * secuencia no retrocede. El respaldo es el reloj del sistema con un segundo de
+ * holgura, para quedar por encima del contador del backend aunque el reloj
+ * venza un instante; nunca es cero, así que el front nunca queda sin base.
+ */
+let dragSeqBase = Date.now() + 1000;
+
+/**
+ * Pide al backend la semilla de la secuencia del arrastre (#314, S16).
+ *
+ * El webview puede recargarse con el proceso vivo: el contador del front vuelve
+ * a cero y el del backend no. La semilla es la base con la que el front sigue
+ * contando, así que sus avisos nunca son más viejos que los que el backend ya
+ * aplicó.
+ */
+function dragSeqSeed() {
+  let mounted = true;
+  void api
+    .dragSessionSeq()
+    .then((seed) => {
+      // Una semilla que no sea un número no puede envenenar la base: el front
+      // seguiría contando con el respaldo del reloj.
+      if (mounted && Number.isFinite(seed)) dragSeqBase = Math.max(dragSeqBase, seed);
+    })
+    .catch(() => {
+      // La red (#314, S16): la base del módulo (el reloj del sistema) sigue en
+      // pie, así que el front nunca queda con base cero.
+    });
+  return () => {
+    mounted = false;
+  };
+}
 
 /**
  * Cada cuánto se renueva la puerta (#314).
@@ -1451,6 +1500,11 @@ export function Widget() {
 
   // La red de seguridad de la puerta (#314): vive fuera del componente, como la puerta.
   useEffect(dragGateLifecycle, []);
+
+  // La semilla de la secuencia del arrastre (#314, S16): el backend la dice al
+  // montar, para que el número del front sólo crezca aunque se recargue el
+  // webview.
+  useEffect(dragSeqSeed, []);
 
   // La red de seguridad (mostrar la ventana a los 2,5 s si sigue pendiente)
   // vive en `useWidgetStartup` (#271): el hook llama `onReadyToShow` y aquí se
