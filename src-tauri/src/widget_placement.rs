@@ -229,17 +229,32 @@ pub(crate) fn reset_drag_gate() {
 ///
 /// Pasado el plazo se desarma sola: un desarme perdido no puede dejar la
 /// regla sin corregir hasta el siguiente gesto.
+///
+/// Al vencer el plazo se programa además el reintento de las ventanas
+/// vigiladas (#314, S17): la ventana que quedó fuera de pantalla durante el
+/// gesto no se recupera sola, y un desarme perdido es justo el caso en que
+/// no llega ningún `Moved` nuevo. Como el plazo queda en `None`, sólo la
+/// primera consulta que descubre la caducidad lo programa.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(crate) fn dragging() -> bool {
-    let mut gate = drag_state().lock().unwrap_or_else(|e| e.into_inner());
-    match gate.deadline {
-        Some(deadline) if std::time::Instant::now() < deadline => true,
-        Some(_) => {
-            gate.deadline = None;
-            false
+    let (armada, caducada) = {
+        let mut gate = drag_state().lock().unwrap_or_else(|e| e.into_inner());
+        match gate.deadline {
+            Some(deadline) if std::time::Instant::now() < deadline => (true, false),
+            Some(_) => {
+                gate.deadline = None;
+                (false, true)
+            }
+            None => (false, false),
         }
-        None => false,
+    };
+    if caducada {
+        // El reintento se programa **fuera** del lock de la puerta: el
+        // reintento toma el lock de las ventanas vigiladas y no puede quedar
+        // anidado con el de la puerta.
+        retry_watched_windows();
     }
+    armada
 }
 
 /// Los monitores conectados, en el marco del sistema (la lista del frontend).
@@ -487,6 +502,9 @@ pub(crate) async fn recover_after_move(
 }
 
 /// Mueve la ventana al punto corregido (#314), por el camino de la colocación.
+///
+/// Devuelve si la colocación quedó **aplicada**: la corrección que se ve en
+/// pantalla es la que se informó en la consola.
 #[cfg(target_os = "linux")]
 async fn move_window_to(window: &tauri::WebviewWindow, bounds: crate::detail_geometry::Bounds) {
     let scale = window.scale_factor().unwrap_or(1.0);
@@ -621,6 +639,20 @@ fn retry_watched_windows() {
 #[cfg(not(target_os = "linux"))]
 fn retry_watched_windows() {}
 
+/// Olvida la ventana vigilada (#314, S18): la ventana se destruyó, así que su
+/// entrada ya no sirve para nada y no debe volver a programar intentos.
+#[cfg(target_os = "linux")]
+pub(crate) fn forget_window(label: &str) {
+    window_watches()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(label);
+}
+
+/// Fuera de Linux no hay ventanas vigiladas que olvidar.
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn forget_window(_label: &str) {}
+
 /// El intento diferido: si la ventana ha podido quedar quieta, se corrige.
 #[cfg(target_os = "linux")]
 async fn attempt_correction(window: &tauri::WebviewWindow, attempt: u64) {
@@ -664,8 +696,19 @@ pub(crate) const MOVE_STILL_FOR: Duration = Duration::from_millis(400);
 ///
 /// Un rechazo significa que otro tiene el control de la ventana: reintentar en
 /// seguida sólo repite el rechazo.
+///
+/// Es la **base** del enfriamiento: con rechazos seguidos el espera crece
+/// (`MOVE_COOLDOWN_MAX`).
 #[cfg(target_os = "linux")]
 pub(crate) const MOVE_COOLDOWN: Duration = Duration::from_secs(2);
+
+/// El tope del enfriamiento (#314, S18): el espera no pasa de aquí, por más
+/// que el gestor siga rechazando.
+///
+/// El reintento nunca se abandona (si el gestor concede más tarde, la ventana
+/// vuelve): lo que acota el tope es la insistencia, no la oportunidad.
+#[cfg(target_os = "linux")]
+pub(crate) const MOVE_COOLDOWN_MAX: Duration = Duration::from_secs(30);
 
 /// Lo que el backend recuerda de una ventana entre movimientos (#314).
 ///
@@ -687,6 +730,9 @@ pub(crate) struct MoveWatch {
     retry_at: Option<Instant>,
     /// El número del último intento programado (#314).
     attempt: u64,
+    /// Los rechazos **consecutivos** de este episodio (#314, S18): el
+    /// enfriamiento crece con ellos.
+    rechazos: u32,
     /// Si ya se avisó del fallo de este episodio.
     warned: bool,
 }
@@ -739,12 +785,27 @@ impl MoveWatch {
 
     /// Anota un rechazo: no se reintenta hasta que pase el enfriamiento y, al
     /// terminarse, queda programado el intento siguiente (#314).
+    ///
+    /// El enfriamiento **crece** con los rechazos del episodio (2 s → 4 s →
+    /// 8 s → 16 s → 30 s): un rechazo puede repetirse mucho tiempo y esperar
+    /// lo mismo entre intento e intento no gana nada, sólo insiste (#314,
+    /// S18).
     pub(crate) fn refuse(&mut self, now: Instant) {
-        let until = now + MOVE_COOLDOWN;
+        self.rechazos += 1;
+        let until = now + self.cooldown();
         self.cooldown_until = Some(until);
         // Un rechazo no es el final: la ventana sigue fuera y hay que volver a
         // intentarlo en cuanto el gestor nos deje.
         self.retry_at = Some(until);
+    }
+
+    /// El enfriamiento que toca tras el último rechazo: crece con los
+    /// rechazos del episodio y no pasa del tope (#314, S18).
+    fn cooldown(&self) -> Duration {
+        // El desplazamiento se acota antes de desplazar: un episodio con
+        // muchos rechazos no puede desbordar el desplazamiento del número.
+        let factor = 1u32 << self.rechazos.saturating_sub(1).min(8);
+        (MOVE_COOLDOWN * factor).min(MOVE_COOLDOWN_MAX)
     }
 
     /// La puerta se desarmó: el arrastre terminó y la ventana pudo quedar fuera
@@ -771,8 +832,12 @@ impl MoveWatch {
     /// El episodio se cierra: el próximo fallo vuelve a avisar y el intento
     /// programado se cancela (la ventana ya está donde debía: sin esto, el
     /// reintento volvería a corregirla para siempre).
+    ///
+    /// Los rechazos se reinician con el episodio: uno nuevo empieza con el
+    /// enfriamiento de base (#314, S18).
     pub(crate) fn close_episode(&mut self) {
         self.warned = false;
+        self.rechazos = 0;
         self.cooldown_until = None;
         self.retry_at = None;
     }

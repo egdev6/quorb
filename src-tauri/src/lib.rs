@@ -2006,6 +2006,12 @@ pub fn run() {
                     }
                 }
             }
+            // La ventana se destruyó (#314, S18): su vigilancia se borra — no
+            // hay ventana a la que devolver a su pantalla, y la entrada no
+            // puede quedarse ahí para siempre.
+            if let WindowEvent::Destroyed = event {
+                widget_placement::forget_window(window.label());
+            }
             // Cerrar el widget lo oculta; la app sigue en la bandeja.
             if window.label() == WIDGET {
                 if let WindowEvent::CloseRequested { api, .. } = event {

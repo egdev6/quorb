@@ -2329,3 +2329,161 @@ fn el_aviso_del_fallo_no_se_repite_en_el_mismo_episodio() {
     watch.close_episode();
     assert!(watch.warn_refusal(), "un episodio nuevo vuelve a avisar");
 }
+
+/// La caducidad de la puerta programa el reintento de las ventanas vigiladas
+/// (#314, S17).
+///
+/// El desarme perdido es justo el caso que la caducidad cubre: la puerta
+/// venció sin que nadie la bajara y la ventana que quedó fuera de pantalla
+/// durante el gesto ya no tiene ningún `Moved` nuevo que la despierte.
+#[cfg(target_os = "linux")]
+#[test]
+fn la_caducidad_de_la_puerta_programa_el_reintento() {
+    let _guard = GateGuard::take();
+    // La ventana vigilada: el `Moved` la anotó y programó su intento.
+    schedule_retry("widget", MOVE_STILL_FOR);
+    clear_retries();
+
+    // El plazo vence (el seam permite armar con un plazo vencido).
+    arm_drag_until(std::time::Instant::now() - std::time::Duration::from_secs(1));
+    assert!(!dragging(), "la puerta vencida no está armada");
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), std::time::Duration::ZERO)],
+        "la caducidad programa el reintento de la ventana vigilada"
+    );
+
+    // Y no se programa de más: el plazo quedó limpio, así que la siguiente
+    // consulta ya no descubre ninguna caducidad.
+    clear_retries();
+    assert!(!dragging(), "la puerta sigue desarmada");
+    assert!(
+        scheduled_retries().is_empty(),
+        "la caducidad se programa una sola vez: {:?}",
+        scheduled_retries()
+    );
+}
+
+/// Con la puerta **vigente** no se programa nada (#314, S17): el reintento es
+/// de la caducidad, no de la puerta armada.
+#[cfg(target_os = "linux")]
+#[test]
+fn la_puerta_vigente_no_programa_reintentos() {
+    let _guard = GateGuard::take();
+    schedule_retry("widget", MOVE_STILL_FOR);
+    clear_retries();
+
+    // La puerta armada, con plazo de sobra.
+    arm_drag_until(std::time::Instant::now() + DRAG_GATE_TTL);
+    assert!(dragging(), "la puerta está armada");
+    assert!(
+        scheduled_retries().is_empty(),
+        "una puerta vigente no programa reintentos: {:?}",
+        scheduled_retries()
+    );
+}
+
+/// Los rechazos seguidos hacen crecer el enfriamiento (#314, S18).
+///
+/// El gestor puede rechazar mucho tiempo: esperar lo mismo entre intento e
+/// intento no gana nada, sólo insiste. El espera crece con los rechazos del
+/// episodio.
+#[cfg(target_os = "linux")]
+#[test]
+fn los_rechazos_consecutivos_hacen_crecer_el_enfriamiento() {
+    let mut watch = MoveWatch::default();
+    let base = std::time::Instant::now();
+
+    for (rechazos, esperado) in [
+        (1, MOVE_COOLDOWN),
+        (2, MOVE_COOLDOWN * 2),
+        (3, MOVE_COOLDOWN * 4),
+        (4, MOVE_COOLDOWN * 8),
+        (5, MOVE_COOLDOWN_MAX),
+    ] {
+        watch.refuse(base);
+        assert_eq!(
+            watch.retry_in(base),
+            Some(esperado),
+            "con {rechazos} rechazos el enfriamiento es {esperado:?}"
+        );
+    }
+}
+
+/// El enfriamiento tiene tope (#314, S18): por más que el gestor siga
+/// rechazando, la espera no pasa de `MOVE_COOLDOWN_MAX`.
+#[cfg(target_os = "linux")]
+#[test]
+fn el_enfriamiento_creciente_tiene_un_tope() {
+    let mut watch = MoveWatch::default();
+    let base = std::time::Instant::now();
+
+    for _ in 0..40 {
+        watch.refuse(base);
+    }
+    assert_eq!(
+        watch.retry_in(base),
+        Some(MOVE_COOLDOWN_MAX),
+        "el enfriamiento no pasa del tope"
+    );
+}
+
+/// Cerrar el episodio reinicia el enfriamiento (#314, S18): un episodio nuevo
+/// (la ventana volvió a su sitio y volvió a salir) empieza con la base.
+#[cfg(target_os = "linux")]
+#[test]
+fn cerrar_el_episodio_reinicia_el_enfriamiento() {
+    let mut watch = MoveWatch::default();
+    let base = std::time::Instant::now();
+
+    watch.refuse(base);
+    watch.refuse(base);
+    watch.refuse(base);
+    assert_eq!(
+        watch.retry_in(base),
+        Some(MOVE_COOLDOWN * 4),
+        "tres rechazos: el enfriamiento creció"
+    );
+
+    // La ventana vuelve a su sitio: el episodio se cierra.
+    watch.close_episode();
+    watch.refuse(base);
+    assert_eq!(
+        watch.retry_in(base),
+        Some(MOVE_COOLDOWN),
+        "un episodio nuevo empieza con el enfriamiento de base"
+    );
+}
+
+/// La ventana destruida se olvida (#314, S18): su vigilancia se borra y no
+/// vuelve a programar intentos.
+#[cfg(target_os = "linux")]
+#[test]
+fn al_destruirse_la_ventana_se_olvida_la_vigilancia() {
+    let _guard = GateGuard::take();
+    // La ventana vigilada: el `Moved` la anotó y programó su intento.
+    schedule_retry("widget", MOVE_STILL_FOR);
+    clear_retries();
+
+    // Mientras está vigilada, el desarme de la puerta vuelve a intentarlo.
+    avisar(true);
+    avisar(false);
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), std::time::Duration::ZERO)],
+        "la ventana vigilada vuelve a intentarlo"
+    );
+    clear_retries();
+
+    // La ventana se destruyó: su entrada se borra.
+    forget_window("widget");
+
+    // El desarme ya no encuentra la ventana: no hay a quién devolver.
+    avisar(true);
+    avisar(false);
+    assert!(
+        scheduled_retries().is_empty(),
+        "la ventana destruida no se reintenta: {:?}",
+        scheduled_retries()
+    );
+}
