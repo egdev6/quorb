@@ -204,9 +204,9 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T29 | S1-S13 | inline | hecho | `3781d97` — rebase sobre `upstream/main` (121 commits): conflictos resueltos, checks verdes (`cargo test --locked --lib` 815, `npm test` 392, `npx biome ci`, inventario i18n, `cargo fmt --check`).
 - T30 | S15 | inline | hecho | **sin commitear** — la instrumentación para la grabación: `move_window_to` devuelve si la colocación quedó aplicada y `recover_after_move` informa de dónde estaba, a dónde quedó y en qué pantalla. Vive en el working tree, **no en el merge**: sirve para producir la evidencia de S15 y después se descarta.
 - T31 | S16 | inline | hecho | `a0890ef` — el backend mintea la semilla (`max(ahora, secuencia + 1)`) y el front la pide al montar: su número sólo crece dentro y entre recargas del webview; la red del reloj cubre un pedido fallido.
-- T32 | S17 | inline | pendiente | — — la caducidad del plazo programa el reintento de las ventanas vigiladas (fuera del lock), con su prueba.
+- T32 | S17 | inline | hecho | `e1f3563` — al vencer el plazo de la puerta, `dragging()` programa el reintento de las ventanas vigiladas (fuera del lock); como el plazo queda en `None`, sólo la primera consulta que descubre la caducidad lo programa.
 - T33 | S15 | inline | pendiente | — — la evidencia en vivo después del arreglo: fragmento de log o grabación corta, publicado como comentario en la PR #363.
-- T34 | S18 | inline | pendiente | — — el recomendado: tope de reintentos por episodio, limpieza de la entrada de la ventana vigilada en `WindowEvent::Destroyed` y los cables probados por efecto y no por texto.
+- T34 | S18 | inline | hecho (parcial) | `e1f3563` — el enfriamiento crece con los rechazos del episodio (2 s → 4 s → 8 s → 16 s → 30 s) sin abandonar el reintento, y la ventana destruida se olvida (`WindowEvent::Destroyed` → `forget_window`). **Falta S18.3**: pasar los cables a pruebas por efecto.
 
 ## Riesgo
 
