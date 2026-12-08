@@ -44,6 +44,7 @@
   - Aceptación: al expirar el plazo, cada ventana vigilada programa su intento; la prueba lo comprueba por efecto (un intento programado), no leyendo el texto.
 - **S18** (owner, ronda 3, **recomendado**, no bloqueante): «**Reintentos sin tope:** rechazo → reintento a los 2 s → rechazo… indefinidamente mientras el gestor no conceda. No inunda el log, pero conviene un máximo por episodio o un retroceso creciente.» / «**Limpieza al cerrar la ventana:** `MoveWatch` guarda el handle y la entrada no se borra nunca. Quítala en `WindowEvent::Destroyed`.» / «**Pruebas por comportamiento:** `el_intento_consulta_la_puerta_antes_de_corregir` y las nuevas comprobaciones de `los_cables_de_la_regla_estan_puestos` leen el texto del código (`include_str!`). Mejor probar el efecto: con la puerta armada, `attempt_correction` no mueve nada.»
   - Aceptación: un máximo por episodio o un retroceso creciente; la entrada de la ventana vigilada se borra al destruirse la ventana; los cables se prueban por efecto y no por texto.
+  - Respuesta: el enfriamiento **crece** con los rechazos del episodio (2 s → 4 s → 8 s → 16 s → 30 s, con tope) y **no se abandona** el reintento: si el gestor concede más tarde, la ventana vuelve; el aviso sigue siendo uno por episodio. La ventana destruida se olvida (`WindowEvent::Destroyed` → `forget_window`), así que su entrada y su handle no quedan para siempre. La guarda del intento y el camino del movimiento se prueban **por efecto** (`puede_actuar` es una decisión de valores; el camino con datos planos deja un intento programado). Los cables que no se pueden observar sin una app de Tauri real (el handler del `Moved` y el registro en el `invoke_handler`) siguen siendo estructurales, y el test dice por qué.
 
 ## Decisiones
 
@@ -206,7 +207,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T31 | S16 | inline | hecho | `a0890ef` — el backend mintea la semilla (`max(ahora, secuencia + 1)`) y el front la pide al montar: su número sólo crece dentro y entre recargas del webview; la red del reloj cubre un pedido fallido.
 - T32 | S17 | inline | hecho | `e1f3563` — al vencer el plazo de la puerta, `dragging()` programa el reintento de las ventanas vigiladas (fuera del lock); como el plazo queda en `None`, sólo la primera consulta que descubre la caducidad lo programa.
 - T33 | S15 | inline | pendiente | — — la evidencia en vivo después del arreglo: fragmento de log o grabación corta, publicado como comentario en la PR #363.
-- T34 | S18 | inline | hecho (parcial) | `e1f3563` — el enfriamiento crece con los rechazos del episodio (2 s → 4 s → 8 s → 16 s → 30 s) sin abandonar el reintento, y la ventana destruida se olvida (`WindowEvent::Destroyed` → `forget_window`). **Falta S18.3**: pasar los cables a pruebas por efecto.
+- T34 | S18 | inline | hecho | `e1f3563` (el enfriamiento crece con los rechazos del episodio y la ventana destruida se olvida) y `632c4f8` (la guarda del intento y el camino del movimiento probados por efecto; los cables que no son observables quedan estructurales, con el porqué).
 
 ## Riesgo
 
