@@ -502,9 +502,6 @@ pub(crate) async fn recover_after_move(
 }
 
 /// Mueve la ventana al punto corregido (#314), por el camino de la colocación.
-///
-/// Devuelve si la colocación quedó **aplicada**: la corrección que se ve en
-/// pantalla es la que se informó en la consola.
 #[cfg(target_os = "linux")]
 async fn move_window_to(window: &tauri::WebviewWindow, bounds: crate::detail_geometry::Bounds) {
     let scale = window.scale_factor().unwrap_or(1.0);

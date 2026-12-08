@@ -171,7 +171,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 
 - PR1 es **una** unidad de trabajo: los commits `e3ccba4` (la regla pura), `4284f4b` (aplicarla en los dos funnels y en el movimiento), `459283f` (este documento), `08b1211` (la puerta que caduca y la corrección que no pelea con quien mueve la ventana), `be5d563` (el documento y el inventario tras el re-corte), `f69506c` (los caminos de fallo de la puerta y del reintento) y `114e439` (las decisiones de la segunda ronda y el inventario regenerado), más el inventario regenerado tras el rebase y `a0890ef` (la semilla de la secuencia, S16).
 - **Rebase sobre `upstream/main`** (`6912080`, la migración a `@egdev/ui` 0.30.0): la rama estaba **121 commits atrás** y la PR quedó en `CONFLICTING`. El conflicto real era `docs/i18n-inventory.md` (se regenera con el script); `src/Widget.tsx` y `src/lib/auto-hide.test.ts` se auto-fusionaron porque nuestro cambio es lógica de la puerta y los del DS son selectores y props. **Upstream no tocó el Rust de esta PR** (`visibility.rs`, `compositor.rs`, `widget_placement.rs`, `detail_placement.rs`, `lib.rs`): no hubo conflicto ahí.
-- Su diff contra `upstream/main` es **+3391/−23**: producción +1378/−18, tests +1729/−2, docs +284/−3.
+- Su diff contra `upstream/main` es **+4013/−24**: producción +1581/−18, tests +2101/−3, docs +331/−3.
 - Pasa a propósito de la referencia de ~400 líneas del mantenedor: pidió que PR1 aplicara la regla en los funnels de Linux de la tira **y** del panel de detalle **y** en `WindowEvent::Moved`, y con `WindowEvent::Moved` la puerta de arrastre es obligatoria (sin ella el backend mueve la ventana mientras la persona arrastra).
 - Fuera de Linux no cambia ningún comportamiento, y el cambio del front es sólo lógica (una llamada nueva, `setDragActive`): sin markup, sin estilos y sin componentes del sistema de diseño.
 
@@ -189,7 +189,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T10 | S11 | inline | hecho | — — la puerta de arrastre en el backend (`set_drag_active`) y en el front (`onGripDown`/`onGripUp`), con red de seguridad.
 - T21 | S11 | inline | hecho | — — la puerta caduca sola a los 10 s y el front la renueva cada 3 s mientras dura el gesto.
 - T22 | S11 | inline | hecho | — — la corrección no pelea con quien mueve la ventana: difiere 400 ms, enfriamiento de 2 s tras un rechazo, nada se mueve si el compositor no lista la ventana y el aviso sale una vez por episodio.
-- T28 | S11 | inline | hecho | `9ebb9f7` — la puerta se desarma en todos sus caminos de salida, el rechazo y el desarme programan el intento siguiente, el intento consulta la puerta y lleva número (sólo el más reciente actúa) y el IPC del arrastre se ordena por secuencia (D10-D14).
+- T28 | S11 | inline | hecho | `f69506c` — la puerta se desarma en todos sus caminos de salida, el rechazo y el desarme programan el intento siguiente, el intento consulta la puerta y lleva número (sólo el más reciente actúa) y el IPC del arrastre se ordena por secuencia (D10-D14).
 - T11 | S12 | inline | pendiente | — — la reconciliación del config con la dueña real (escritura atómica + `config-changed`).
 - T12 | S1-S13 | inline | hecho | — — checks: `cargo test --locked --lib`, `npm test`, `npx biome ci`, `node scripts/i18n-inventory.mjs --check`, `cargo fmt --all -- --check`.
 - T13 | S11 | inline | pendiente | — — validar en vivo el arrastre cruzando de pantalla: durante el arrastre la regla no dice nada; al soltar, la tira queda en la pantalla nueva. Los ids del compositor: **0 = eDP-1 (la chica)**, **1 = HDMI-A-1 (la grande)**.
@@ -202,7 +202,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T23 | S14 | inline | pendiente | — — el backend como único escritor de `dockMonitor`: el frontend propone, el backend decide y escribe.
 - T25 | S1-S13 | inline | hecho | — — el corte en tres unidades encadenadas: la regla pura, el backend como autoridad y la reacción del frontend.
 - T27 | S1-S13 | inline | hecho | — — la verificación de cada unidad por separado.
-- T29 | S1-S13 | inline | hecho | `3781d97` — rebase sobre `upstream/main` (121 commits): conflictos resueltos, checks verdes (`cargo test --locked --lib` 815, `npm test` 392, `npx biome ci`, inventario i18n, `cargo fmt --check`).
+- T29 | S1-S13 | inline | hecho | `2821e85` — rebase sobre `upstream/main` (121 commits): conflictos resueltos, checks verdes (`cargo test --locked --lib` 815, `npm test` 392, `npx biome ci`, inventario i18n, `cargo fmt --check`).
 - T30 | S15 | inline | hecho | **sin commitear** — la instrumentación para la grabación: `move_window_to` devuelve si la colocación quedó aplicada y `recover_after_move` informa de dónde estaba, a dónde quedó y en qué pantalla. Vive en el working tree, **no en el merge**: sirve para producir la evidencia de S15 y después se descarta.
 - T31 | S16 | inline | hecho | `a0890ef` — el backend mintea la semilla (`max(ahora, secuencia + 1)`) y el front la pide al montar: su número sólo crece dentro y entre recargas del webview; la red del reloj cubre un pedido fallido.
 - T32 | S17 | inline | hecho | `e1f3563` — al vencer el plazo de la puerta, `dragging()` programa el reintento de las ventanas vigiladas (fuera del lock); como el plazo queda en `None`, sólo la primera consulta que descubre la caducidad lo programa.
