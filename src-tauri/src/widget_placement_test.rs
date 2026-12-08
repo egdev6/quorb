@@ -1685,7 +1685,8 @@ fn bloque_que_abre(source: &str, desde: usize) -> &str {
 }
 
 /// Estructural a propósito: el `Moved` y el `invoke_handler` son **cables**, no
-/// valores: no hay forma de observarlos desde una prueba de comportamiento.
+/// valores: no se pueden observar desde una prueba de comportamiento porque
+/// haría falta una app de Tauri real.
 #[cfg(target_os = "linux")]
 #[test]
 fn los_cables_de_la_regla_estan_puestos() {
@@ -1713,7 +1714,8 @@ fn los_cables_de_la_regla_estan_puestos() {
     );
     // …y está registrado: un comando que no está en el `invoke_handler` no
     // existe para el frontend (la puerta nunca se armaría y la regla pelearía
-    // con la persona).
+    // con la persona). El registro es un cable, no un valor: verlo desde una
+    // prueba de comportamiento exigiría una app de Tauri real.
     let handler = source
         .find("invoke_handler(tauri::generate_handler![")
         .expect("el manejador de comandos existe");
@@ -1755,10 +1757,21 @@ fn los_cables_de_la_regla_estan_puestos() {
 
     // (D) Y el camino del movimiento llega a la misma regla: el `Moved`
     // difiere el intento, el intento decide y la ventana se devuelve.
+    //
+    // El cable se queda como prueba estructural: no se puede observar sin
+    // una app de Tauri real.
     let movida = colocacion
         .find("pub(crate) async fn on_window_moved(")
         .expect("el camino del movimiento existe");
     let bloque = bloque_que_abre(colocacion, movida);
+    assert!(
+        bloque.contains("registra_movimiento("),
+        "el movimiento pasa su etiqueta y su rectángulo al camino que difiere el intento: {bloque}"
+    );
+    let registra = colocacion
+        .find("pub(crate) fn registra_movimiento(")
+        .expect("el camino del movimiento con datos planos existe");
+    let bloque = bloque_que_abre(colocacion, registra);
     assert!(
         bloque.contains("schedule_retry("),
         "el movimiento difiere el intento de corrección: {bloque}"
@@ -1817,37 +1830,71 @@ fn los_cables_de_la_regla_estan_puestos() {
 ///
 /// `attempt_correction` espera 400 ms a que la ventana se quede quieta: si la
 /// persona vuelve a agarrar la tira dentro de esa espera, el backend corregiría
-/// en mitad del arrastre. La guarda no se puede observar sin una ventana
-/// nativa, así que se fija en el código del intento: es su primera línea.
+/// en mitad del arrastre. La decisión se mira **por su valor**, no leyendo el
+/// código del intento.
 #[cfg(target_os = "linux")]
 #[test]
-fn el_intento_consulta_la_puerta_antes_de_corregir() {
-    let source = include_str!("widget_placement.rs");
-    let inicio = source
-        .find("async fn attempt_correction(")
-        .expect("el intento diferido existe");
-    let bloque = bloque_que_abre(source, inicio);
-    let primera = bloque
-        .lines()
-        .map(str::trim)
-        .find(|linea| {
-            !linea.is_empty()
-                && !linea.starts_with("//")
-                && !linea.contains("async fn attempt_correction")
-        })
-        .expect("el intento tiene cuerpo");
-    assert_eq!(
-        primera, "if dragging() {",
-        "la puerta es lo primero que consulta el intento: {primera}"
-    );
-    // Y la corrección viene después: la guarda no queda al final, decorativa.
-    let puerta = bloque.find("if dragging() {").expect("la guarda existe");
-    let corrige = bloque
-        .find("recover_after_move(")
-        .expect("el intento corrige");
+fn con_la_puerta_armada_el_intento_no_puede_actuar() {
+    let _guard = GateGuard::take();
+    // La ventana lleva quieta y este intento es el más reciente: lo único que
+    // lo frena es la puerta.
+    let mut watch = MoveWatch::default();
+    let base = std::time::Instant::now();
+    watch.observe(Some(crate::visibility::Rect::new(5000, 500, 64, 64)), base);
+    let attempt = watch.next_attempt();
+    let quieta = base + MOVE_STILL_FOR;
     assert!(
-        puerta < corrige,
-        "la puerta se consulta antes de corregir: {bloque}"
+        watch.may_act(quieta, attempt),
+        "la ventana quieta y el intento vigente: la vigilancia no lo frena"
+    );
+
+    // Con la persona arrastrando, el intento no puede actuar.
+    avisar(true);
+    assert!(dragging(), "la puerta está armada");
+    assert!(
+        !puede_actuar(dragging(), watch.may_act(quieta, attempt)),
+        "con la puerta armada el intento no puede actuar"
+    );
+    avisar(false);
+}
+
+/// Con la puerta abierta y la ventana quieta, el intento **sí** puede actuar
+/// (#314).
+#[cfg(target_os = "linux")]
+#[test]
+fn con_la_puerta_abierta_y_la_ventana_quieta_el_intento_puede_actuar() {
+    let _guard = GateGuard::take();
+    let mut watch = MoveWatch::default();
+    let base = std::time::Instant::now();
+    watch.observe(Some(crate::visibility::Rect::new(5000, 500, 64, 64)), base);
+    let attempt = watch.next_attempt();
+    let quieta = base + MOVE_STILL_FOR;
+
+    assert!(!dragging(), "la puerta está abierta");
+    assert!(
+        puede_actuar(dragging(), watch.may_act(quieta, attempt)),
+        "sin puerta y con la ventana quieta, el intento puede actuar"
+    );
+}
+
+/// El camino del movimiento, con datos planos, **programa** el intento
+/// (#314).
+///
+/// No hace falta una ventana nativa: con la etiqueta y el rectángulo observado
+/// basta, y el efecto se ve en el intento que queda programado.
+#[cfg(target_os = "linux")]
+#[test]
+fn el_movimiento_programa_el_intento_para_la_etiqueta() {
+    let _guard = GateGuard::take();
+    // La ventana se movió y quedó fuera de toda pantalla.
+    let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
+
+    registra_movimiento("widget", Some(fuera));
+
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_STILL_FOR)],
+        "el movimiento difiere el intento de corrección de esa etiqueta"
     );
 }
 

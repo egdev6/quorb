@@ -575,12 +575,33 @@ pub(crate) async fn on_window_moved(window: &tauri::WebviewWindow) {
         let watch = watches.entry(label.clone()).or_default();
         // El vigía guarda la ventana: el intento programado la necesita.
         watch.track(window);
+    }
+    // La decisión y el diferimiento van con datos planos: la etiqueta y el
+    // rectángulo observado.
+    registra_movimiento(&label, current);
+}
+
+/// El movimiento de una ventana, con datos planos (#314): anota dónde está y
+/// difiere la corrección.
+///
+/// La etiqueta y el rectángulo observado son todo lo que la decisión
+/// necesita; la ventana nativa se guarda aparte (el intento programado la
+/// necesita para corregir).
+#[cfg(target_os = "linux")]
+pub(crate) fn registra_movimiento(label: &str, current: Option<crate::visibility::Rect>) {
+    // La puerta se consulta aquí: este camino decide por sí mismo.
+    if dragging() {
+        return;
+    }
+    {
+        let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+        let watch = watches.entry(label.to_string()).or_default();
         watch.observe(current, Instant::now());
     }
     // El intento se difiere: si la ventana se mueve otra vez, el siguiente
     // movimiento vuelve a diferirlo **y deja a éste sin actuar** (sólo el
     // intento más reciente manda).
-    schedule_retry(&label, MOVE_STILL_FOR);
+    schedule_retry(label, MOVE_STILL_FOR);
 }
 
 /// Programa un intento de corrección para una ventana vigilada dentro de
@@ -653,25 +674,40 @@ pub(crate) fn forget_window(label: &str) {
 #[cfg(not(target_os = "linux"))]
 pub(crate) fn forget_window(_label: &str) {}
 
+/// Si el intento puede actuar ahora (#314).
+///
+/// Lo deciden dos estados: la puerta del arrastre (quien arrastra manda: con
+/// la puerta armada el intento no hace nada) y la vigilancia de la ventana
+/// (que dice si la ventana lleva quieta lo suficiente y si este intento es el
+/// más reciente de los programados).
+///
+/// Es una decisión de valores: se puede comprobar sola, sin ventana nativa.
+///
+/// Vive en el camino de Linux, que es el único que la usa (con la puerta
+/// armada el intento no hace nada): en las demás plataformas no se compila.
+#[cfg(target_os = "linux")]
+pub(crate) fn puede_actuar(puerta_armada: bool, vigilancia_lista: bool) -> bool {
+    !puerta_armada && vigilancia_lista
+}
+
 /// El intento diferido: si la ventana ha podido quedar quieta, se corrige.
 #[cfg(target_os = "linux")]
 async fn attempt_correction(window: &tauri::WebviewWindow, attempt: u64) {
     // La persona volvió a agarrar la tira dentro de la espera: la app no
     // corrige en mitad de un arrastre (#314).
-    if dragging() {
-        return;
-    }
+    let puerta_armada = dragging();
     let label = window.label().to_string();
-    let ready = {
+    let vigilancia_lista = {
         let watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
         watches
             .get(&label)
             .map(|w| w.may_act(Instant::now(), attempt))
             .unwrap_or(false)
     };
-    if !ready {
-        // La ventana sigue moviéndose, hay enfriamiento o este intento ya fue
-        // sustituido por otro más reciente: el próximo lo intentará de nuevo.
+    if !puede_actuar(puerta_armada, vigilancia_lista) {
+        // O la puerta está armada (quien arrastra manda) o la ventana sigue
+        // moviéndose, hay enfriamiento o este intento ya fue sustituido por
+        // otro más reciente: el próximo lo intentará de nuevo.
         return;
     }
     let anchor = dock_anchor(window);
