@@ -81,6 +81,8 @@ Excludes:
 - [x] T18. Evidencia WebView2: el mantenedor la valida él en Windows antes de integrar (comentario 7531668185); se declara así en el cuerpo del PR. El job de CI queda como issue aparte si procede.
 - [x] T19. Work-unit commits + cuerpo del PR actualizado tras la validación del usuario: `a132cb3` (refactor ds), `4dda737` (evidencia), `25c225f` (inventario i18n regenerado y verificado).
 
+- [x] T20. Corrección del mantenedor (comentario 7533898757): DS#750 cerrada **sin token nuevo** — el grafito ES `--color-surface-2`. Revertida la custom property: relleno `color-mix(in srgb, var(--color-surface-2) calc(var(--panel-alpha) * 100%), transparent)` en `.strip`/`.q-peek`/`.q-panel`, nivel 2 sólido bajo `prefers-reduced-transparency: reduce` y `forced-colors: active` (selectores repetidos, emitidos después). Capturas byte-idénticas (md5). Commits: `4007a2e` + `abbd8cc`.
+
 ## Evidence
 
 - 2026-12-07 (pre-rebase, DS 0.26.0): typecheck ✅, biome ci ✅, ds:doctor 0 errors (119 DS053 warnings), npm test 1355 passed / **5 failed (all `auto-hide.test.ts`, stale peek markup assertions)**.
