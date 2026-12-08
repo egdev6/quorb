@@ -35,6 +35,14 @@
   - Modelo: el frontend **propone** (al soltar el arrastre), el backend **decide y escribe**, y todo cambio sale por `config-changed`. El frontend **no escribe** `dockMonitor` y **no tiene** variable propia de dueña.
   - En el **drop no se observa nada**: se escribe la propuesta de la persona, sin corroborar («considero que hay deberia no validar eso hasta qeu se suelta»). La observación conserva su papel en la **reconciliación posterior** (camino `Moved`, con la puerta ya abajo y la ventana asentada).
   - Capacidad, no plataforma: donde el backend puede observar la ventana **su observación manda** sobre la propuesta; donde no puede **acepta la propuesta**. Es el mismo camino con distinta fuente de verdad, no dos modelos.
+- **S15** (owner, ronda 3, antes del merge): «**Evidencia en vivo después del arreglo.** No hay ningún comentario con log o grabación posterior a la segunda ronda. En tu Hyprland, con el código de esta PR: la tira y el detalle fuera de pantalla vuelven a una pantalla alcanzable, y un arrastre del compositor no llena el log. Un fragmento de log o una grabación corta en un comentario basta.»
+  - Aceptación: un comentario en la PR #363 con el fragmento de log de la corrección aplicada (de dónde estaba → a dónde quedó → en qué pantalla) y la evidencia de que un arrastre del compositor no genera rechazos.
+- **S16** (owner, ronda 3, antes del merge): «**La secuencia del front se reinicia y la del backend no.** `dragGate.seq` empieza en 0 cada vez que se carga el módulo (`src/Widget.tsx`), pero `DragGate.seq` del backend es estático para todo el proceso, y `set_dragging` descarta `seq < gate.seq`. Tras recargar el webview, el backend ignora todos los mensajes de la puerta hasta que el contador del front lo alcance: la puerta no se arma y vuelve la pelea durante el arrastre. Usa un valor que solo crezca (por ejemplo `performance.timeOrigin + performance.now()`) o reinicia la secuencia del backend cuando el front arranca, con su prueba.»
+  - Aceptación: el número que manda el front **sólo crece** dentro y entre recargas del webview (o el backend se reinicia cuando el front arranca), y hay una prueba que lo cubre.
+- **S17** (owner, ronda 3, antes del merge): «**La caducidad de los 10 s no reintenta.** Cuando `dragging()` encuentra el plazo vencido, solo lo limpia; no llama a `retry_watched_windows`. Es justo el caso del desarme perdido, y la ventana que quedó fuera sigue necesitando un `Moved` nuevo. Al detectar la caducidad, programa el reintento (fuera del lock).»
+  - Aceptación: al expirar el plazo, cada ventana vigilada programa su intento; la prueba lo comprueba por efecto (un intento programado), no leyendo el texto.
+- **S18** (owner, ronda 3, **recomendado**, no bloqueante): «**Reintentos sin tope:** rechazo → reintento a los 2 s → rechazo… indefinidamente mientras el gestor no conceda. No inunda el log, pero conviene un máximo por episodio o un retroceso creciente.» / «**Limpieza al cerrar la ventana:** `MoveWatch` guarda el handle y la entrada no se borra nunca. Quítala en `WindowEvent::Destroyed`.» / «**Pruebas por comportamiento:** `el_intento_consulta_la_puerta_antes_de_corregir` y las nuevas comprobaciones de `los_cables_de_la_regla_estan_puestos` leen el texto del código (`include_str!`). Mejor probar el efecto: con la puerta armada, `attempt_correction` no mueve nada.»
+  - Aceptación: un máximo por episodio o un retroceso creciente; la entrada de la ventana vigilada se borra al destruirse la ventana; los cables se prueban por efecto y no por texto.
 
 ## Decisiones
 
@@ -58,6 +66,8 @@ Límites conocidos de esta ronda (D10-D14):
 - Un rechazo reintenta cada `MOVE_COOLDOWN` mientras el gestor siga rechazando: el aviso sigue siendo una vez por episodio (no hace ruido), pero los intentos se repiten mientras la ventana no se pueda mover.
 - La caducidad del TTL (cuando `dragging()` descubre el plazo vencido) no programa reintento: sólo el desarme explícito o un `Moved` nuevo lo hacen.
 - Un reintento que despierta con la puerta armada se descarta sin reprogramarse: lo cubren el siguiente `Moved` o el desarme.
+
+Dos de estos límites son los que la ronda 3 del owner convirtió en bloqueantes: el segundo es **S17** (la caducidad no programa el reintento) y el primero es el **recomendado de S18** (reintentos sin tope).
 
 ## Mecanismo (medido)
 
@@ -157,8 +167,9 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 
 ## El corte de esta PR1
 
-- PR1 es **una** unidad de trabajo: los commits `ca519a3` (la regla pura), `a7ed34b` (aplicarla en los dos funnels y en el movimiento), `6c23067` (este documento), `1e313bd` (el inventario), `41cbc64` (la puerta que caduca y la corrección que no pelea con quien mueve la ventana), `b7eda9e` (el documento y el inventario tras el re-corte) y `9ebb9f7` (los caminos de fallo de la puerta y del reintento), más el commit de documentación que lleva las decisiones de la segunda ronda y el inventario regenerado.
-- Su diff contra `upstream/main` es **+3366/−23**: producción +1353/−18, tests +1729/−2, docs +284/−3.
+- PR1 es **una** unidad de trabajo: los commits `e3ccba4` (la regla pura), `4284f4b` (aplicarla en los dos funnels y en el movimiento), `459283f` (este documento), `08b1211` (la puerta que caduca y la corrección que no pelea con quien mueve la ventana), `be5d563` (el documento y el inventario tras el re-corte), `f69506c` (los caminos de fallo de la puerta y del reintento) y `114e439` (las decisiones de la segunda ronda y el inventario regenerado), más el inventario regenerado tras el rebase.
+- **Rebase sobre `upstream/main`** (`6912080`, la migración a `@egdev/ui` 0.30.0): la rama estaba **121 commits atrás** y la PR quedó en `CONFLICTING`. El conflicto real era `docs/i18n-inventory.md` (se regenera con el script); `src/Widget.tsx` y `src/lib/auto-hide.test.ts` se auto-fusionaron porque nuestro cambio es lógica de la puerta y los del DS son selectores y props. **Upstream no tocó el Rust de esta PR** (`visibility.rs`, `compositor.rs`, `widget_placement.rs`, `detail_placement.rs`, `lib.rs`): no hubo conflicto ahí.
+- Su diff contra `upstream/main` es **+3391/−23**: producción +1378/−18, tests +1729/−2, docs +284/−3.
 - Pasa a propósito de la referencia de ~400 líneas del mantenedor: pidió que PR1 aplicara la regla en los funnels de Linux de la tira **y** del panel de detalle **y** en `WindowEvent::Moved`, y con `WindowEvent::Moved` la puerta de arrastre es obligatoria (sin ella el backend mueve la ventana mientras la persona arrastra).
 - Fuera de Linux no cambia ningún comportamiento, y el cambio del front es sólo lógica (una llamada nueva, `setDragActive`): sin markup, sin estilos y sin componentes del sistema de diseño.
 
@@ -189,6 +200,12 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T23 | S14 | inline | pendiente | — — el backend como único escritor de `dockMonitor`: el frontend propone, el backend decide y escribe.
 - T25 | S1-S13 | inline | hecho | — — el corte en tres unidades encadenadas: la regla pura, el backend como autoridad y la reacción del frontend.
 - T27 | S1-S13 | inline | hecho | — — la verificación de cada unidad por separado.
+- T29 | S1-S13 | inline | hecho | `3781d97` — rebase sobre `upstream/main` (121 commits): conflictos resueltos, checks verdes (`cargo test --locked --lib` 815, `npm test` 392, `npx biome ci`, inventario i18n, `cargo fmt --check`).
+- T30 | S15 | inline | hecho | **sin commitear** — la instrumentación para la grabación: `move_window_to` devuelve si la colocación quedó aplicada y `recover_after_move` informa de dónde estaba, a dónde quedó y en qué pantalla. Vive en el working tree, **no en el merge**: sirve para producir la evidencia de S15 y después se descarta.
+- T31 | S16 | inline | pendiente | — — la secuencia del front sólo crece (o el backend se reinicia cuando el front arranca), con su prueba.
+- T32 | S17 | inline | pendiente | — — la caducidad del plazo programa el reintento de las ventanas vigiladas (fuera del lock), con su prueba.
+- T33 | S15 | inline | pendiente | — — la evidencia en vivo después del arreglo: fragmento de log o grabación corta, publicado como comentario en la PR #363.
+- T34 | S18 | inline | pendiente | — — el recomendado: tope de reintentos por episodio, limpieza de la entrada de la ventana vigilada en `WindowEvent::Destroyed` y los cables probados por efecto y no por texto.
 
 ## Riesgo
 
