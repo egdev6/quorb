@@ -28,16 +28,16 @@ describe('settings sidebar icons', () => {
 
 describe('auto-hide handle contrast', () => {
   it('enlarges only the arrow and keeps its pulse stationary', () => {
-    expect(styles).toMatch(/\.peek svg\s*\{[^}]*width: 24px; height: 24px;/);
+    expect(styles).toMatch(/\.dock \[data-peek\] svg\s*\{[^}]*width: 24px; height: 24px;/);
     expect(styles).not.toContain('transform: translateY(1px)');
     expect(styles).not.toContain('transform: translateY(-1px)');
   });
 
   it('does not paint the handle while the native viewport is preparing or settling', () => {
-    expect(styles).toContain(".dock[data-reveal='settling'] .peek");
-    expect(styles).toContain(".dock[data-reveal='leaving-handle'] .peek");
+    expect(styles).toContain(".dock[data-reveal='settling'] [data-peek]");
+    expect(styles).toContain(".dock[data-reveal='leaving-handle'] [data-peek]");
     expect(styles).toContain('.dock[data-placement-failed]:is(');
-    expect(styles).not.toMatch(/\.dock\[data-placement-failed\]\s+\.peek\s*\{/);
+    expect(styles).not.toMatch(/\.dock\[data-placement-failed\]\s+\[data-peek\]\s*\{/);
   });
   it('does not override the dark semicircle with the obsolete red peek stripe', () => {
     expect(theme).not.toMatch(/\.peek\s*\{[^}]*linear-gradient/);

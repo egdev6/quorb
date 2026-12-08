@@ -45,9 +45,9 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
 .strip__grip { color: var(--color-fg-muted); border-radius: var(--radius-full); }
 .strip__grip:hover { color: var(--color-fg-secondary); background: var(--color-alpha-white-07); }
 
-.strip .icon-btn { border-radius: var(--radius-full); color: var(--color-fg-muted); }
-.strip .icon-btn:hover { color: var(--color-fg-default); background: var(--color-action-primary-bg-default); }
-.strip .icon-btn:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.strip [data-strip-tool], .strip [data-peek] { border-radius: var(--radius-full); color: var(--color-fg-muted); }
+.strip [data-strip-tool]:hover, .strip [data-peek]:hover { color: var(--color-fg-default); background: var(--color-action-primary-bg-default); }
+.strip [data-strip-tool]:focus-visible, .strip [data-peek]:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 
 /* ───────── 3 · panel de detalle (ModuleCard --glass) ───────── */
 /* El panel se escala entero con `zoom` (ver DetailPanel): dentro todo va a tamaño de DS. */

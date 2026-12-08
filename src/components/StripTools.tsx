@@ -6,11 +6,12 @@
 // defecto). Mientras la config está pendiente no se renderiza: ningún botón
 // activo sin nombre accesible. Por eso aquí los `title`/`aria-label`
 // localizados se emiten SIEMPRE (el padre garantiza que hay idioma seguro).
+import { IconButton } from '@egdev/ui';
 import { t } from '../i18n';
 import type { Locale } from '../lib/types';
 import type { UpdaterMode } from '../lib/updater-policy';
 import type { UpdatePhase } from '../lib/updater';
-import type { ReactNode } from 'react';
+import type { ReactElement } from 'react';
 
 export function StripTools({
   locale,
@@ -30,32 +31,53 @@ export function StripTools({
   onOpenSettings: () => void;
   onStartUpdate: () => void;
   /** Los iconos viven en Widget; aquí entran como nodos para mantener el SSR puro. */
-  icons: { update: ReactNode; refresh: ReactNode; gear: ReactNode };
+  icons: { update: ReactElement; refresh: ReactElement; gear: ReactElement };
 }) {
   return (
     <div className="strip__tools">
       {updaterMode === 'native' && (update.phase === 'available' || update.phase === 'installing') && (
-        <button
+        <IconButton
           type="button"
-          className="icon-btn icon-btn--update"
-          data-spin={update.phase === 'installing' || undefined}
-          onClick={onStartUpdate}
-          disabled={update.phase === 'installing'}
+          variant="ghost"
+          size="sm"
+          label={
+            update.phase === 'installing'
+              ? t(locale, 'widget.updatingTo', { version: update.info.version, detail: update.progress != null ? ` · ${update.progress} %` : '…' })
+              : t(locale, 'widget.updateTo', { version: update.info.version })
+          }
           title={
             update.phase === 'installing'
               ? t(locale, 'widget.updatingTo', { version: update.info.version, detail: update.progress != null ? ` · ${update.progress} %` : '…' })
               : t(locale, 'widget.updateTo', { version: update.info.version })
           }
-        >
-          {icons.update}
-        </button>
+          icon={icons.update}
+          onClick={onStartUpdate}
+          disabled={update.phase === 'installing'}
+          data-strip-tool="update"
+          data-spin={update.phase === 'installing' || undefined}
+        />
       )}
-      <button type="button" className="icon-btn" data-spin={loading || undefined} onClick={onRefresh} title={t(locale, 'widget.refreshNow')}>
-        {icons.refresh}
-      </button>
-      <button type="button" className="icon-btn" onClick={onOpenSettings} title={t(locale, 'widget.settings')}>
-        {icons.gear}
-      </button>
+      <IconButton
+        type="button"
+        variant="ghost"
+        size="sm"
+        label={t(locale, 'widget.refreshNow')}
+        title={t(locale, 'widget.refreshNow')}
+        icon={icons.refresh}
+        onClick={onRefresh}
+        data-strip-tool="refresh"
+        data-spin={loading || undefined}
+      />
+      <IconButton
+        type="button"
+        variant="ghost"
+        size="sm"
+        label={t(locale, 'widget.settings')}
+        title={t(locale, 'widget.settings')}
+        icon={icons.gear}
+        onClick={onOpenSettings}
+        data-strip-tool="settings"
+      />
     </div>
   );
 }

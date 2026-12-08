@@ -449,7 +449,7 @@ describe('auto-hide reveal integration', () => {
     expect(hook).toContain('REVEAL_FALLBACK');
   });
   it('replaces the thin peek stripe with an accessible button and staged visibility', () => {
-    expect(widget).toMatch(/<button\s[^>]*className="peek"/s);
+    expect(widget).toMatch(/<Pressable\s[^>]*data-peek/s);
     expect(widget).toContain('data-reveal={phase}');
     expect(widget).not.toContain('const PEEK = 5;');
   });
@@ -461,7 +461,7 @@ describe('auto-hide reveal integration', () => {
     // `placementFailed` (el gate `configKnown` garantiza el idioma, revisión
     // PR #282: no se pierde el motivo del fallo de ubicación en `failed`).
     expect(widget).toContain('showHandle && configKnown &&');
-    expect(widget).toContain("aria-label={placementFailed ? `${t(locale, 'widget.retryShow')}");
+    expect(widget).toContain("label={placementFailed ? `${t(locale, 'widget.retryShow')}");
   });
 
   it('moves and resizes the widget atomically before revealing the strip', () => {
@@ -1448,7 +1448,7 @@ describe('the localized placement reason', () => {
     widgetEffects.states[SLOT.geo] = { ...geo, sf: 1 };
     widgetEffects.states[SLOT.stripSize] = { w: 400, h: 80 };
     const html = renderToStaticMarkup(createElement(Widget));
-    expect(html).not.toContain('class="peek"');
+    expect(html).not.toContain('data-peek=""');
     widgetEffects.phase = undefined;
   });
 
@@ -1462,7 +1462,7 @@ describe('the localized placement reason', () => {
     widgetEffects.states[SLOT.geo] = { ...geo, sf: 1 };
     widgetEffects.states[SLOT.stripSize] = { w: 400, h: 80 };
     const html = renderToStaticMarkup(createElement(Widget));
-    expect(html).toContain('class="peek"');
+    expect(html).toContain('data-peek=""');
     expect(html).toContain('aria-label="Mostrar Quorb"');
     widgetEffects.phase = undefined;
   });
