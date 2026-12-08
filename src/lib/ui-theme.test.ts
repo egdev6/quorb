@@ -163,7 +163,7 @@ describe('detail panel surface (#95)', () => {
   it('uses a light foreground blur without overriding the user opacity', () => {
     for (const selector of ['.strip', '.q-panel']) {
       expect(rule(selector)).toContain('backdrop-filter: blur(6px) saturate(150%);');
-      expect(rule(selector)).toContain('background: rgb(var(--q-surface-graphite) / var(--panel-alpha));');
+      expect(rule(selector)).toContain('background-color: color-mix(in srgb, var(--color-surface-2) calc(var(--panel-alpha) * 100%), transparent);');
     }
   });
   it('overrides clipped native-popup elevation while retaining its inset edge', () => {
@@ -391,12 +391,21 @@ describe('DS046 guard: a DS element is placement-only from outside', () => {
     }
   });
 
-  it('keeps the graphite base in one documented Quorb custom property', () => {
-    expect(ruleIn(theme, ':root')).toContain('--q-surface-graphite: 35 36 40;');
+  it('derives the app-alpha fill from the opaque DS surface token', () => {
+    // docs/MATERIAL.md · App-controlled surface opacity: nivel 2 opaco a alfa de la
+    // app; sin custom property de Quorb y sin RGB escrito a mano (DS#750 resuelta).
+    expect(theme).not.toContain('q-surface-graphite');
     for (const selector of ['.strip', '.q-peek', '.q-panel']) {
-      expect(ruleIn(theme, selector)).toContain('background: rgb(var(--q-surface-graphite) / var(--panel-alpha));');
+      expect(ruleIn(theme, selector)).toContain('background-color: color-mix(in srgb, var(--color-surface-2) calc(var(--panel-alpha) * 100%), transparent);');
     }
     expect(theme).not.toMatch(/rgb\(\s*35\s+36\s+40/);
+  });
+
+  it('restores solid level 2 for reduced transparency and forced colors', () => {
+    for (const query of ['prefers-reduced-transparency: reduce', 'forced-colors: active']) {
+      const block = theme.slice(theme.indexOf(`@media (${query})`));
+      expect(block).toMatch(/\.strip, \.q-peek, \.q-panel \{\s*background-color: var\(--color-surface-2\);/);
+    }
   });
 
   it('keeps the handle artwork inside our own span, not on the DS element', () => {
