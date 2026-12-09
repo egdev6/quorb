@@ -98,7 +98,7 @@ export function ProviderCard({
     <div className="q-card" data-status={report.status} data-provider={report.id}>
       <div className="q-card__head">
         <span className="q-card__logo logo">
-          <ProviderLogo id={report.id} name={report.name} />
+          <ProviderLogo id={report.id} name={report.name} icon />
         </span>
         <h2 className="q-card__name">{report.name}</h2>
         {report.plan ? (

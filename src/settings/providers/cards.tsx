@@ -78,7 +78,7 @@ function ProviderCard({
         <Cluster asChild gap={3}>
           <span>
             <span className="q-provider__logo logo">
-              <ProviderLogo id={p.id} name={providerName(p, locale)} />
+              <ProviderLogo id={p.id} name={providerName(p, locale)} icon />
             </span>
             <span>{providerName(p, locale)}</span>
           </span>
