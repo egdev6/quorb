@@ -1,12 +1,6 @@
-//! La fuente del marco del compositor (#314).
-//!
-//! Bajo XWayland el marco del sistema (X) no es el marco del compositor: el
-//! desplazamiento medido es de 4480 px en x (medido el 2026-11-27) y cambia
-//! durante la sesión, así que se mide en cada comprobación.
-//!
-//! El compositor se elige **por capacidad**, no por su nombre: donde no hay
-//! uno, `Unavailable` responde `None` en todo y la regla sigue decidiendo en
-//! el marco del sistema (degradación).
+//! La fuente del marco del compositor (#314): bajo XWayland el marco del
+//! sistema (X) no es el del compositor, y el desplazamiento cambia durante la
+//! sesión: se mide en cada comprobación.
 
 use crate::visibility::{Monitor, Rect};
 
@@ -14,22 +8,13 @@ use crate::visibility::{Monitor, Rect};
 pub const APP_CLASS: &str = "Quorb";
 
 /// El marco del compositor: los monitores que ve la persona y dónde está
-/// nuestra ventana.
-///
-/// Es **una** capacidad, no un catálogo: el que sabe contestarla es el
-/// compositor que haya (aquí, Hyprland).
+/// nuestra ventana. Es **una** capacidad, no un catálogo.
 pub trait CompositorFrame: Send + Sync {
-    /// Los monitores en el marco del compositor (píxeles físicos con escala 1:
-    /// el caso medido).
     fn monitors(&self) -> Option<Vec<Monitor>>;
-    /// La posición de una ventana propia en el marco del compositor.
-    ///
-    /// `class` y el tamaño la identifican: si hay varias con la misma clase y
-    /// tamaño, no se adivina (`None`).
+    /// `class` y el tamaño la identifican: si hay varias, no se adivina (`None`).
     fn window_position(&self, class: &str, width: u32, height: u32) -> Option<(i32, i32)>;
 }
 
-/// Sin compositor: la degradación (responde `None` en todo).
 pub struct Unavailable;
 
 impl CompositorFrame for Unavailable {
@@ -42,12 +27,8 @@ impl CompositorFrame for Unavailable {
     }
 }
 
-/// El desplazamiento entre los dos marcos, **medido**.
-///
-/// La convención es una sola: `desplazamiento = sistema − compositor`.
-///
-/// No se cachea: cambia durante la sesión (medido: 4480, luego 0, luego 4480
-/// otra vez, con el layout de monitores idéntico).
+/// El desplazamiento entre los dos marcos, **medido**: `sistema − compositor`.
+/// No se cachea: cambia durante la sesión.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Offset {
     pub x: i32,
@@ -67,15 +48,9 @@ impl Offset {
     }
 }
 
-/// Los dos marcos a la vez: los monitores del sistema y los del compositor.
-///
-/// La comparación va en el marco del compositor y la vuelta al del sistema usa
-/// el desplazamiento **medido** de la ventana (un corrimiento global): un
-/// desplazamiento por monitor es una foto de otra sesión.
+/// Los dos marcos a la vez: el desplazamiento por monitor sería una foto de otra sesión.
 pub struct Frames<'a> {
-    /// Los monitores del sistema operativo (el marco de la petición).
     pub system: &'a [Monitor],
-    /// Los monitores del compositor (el marco de lo que se ve).
     pub compositor: &'a [Monitor],
 }
 
@@ -83,12 +58,8 @@ impl<'a> Frames<'a> {
     pub fn new(system: &'a [Monitor], compositor: &'a [Monitor]) -> Self {
         Self { system, compositor }
     }
-    /// Las pantallas del compositor que se pueden **alcanzar**: las que,
-    /// trasladadas al marco del sistema con el desplazamiento **medido**,
-    /// caen dentro de alguna pantalla del sistema.
-    ///
-    /// Es la lista contra la que se recorta: mandar la ventana a una
-    /// inalcanzable la dejaría en el vacío.
+    /// Las pantallas que se pueden **alcanzar**: trasladadas al marco del
+    /// sistema con el desplazamiento medido, caen dentro de alguna pantalla.
     pub fn reachable(&self, offset: Offset) -> Vec<Monitor> {
         self.compositor
             .iter()
@@ -108,8 +79,6 @@ impl<'a> Frames<'a> {
     }
 }
 
-/// El marco del compositor disponible: se pregunta si hay uno que conteste el
-/// marco del usuario. Donde no lo hay, [`Unavailable`] responde `None` en todo.
 pub fn frame() -> Box<dyn CompositorFrame> {
     if let Some(hyprland) = hyprland::available() {
         return Box::new(hyprland);
@@ -121,8 +90,6 @@ pub fn frame() -> Box<dyn CompositorFrame> {
 /// that does not answer in time counts as "no compositor" (#314).
 pub(crate) const HYPRCTL_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(750);
 
-/// Runs a compositor query with a hard time bound (the same runner as the
-/// tray probes in `wm_compat`); any failure or timeout is `None`.
 pub(crate) fn run_bounded(
     program: &str,
     args: &[&str],
@@ -132,14 +99,12 @@ pub(crate) fn run_bounded(
     (output.code == 0).then_some(output.stdout)
 }
 
-/// What the rule needs from the compositor for one decision.
 pub(crate) struct Observation {
     pub monitors: Option<Vec<Monitor>>,
     pub window_position: Option<(i32, i32)>,
 }
 
-/// Reads the compositor frame off the async workers (`spawn_blocking`): the
-/// queries block, even if bounded.
+/// Reads the compositor frame off the async workers (`spawn_blocking`).
 pub(crate) async fn observe(window_size: Option<(u32, u32)>) -> Observation {
     tauri::async_runtime::spawn_blocking(move || {
         let frame = frame();
@@ -155,8 +120,6 @@ pub(crate) async fn observe(window_size: Option<(u32, u32)>) -> Observation {
     })
 }
 
-/// La implementación de referencia para Linux: Hyprland (`hyprctl monitors -j`
-/// y `hyprctl clients -j`).
 mod hyprland {
     use super::{CompositorFrame, Monitor, Rect};
     use serde::Deserialize;
@@ -202,7 +165,6 @@ mod hyprland {
         }
     }
 
-    /// ¿Contesta el compositor?
     pub fn available() -> Option<Hyprland> {
         monitors().map(|monitors| Hyprland { monitors })
     }

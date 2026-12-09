@@ -351,13 +351,11 @@ pub async fn place(
         if route_of(transport) == Route::X11Cycle {
             let mut surface = UiSurface::new(window.clone(), generation);
             let report = drive(&mut surface, bounds, || superseded(generation)).await;
-            // La misma regla que la tira (#314): el detalle también tiene que
-            // quedar dentro de una pantalla. No lleva anclaje: se lo desplaza
-            // lo mínimo para que quepa.
+            // La misma regla que la tira (#314): también tiene que quedar dentro
+            // de una pantalla. No lleva anclaje: se lo desplaza lo mínimo.
             let requested = crate::visibility::Rect::new(bounds.x, bounds.y, bounds.w, bounds.h);
-            // El detalle es de la tira: sale en **la pantalla de la tira**, no
-            // en la de mayor solape. Si no, aparecería donde la persona no
-            // está mirando.
+            // El detalle es de la tira: sale en **la pantalla de la tira**; si no,
+            // aparecería donde la persona no está mirando.
             let chosen = crate::widget_placement::dock_monitor(window);
             if let Some(corrected) = crate::widget_placement::visible_bounds_chosen(
                 window,

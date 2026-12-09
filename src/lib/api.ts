@@ -109,20 +109,12 @@ export const api = {
   cancelWidgetPlacement: () => invoke<void>('cancel_widget_placement'),
   /**
    * Avisa al backend de que la persona está arrastrando la tira, o de que ya no
-   * (#314). `seq` es la secuencia del aviso, creciente en cada llamada: el
-   * comando es asíncrono, así que una renovación ya en vuelo puede procesarse
-   * **después** del desarme; el backend descarta cualquier aviso con una
-   * secuencia más vieja que la última aplicada, y una renovación tardía no
-   * puede volver a armar la puerta que ya se desarmó.
+   * (#314). `seq` es la secuencia del aviso, creciente en cada llamada.
    */
   setDragActive: (active: boolean, seq: number) => invoke<void>('set_drag_active', { active, seq }),
   /**
-   * Pide al backend la semilla de la secuencia del arrastre (#314, S16).
-   *
-   * El contador del front se reinicia en cada carga del webview y el del
-   * backend no: la semilla es la base con la que el front sigue contando, así
-   * que sus avisos nunca son más viejos que los que el backend ya aplicó (si lo
-   * fueran, se descartarían y la puerta del arrastre nunca se armaría).
+   * Pide al backend la semilla de la secuencia del arrastre (#314, S16): el
+   * contador del front se reinicia con el webview y el del backend no.
    */
   dragSessionSeq: () => invoke<number>('drag_session_seq'),
   setSurfaceClip: (clip: SurfaceClip, backdrop = true) => invoke<void>('set_surface_clip', { clip, backdrop }),

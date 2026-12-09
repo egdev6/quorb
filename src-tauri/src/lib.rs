@@ -1,8 +1,7 @@
 mod channel;
 mod cli_process;
 mod codex_setup;
-// El marco del compositor (#314): los números que ve la persona. Se compila en
-// todos los sistemas; sólo Linux tiene compositor.
+// El marco del compositor (#314): sólo Linux tiene compositor.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod compositor;
 #[cfg(test)]
@@ -33,8 +32,7 @@ mod secrets;
 // módulo entero.
 mod shortcuts;
 mod uninstall;
-// La regla pura de visibilidad (#314): decide, en píxeles físicos, si el
-// rectángulo de la ventana cabe en algún monitor. Sin SO, sin GDK y sin frames.
+// La regla pura de visibilidad (#314): píxeles físicos, sin SO, sin GDK.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod visibility;
 #[cfg(test)]
@@ -170,28 +168,16 @@ async fn cancel_widget_placement() {
     widget_placement::cancel();
 }
 
-/// La persona empezó a arrastrar la tira, o terminó de arrastrarla (#314).
-/// Mientras dura el arrastre el backend **no corrige nada**: quien arrastra manda.
-///
-/// `seq` es la secuencia con la que el frontend emitió el aviso. Este comando
-/// es asíncrono, así que una renovación ya en vuelo puede procesarse
-/// **después** del desarme: el backend descarta todo aviso con una secuencia
-/// más vieja que la última aplicada, y una renovación tardía no puede volver a
-/// armar la puerta que ya se desarmó.
+/// La persona empezó a arrastrar la tira, o terminó de arrastrarla (#314):
+/// mientras dura el arrastre el backend **no corrige nada**. El comando es
+/// asíncrono: el backend descarta los avisos con una secuencia vieja.
 #[tauri::command]
 async fn set_drag_active(active: bool, seq: u64) {
     widget_placement::set_dragging(active, seq);
 }
 
-/// La semilla de la secuencia del arrastre (#314, S16).
-///
-/// El contador del frontend se reinicia en cada carga del webview y el del
-/// backend no: sin esta semilla, el primer aviso del front tras una recarga
-/// sería más viejo que el último aplicado, el backend lo descartaría y la
-/// puerta nunca se armaría (la regla pelearía con la persona que arrastra).
-///
-/// La semilla no arma ni desarma la puerta: sólo dice por dónde seguir
-/// contando.
+/// La semilla de la secuencia del arrastre (#314, S16): el contador del frontend
+/// se reinicia con el webview y el del backend no.
 #[tauri::command]
 fn drag_session_seq() -> u64 {
     widget_placement::mint_drag_seq()
@@ -1986,23 +1972,17 @@ pub fn run() {
                         window.emit_to(WIDGET, FOCUS_EVENT, (window.label().to_string(), focused));
                 }
             }
-            // La ventana se movió (#314): es el gatillo de la regla de visibilidad
-            // (si quedó fuera de toda pantalla, se devuelve a una alcanzable).
-            // Sólo en Linux: allí están el compositor y el read-back.
+            // La ventana se movió (#314): sólo en Linux, donde están el compositor y el read-back.
             if let WindowEvent::Moved(position) = event {
-                // La posición del evento no se usa: la regla la lee del
-                // read-back de la ventana, que es la fuente de verdad (#314).
+                // La posición del evento no se usa: la regla la lee del read-back.
                 let _ = position;
                 #[cfg(target_os = "linux")]
                 {
-                    // La regla es de la tira y de su panel de detalle (#314):
-                    // las demás ventanas no se vigilan, no se leen y no se
-                    // corrigen.
-                    //
-                    // El movimiento se atiende **también durante el arrastre**:
-                    // la ventana se registra en la vigilancia (para que el
-                    // desarme la encuentre), pero no se corrige nada mientras
-                    // la persona arrastra.
+                    // La regla es de la tira y de su panel de detalle (#314): las
+                    // demás no se vigilan. El movimiento se atiende **también
+                    // durante el arrastre**: la ventana se registra en la
+                    // vigilancia (para que el desarme la encuentre), pero no se
+                    // corrige nada.
                     if widget_placement::rule_applies_to(window.label()) {
                         if let Some(moved) = window.app_handle().get_webview_window(window.label())
                         {
@@ -2012,8 +1992,7 @@ pub fn run() {
                 }
             }
             // La ventana se destruyó (#314, S18): su vigilancia se borra — no
-            // hay ventana a la que devolver a su pantalla, y la entrada no
-            // puede quedarse ahí para siempre.
+            // hay ventana a la que devolver a su pantalla.
             if let WindowEvent::Destroyed = event {
                 if widget_placement::rule_applies_to(window.label()) {
                     widget_placement::forget_window(window.label());
