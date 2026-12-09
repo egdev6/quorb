@@ -87,6 +87,7 @@ Límites conocidos (después de D15-D18, que cerraron los de la ronda anterior):
 - Un reintento que despierta con la puerta armada **no** se reprograma: la puerta armada no reprograma, pero el desarme y la caducidad del plazo sí lo hacen (son los dos disparadores garantizados). El resto de los casos («no supe») sí se reprograman (D17, D21).
 - Con observación del compositor pero **sin pantalla alcanzable**, no se mueve nada (S3): no hay destino. Sin observación, el destino es el monitor elegido (el respaldo).
 - La ventana se identifica en el compositor por **clase y tamaño exactos**: con escala ≠ 1 el camino del compositor puede no encontrar la ventana (queda sin medir).
+- Con un arrastre **del compositor**, el **config no se actualiza**: la persona movió la tira y el config sigue diciendo la pantalla anterior. La tira vuelve a la **pantalla dueña** (donde el compositor la soltó) y su **panel de detalle se queda en la del config**: la tira y su panel quedan en pantallas distintas hasta que PR2 lo reconcilie (el backend como único escritor de `dockMonitor`). Es el único hueco conocido que queda entre la persona y la app después de esta PR.
 
 ## Mecanismo (medido)
 
@@ -231,6 +232,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T38 | D18 | inline | hecho | `c4edc2e` — la regla es de la tira y de su panel de detalle (filtro por etiqueta en el handler del `Moved` y en el camino de la vigilancia).
 - T39 | S19-S22 | inline | hecho | `82a68a7` — «no supe» no cierra el episodio; la ventana del gesto también se vigila; la ventana oculta para el ciclo y el «no supe» tiene retroceso y tope; en el vacío el destino es el monitor elegido con desempate estable. Y los cuatro menores: el camino de la recuperación decide sólo en X11/XWayland, `Superseded` es cancelación, el detalle se recupera sin anclaje y una ventana destruida no vuelve a la vigilancia.
 - T40 | S19 | inline | pendiente | — — **alcance futuro**: la capacidad del compositor gana una suscripción a sus cambios (el socket de eventos de Hyprland) para que la recuperación no espere al retroceso. Es el trabajo de PR2 (T9: el backend vigila las pantallas y avisa por evento) y encaja en `compositor.rs`, junto a `window_owner()` (la pantalla dueña), que hoy está escrito pero sin uso en producción.
+- T41 | S14 | inline | pendiente | — — **PR2**: la reconciliación del config. Cuando la persona arrastra la tira con el compositor, el backend escribe `dockMonitor` (la pantalla dueña) → el config sigue a la realidad y el panel de detalle va con la tira. Es el punto 1 del owner («el config solo cambia cuando la persona arrastra o elige otra pantalla») y la pieza que hoy falta para que la tira y su panel no se separen.
 
 ## Riesgo
 
