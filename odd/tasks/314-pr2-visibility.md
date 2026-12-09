@@ -16,7 +16,7 @@
 - **S5** (owner, punto 5): «**Panel de detalle.** Si la recuperación se aplica también al detalle o solo a la tira.»
   - Respuesta: **entra**, con la **misma regla** y el mismo funnel (`detail_placement`), sin copia de la regla. El panel sale en la **pantalla de la tira**: es de la tira, así que no puede aparecer donde la persona no está mirando.
 - **S6** (owner, punto 6): «**Alcance de plataformas.** Linux (X11/XWayland y Wayland nativo); macOS fuera salvo evidencia.»
-  - Respuesta: X11/XWayland validado en vivo. Wayland nativo: sin read-back no hay posición real que leer → la regla **no decide y no mueve nada** (la colocación la tiene el compositor). Windows y macOS: el camino de #314 es de Linux (`#[cfg(target_os = "linux")]`), con un stub que no mueve nada. La auditoría de #180 no se toca.
+  - Respuesta: X11/XWayland validado en vivo. Wayland nativo: sin read-back no hay posición real que leer → la regla **no decide y no mueve nada** (la colocación la tiene el compositor); el camino de la recuperación tampoco decide ahí, porque `window.move_` no mueve la ventana en Wayland nativo (decidir ahí sería un rechazo sin fin). Windows y macOS: el camino de #314 es de Linux (`#[cfg(target_os = "linux")]`), con un stub que no mueve nada. La auditoría de #180 no se toca.
 - **S7** (contributor): la regla debe ser **una sola forma para todas las plataformas**: un proveedor de monitores y una regla, sin catálogo de comandos por compositor.
   - Aceptación: lo que cambia entre sistemas es **de dónde salen los números**, nunca la cuenta; `visibility.rs` no menciona SO, GDK ni frames.
 - **S8** (contributor): la recuperación aplica **también al panel de detalle** (el detalle tiene su propio ciclo de colocación y el mismo defecto).
@@ -44,7 +44,7 @@
   - Aceptación: al expirar el plazo, cada ventana vigilada programa su intento; la prueba lo comprueba por efecto (un intento programado), no leyendo el texto.
 - **S18** (owner, ronda 3, **recomendado**, no bloqueante): «**Reintentos sin tope:** rechazo → reintento a los 2 s → rechazo… indefinidamente mientras el gestor no conceda. No inunda el log, pero conviene un máximo por episodio o un retroceso creciente.» / «**Limpieza al cerrar la ventana:** `MoveWatch` guarda el handle y la entrada no se borra nunca. Quítala en `WindowEvent::Destroyed`.» / «**Pruebas por comportamiento:** `el_intento_consulta_la_puerta_antes_de_corregir` y las nuevas comprobaciones de `los_cables_de_la_regla_estan_puestos` leen el texto del código (`include_str!`). Mejor probar el efecto: con la puerta armada, `attempt_correction` no mueve nada.»
   - Aceptación: un máximo por episodio o un retroceso creciente; la entrada de la ventana vigilada se borra al destruirse la ventana; los cables se prueban por efecto y no por texto.
-  - Respuesta: el enfriamiento **crece** con los rechazos del episodio (2 s → 4 s → 8 s → 16 s → 30 s, con tope) y **no se abandona** el reintento: si el gestor concede más tarde, la ventana vuelve; el aviso sigue siendo uno por episodio. La ventana destruida se olvida (`WindowEvent::Destroyed` → `forget_window`), así que su entrada y su handle no quedan para siempre. La guarda del intento y el camino del movimiento se prueban **por efecto** (`puede_actuar` es una decisión de valores; el camino con datos planos deja un intento programado). Los cables que no se pueden observar sin una app de Tauri real (el handler del `Moved` y el registro en el `invoke_handler`) siguen siendo estructurales, y el test dice por qué.
+  - Respuesta: el enfriamiento **crece** con los rechazos del episodio (2 s → 4 s → 8 s → 16 s → 30 s, con tope) y **no se abandona** el reintento: si el gestor concede más tarde, la ventana vuelve; el aviso sigue siendo uno por episodio. La ventana destruida se olvida (`WindowEvent::Destroyed` → `forget_window`), así que su entrada y su handle no quedan para siempre. La guarda del intento y el camino del movimiento se prueban **por efecto** (`puede_actuar` es una decisión de valores; el camino con datos planos deja un intento programado). Los cables que no se pueden observar sin una app de Tauri real (el handler del `Moved` y el registro en el `invoke_handler`) siguen siendo estructurales, y el test dice por qué; **otros cables se comprueban todavía leyendo el texto** (el `place` de la tira y del detalle, el `schedule_retry`, el `attempt_correction` y el `recover_after_move`): son observables por efecto, pero pasarlos a efecto es trabajo pendiente.
 - **S19** (owner, punto 1 de los cambios del 2026-12-04): «**No reescribir la elección de la persona en el config.**… La regla corrige **la posición de la ventana en tiempo de ejecución**; el config solo cambia cuando la persona arrastra o elige otra pantalla.»
   - Aceptación: la recuperación devuelve la ventana a la **pantalla dueña** (la que contiene la posición observada), no al monitor del config; el config queda sólo como respaldo cuando no hay observación del compositor.
 - **S20** (owner, punto 2 de los cambios del 2026-12-04): «…la regla tiene que asumir corrimiento 0 y comportarse como hoy, y eso debe tener su prueba.»
@@ -75,12 +75,16 @@
 - **D16**: una lectura fallida («no pude leer») **no dice nada**: se conserva la observación anterior. Un `None` no es «está en el vacío» (una ventana fuera de pantalla sigue siendo visible para el gestor y se lee bien).
 - **D17**: el intento **se reprograma solo** cuando no puede actuar (al final del enfriamiento, a los 400 ms si la ventana se mueve, a los 2 s si no se pudo leer); si hay un intento más reciente, ése manda. Y una lectura fallida **no** cierra el episodio: lo reprograma.
 - **D18**: la regla es de la **tira y de su panel de detalle**: las demás ventanas no se leen, no se vigilan y no se corrigen (Ajustes es una ventana normal, y el ciclo de corrección fija el tamaño).
+- **D19**: «no lo puedo decidir» **no** es «está donde debe»: si el compositor no lista nuestra ventana (lo que pasa durante un arrastre del compositor), el episodio queda abierto y el intento se reprograma. No se cae al marco del sistema como respaldo: durante un arrastre el corrimiento no es 0.
+- **D20**: una ventana movida **sólo durante el gesto** se registra en la vigilancia (sin anotar la posición): el desarme y la caducidad del plazo la encuentran.
+- **D21**: el reintento por «no supe»: si la ventana **no está visible** el ciclo **para** (una ventana oculta no está fuera de pantalla; al volver a estar visible, el recálculo lo pide la colocación); si está visible pero no se pudo decidir, se reintenta con el retroceso creciente y con un **tope por episodio** (6 intentos). Ese tope es de la cadena de «no supe»: la de rechazos no se abandona, y los dos contadores son independientes.
+- **D22**: en el **vacío**, el destino es el monitor elegido si es alcanzable y, si no, el de más solape con un desempate estable por nombre: el destino no puede depender del orden de la lista del compositor (que es el orden crudo del proveedor).
 
 Límites conocidos (después de D15-D18, que cerraron los de la ronda anterior):
 
 - Un rechazo **no** se abandona: el enfriamiento crece con los rechazos del episodio (2 s → 4 s → 8 s → 16 s → 30 s, con tope) y el reintento sigue programado. El aviso sigue siendo una vez por episodio (no hace ruido).
 - La caducidad del TTL **sí** programa el reintento de las ventanas vigiladas (S17).
-- Un reintento que despierta con la puerta armada **se reprograma** (D17): la cadena no depende de un evento externo.
+- Un reintento que despierta con la puerta armada **no** se reprograma: la puerta armada no reprograma, pero el desarme y la caducidad del plazo sí lo hacen (son los dos disparadores garantizados). El resto de los casos («no supe») sí se reprograman (D17, D21).
 - Con observación del compositor pero **sin pantalla alcanzable**, no se mueve nada (S3): no hay destino. Sin observación, el destino es el monitor elegido (el respaldo).
 - La ventana se identifica en el compositor por **clase y tamaño exactos**: con escala ≠ 1 el camino del compositor puede no encontrar la ventana (queda sin medir).
 
@@ -155,7 +159,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 ## La capacidad del compositor
 
 - Una **capacidad**, no un catálogo: `trait CompositorFrame { monitors(); window_position(class, w, h) }`.
-- Implementación de referencia **Hyprland**: `hyprctl monitors -j` (name, x, y, width, height, scale) y `hyprctl clients -j` (class, at[], size[], monitor, xwayland).
+- Implementación de referencia **Hyprland**: `hyprctl monitors -j` (name, x, y, width, height) y `hyprctl clients -j` (class, at[], size[]). La **escala no se deserializa**: con escala ≠ 1 la ventana puede no identificarse en la lista de clientes (queda sin medir).
 - Nuestra ventana se identifica por **clase + tamaño**; si hay varias con la misma clase y tamaño → `None` (**no se adivina**).
 - `Unavailable` es la **degradación**: donde no hay compositor, la regla decide en el marco del sistema, como antes.
 - La elección es **por capacidad** (que un compositor conteste el marco del usuario), no por nombre de compositor.
@@ -184,7 +188,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 
 - PR1 es **una** unidad de trabajo: los commits `e3ccba4` (la regla pura), `4284f4b` (aplicarla en los dos funnels y en el movimiento), `459283f` (este documento), `08b1211` (la puerta que caduca y la corrección que no pelea con quien mueve la ventana), `be5d563` (el documento y el inventario tras el re-corte), `f69506c` (los caminos de fallo de la puerta y del reintento) y `114e439` (las decisiones de la segunda ronda y el inventario regenerado), más el inventario regenerado tras el rebase, `a0890ef` (la semilla de la secuencia, S16), `e1f3563` (la caducidad programa el reintento y el enfriamiento crece), `632c4f8` (los cables probados por efecto) y `c4edc2e` (la recuperación va a la pantalla dueña y el intento se reprograma solo).
 - **Rebase sobre `upstream/main`** (`6912080`, la migración a `@egdev/ui` 0.30.0): la rama estaba **121 commits atrás** y la PR quedó en `CONFLICTING`. El conflicto real era `docs/i18n-inventory.md` (se regenera con el script); `src/Widget.tsx` y `src/lib/auto-hide.test.ts` se auto-fusionaron porque nuestro cambio es lógica de la puerta y los del DS son selectores y props. **Upstream no tocó el Rust de esta PR** (`visibility.rs`, `compositor.rs`, `widget_placement.rs`, `detail_placement.rs`, `lib.rs`): no hubo conflicto ahí.
-- Su diff contra `upstream/main`, medido en `9f71916`, es **+4731/−26**: producción +1948, tests +2427, docs +356.
+- Su diff contra `upstream/main`, medido en `cc41cee`, es **+5478/−26**: producción +2379, tests +2708, docs +391.
 - Pasa a propósito de la referencia de ~400 líneas del mantenedor: pidió que PR1 aplicara la regla en los funnels de Linux de la tira **y** del panel de detalle **y** en `WindowEvent::Moved`, y con `WindowEvent::Moved` la puerta de arrastre es obligatoria (sin ella el backend mueve la ventana mientras la persona arrastra).
 - Fuera de Linux no cambia ningún comportamiento, y el cambio del front es sólo lógica (una llamada nueva, `setDragActive`): sin markup, sin estilos y sin componentes del sistema de diseño.
 
@@ -215,7 +219,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T23 | S14 | inline | pendiente | — — el backend como único escritor de `dockMonitor`: el frontend propone, el backend decide y escribe.
 - T25 | S1-S13 | inline | hecho | — — el corte en tres unidades encadenadas: la regla pura, el backend como autoridad y la reacción del frontend.
 - T27 | S1-S13 | inline | hecho | — — la verificación de cada unidad por separado.
-- T29 | S1-S13 | inline | hecho | `2821e85` — rebase sobre `upstream/main` (121 commits): conflictos resueltos, checks verdes (`cargo test --locked --lib` 815, `npm test` 392, `npx biome ci`, inventario i18n, `cargo fmt --check`).
+- T29 | S1-S13 | inline | hecho | `2821e85` — rebase sobre `upstream/main` (121 commits): conflictos resueltos, checks verdes (`cargo test --locked --lib`, `npm test` 392, `npx biome ci`, inventario i18n, `cargo fmt --check`).
 - T30 | S15 | inline | hecho | **sin commitear** — la instrumentación para la grabación: `move_window_to` devuelve si la colocación quedó aplicada y `recover_after_move` informa de dónde estaba, a dónde quedó y en qué pantalla. Vive en el working tree, **no en el merge**: sirve para producir la evidencia de S15 y después se descarta.
 - T31 | S16 | inline | hecho | `a0890ef` — el backend mintea la semilla (`max(ahora, secuencia + 1)`) y el front la pide al montar: su número sólo crece dentro y entre recargas del webview; la red del reloj cubre un pedido fallido.
 - T32 | S17 | inline | hecho | `e1f3563` — al vencer el plazo de la puerta, `dragging()` programa el reintento de las ventanas vigiladas (fuera del lock); como el plazo queda en `None`, sólo la primera consulta que descubre la caducidad lo programa.
@@ -224,7 +228,9 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T35 | S19 | inline | hecho | `c4edc2e` — la recuperación va a la pantalla dueña; el monitor del config queda sólo como respaldo.
 - T36 | S21 | inline | hecho | `c4edc2e` — una lectura fallida no toca la vigilancia.
 - T37 | S22 | inline | hecho | `c4edc2e` — el intento se reprograma solo; una lectura fallida no cierra el episodio.
-- T38 | S18 | inline | hecho | `c4edc2e` — la regla es de la tira y de su panel de detalle (filtro por etiqueta en el handler del `Moved` y en el camino de la vigilancia).
+- T38 | D18 | inline | hecho | `c4edc2e` — la regla es de la tira y de su panel de detalle (filtro por etiqueta en el handler del `Moved` y en el camino de la vigilancia).
+- T39 | S19-S22 | inline | hecho | `82a68a7` — «no supe» no cierra el episodio; la ventana del gesto también se vigila; la ventana oculta para el ciclo y el «no supe» tiene retroceso y tope; en el vacío el destino es el monitor elegido con desempate estable. Y los cuatro menores: el camino de la recuperación decide sólo en X11/XWayland, `Superseded` es cancelación, el detalle se recupera sin anclaje y una ventana destruida no vuelve a la vigilancia.
+- T40 | S19 | inline | pendiente | — — **alcance futuro**: la capacidad del compositor gana una suscripción a sus cambios (el socket de eventos de Hyprland) para que la recuperación no espere al retroceso. Es el trabajo de PR2 (T9: el backend vigila las pantallas y avisa por evento) y encaja en `compositor.rs`, junto a `window_owner()` (la pantalla dueña), que hoy está escrito pero sin uso en producción.
 
 ## Riesgo
 
