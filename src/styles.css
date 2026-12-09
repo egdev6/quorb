@@ -190,6 +190,7 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
 .logo__svg svg { display: block; width: 100%; height: auto; max-height: 100%; }
 .logo__art[data-id='nan'] .logo__svg { width: 80%; }
 .logo__art:has(.logo__tag) .logo__svg { width: 50%; }
+/* Pesos tomados de tokens de otros recipes (--text-label-eyebrow--font-weight = 700, --text-display-stat--font-weight = 800): dan el valor correcto, pero atan el logo a la semántica de esos recipes; no hay token de peso suelto. */
 .logo__tag { margin-top: 1px; color: var(--pink); font-family: var(--font-display); font-weight: var(--text-label-eyebrow--font-weight); font-size: max(5px, calc(6px * var(--k, 1))); letter-spacing: 0.14em; line-height: 1; }
 .card__logo .logo__tag { display: none; }
 .card__logo .logo__art .logo__svg { width: 62%; }

@@ -86,25 +86,27 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
   {
     file: 'src/styles.css',
     pattern: 'font-size: 10px',
-    issue: 'quorb#386',
-    reason: 'No --text-* token at 10px; the card logo scales with the panel factor --k, so a fixed token would not track it.',
+    issue: 'egdev6/egdev-design-system#752',
+    reason:
+      'Fixed 10px monogram in the detail card (the container scales with --k, the text does not); the smallest --text-* token is 12.8px. Remove when the DS ships a smaller text token.',
   },
   {
     file: 'src/styles.css',
     pattern: 'font-size: 10px',
-    issue: 'quorb#386',
-    reason: 'No --text-* token at 10px; the settings provider-tab logo has no matching token size.',
+    issue: 'egdev6/egdev-design-system#752',
+    reason: 'Fixed 10px monogram in the settings provider tab; the smallest --text-* token is 12.8px. Remove when the DS ships a smaller text token.',
   },
   {
     file: 'src/styles.css',
     pattern: 'font-size: 8px',
-    issue: 'quorb#386',
-    reason: 'No --text-* token at 8px; the card three-letter monogram scales with the panel factor --k.',
+    issue: 'egdev6/egdev-design-system#752',
+    reason: 'Fixed 8px three-letter monogram in the detail card; the smallest --text-* token is 12.8px. Remove when the DS ships a smaller text token.',
   },
   {
     file: 'src/styles.css',
     pattern: 'font-size: 8px',
-    issue: 'quorb#386',
-    reason: 'No --text-* token at 8px; the settings provider-tab three-letter monogram has no matching token size.',
+    issue: 'egdev6/egdev-design-system#752',
+    reason:
+      'Fixed 8px three-letter monogram in the settings provider tab; the smallest --text-* token is 12.8px. Remove when the DS ships a smaller text token.',
   },
 ];
