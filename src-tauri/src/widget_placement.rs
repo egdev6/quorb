@@ -425,6 +425,11 @@ pub(crate) async fn visible_bounds_chosen(
         return None;
     }
     let inputs = rule_inputs(window).await?;
+    // Y se vuelve a mirar después de leer: la lectura tarda (el compositor va
+    // con límite) y la persona puede agarrar la tira mientras tanto.
+    if dragging() {
+        return None;
+    }
     decide_visible_bounds(
         requested,
         &inputs.system,
@@ -524,6 +529,12 @@ pub(crate) async fn recover_after_move(
         // Sin los números de la regla no hay nada que decidir: la lectura falló.
         return Recovery::Unknown;
     };
+    // La puerta se vuelve a mirar tras la lectura: si la persona agarró la
+    // tira mientras tanto, no se corrige a mitad de un arrastre. `Unknown` y
+    // no `InPlace`: el episodio sigue como estaba (cerrarlo lo dejaría mudo).
+    if dragging() {
+        return Recovery::Unknown;
+    }
     // El monitor preferido de este camino es el del **config**: el respaldo.
     let chosen = dock_monitor(window);
     let Some(current) = inputs.current else {

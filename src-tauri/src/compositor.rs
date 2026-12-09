@@ -120,7 +120,7 @@ pub(crate) async fn observe(window_size: Option<(u32, u32)>) -> Observation {
     })
 }
 
-mod hyprland {
+pub(crate) mod hyprland {
     use super::{CompositorFrame, Monitor, Rect};
     use serde::Deserialize;
 
@@ -142,15 +142,19 @@ mod hyprland {
 
     pub struct Hyprland {
         monitors: Vec<Monitor>,
+        clients: Vec<ClientJson>,
     }
 
     fn run(args: &[&str]) -> Option<String> {
         super::run_bounded("hyprctl", args, super::HYPRCTL_TIMEOUT)
     }
 
-    fn monitors() -> Option<Vec<Monitor>> {
-        let raw = run(&["monitors", "-j"])?;
-        let list: Vec<MonitorJson> = serde_json::from_str(&raw).ok()?;
+    /// El marco existe sólo si **las dos** consultas responden (#314, S23): a
+    /// medias es «sin compositor», no «el compositor no lista nuestra ventana».
+    pub(crate) fn from_outputs(monitors: Option<&str>, clients: Option<&str>) -> Option<Hyprland> {
+        let raw_monitors = monitors?;
+        let raw_clients = clients?;
+        let list: Vec<MonitorJson> = serde_json::from_str(raw_monitors).ok()?;
         let monitors: Vec<Monitor> = list
             .into_iter()
             .map(|m| Monitor {
@@ -159,14 +163,16 @@ mod hyprland {
             })
             .collect();
         if monitors.is_empty() {
-            None
-        } else {
-            Some(monitors)
+            return None;
         }
+        let clients: Vec<ClientJson> = serde_json::from_str(raw_clients).ok()?;
+        Some(Hyprland { monitors, clients })
     }
 
     pub fn available() -> Option<Hyprland> {
-        monitors().map(|monitors| Hyprland { monitors })
+        let monitors = run(&["monitors", "-j"]);
+        let clients = run(&["clients", "-j"]);
+        from_outputs(monitors.as_deref(), clients.as_deref())
     }
 
     impl CompositorFrame for Hyprland {
@@ -175,9 +181,7 @@ mod hyprland {
         }
 
         fn window_position(&self, class: &str, width: u32, height: u32) -> Option<(i32, i32)> {
-            let raw = run(&["clients", "-j"])?;
-            let clients: Vec<ClientJson> = serde_json::from_str(&raw).ok()?;
-            let mut found = clients.iter().filter(|c| {
+            let mut found = self.clients.iter().filter(|c| {
                 c.class == class && c.size.0 as u32 == width && c.size.1 as u32 == height
             });
             let Some(first) = found.next() else {

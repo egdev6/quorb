@@ -1675,26 +1675,26 @@ fn the_rule_only_corrects_the_move_when_nobody_drags() {
 
 // ───── los cables de la regla (#314) ─────
 
-/// El bloque que abre a partir de `desde`: del texto hasta la llave que lo
+/// El bloque que abre a partir de `from`: del texto hasta la llave que lo
 /// cierra.
 #[cfg(target_os = "linux")]
-fn block_that_opens(source: &str, desde: usize) -> &str {
-    let resto = &source[desde..];
-    let inicio = resto.find('{').expect("el bloque abre");
-    let mut nivel = 0i32;
-    for (i, c) in resto[inicio..].char_indices() {
+fn block_that_opens(source: &str, from: usize) -> &str {
+    let tail = &source[from..];
+    let brace = tail.find('{').expect("el bloque abre");
+    let mut depth = 0i32;
+    for (i, c) in tail[brace..].char_indices() {
         match c {
-            '{' => nivel += 1,
+            '{' => depth += 1,
             '}' => {
-                nivel -= 1;
-                if nivel == 0 {
-                    return &resto[..inicio + i + 1];
+                depth -= 1;
+                if depth == 0 {
+                    return &tail[..brace + i + 1];
                 }
             }
             _ => {}
         }
     }
-    resto
+    tail
 }
 
 /// Estructural a propósito: el `Moved` y el `invoke_handler` son **cables**, no
@@ -1732,12 +1732,12 @@ fn the_rule_wires_are_connected() {
     let handler = source
         .find("invoke_handler(tauri::generate_handler![")
         .expect("el manejador de comandos existe");
-    let fin = source[handler..]
+    let end = source[handler..]
         .find(']')
         .expect("la lista de comandos cierra");
-    let lista = &source[handler..=handler + fin];
+    let commands = &source[handler..=handler + end];
     assert!(
-        lista.contains("set_drag_active"),
+        commands.contains("set_drag_active"),
         "el comando está registrado en el `invoke_handler`"
     );
 
@@ -1753,7 +1753,7 @@ fn the_rule_wires_are_connected() {
         "el comando devuelve la semilla que mintea el backend: {body}"
     );
     assert!(
-        lista.contains("drag_session_seq"),
+        commands.contains("drag_session_seq"),
         "el comando de la semilla está registrado en el `invoke_handler`"
     );
 
@@ -1830,6 +1830,30 @@ fn the_rule_wires_are_connected() {
     assert!(
         block.contains("decide_after_move("),
         "la recuperación decide con la regla: {block}"
+    );
+    // La puerta se vuelve a mirar **después** de leer: la lectura tarda (el
+    // compositor va con límite) y la persona puede agarrar la tira mientras
+    // tanto. Sin ventana nativa no se puede observar por efecto, así que el
+    // cable queda estructural.
+    let read = block.find("rule_inputs(").expect("la recuperación lee");
+    let gate = block
+        .rfind("dragging()")
+        .expect("la recuperación mira la puerta");
+    assert!(
+        gate > read,
+        "la recuperación vuelve a mirar la puerta después de leer: {block}"
+    );
+    let chosen = placement
+        .find("pub(crate) async fn visible_bounds_chosen(")
+        .expect("el camino de la colocación existe");
+    let block = block_that_opens(placement, chosen);
+    let read = block.find("rule_inputs(").expect("la colocación lee");
+    let gate = block
+        .rfind("dragging()")
+        .expect("la colocación mira la puerta");
+    assert!(
+        gate > read,
+        "la colocación vuelve a mirar la puerta después de leer: {block}"
     );
 
     // (E) Y en el del detalle: la misma regla, sin copia, y con la pantalla
@@ -2696,6 +2720,10 @@ fn a_refusal_warns_once_per_episode_and_schedules_nothing() {
 #[test]
 fn the_expired_gate_schedules_nothing() {
     let _guard = GateGuard::take();
+    // Una ventana vigilada: sin ella, la caducidad no tenía a quién reintentar
+    // y la prueba no probaría nada.
+    record_move("widget");
+    clear_retries();
     // El plazo vence (el seam permite armar con un plazo vencido).
     arm_drag_until(std::time::Instant::now() - std::time::Duration::from_secs(1));
     assert!(!dragging(), "la puerta vencida no está armada");
@@ -2712,6 +2740,84 @@ fn the_expired_gate_schedules_nothing() {
         scheduled_retries().is_empty(),
         "una puerta vencida no programa nada: {:?}",
         scheduled_retries()
+    );
+}
+
+/// Un desarme que llega tarde (la puerta ya venció) programa el intento de
+/// la ventana vigilada: el desarme es lo que reabre la corrección (#314).
+#[cfg(target_os = "linux")]
+#[test]
+fn a_late_disarm_schedules_the_watched_window() {
+    let _guard = GateGuard::take();
+    record_move("widget");
+    clear_retries();
+    // La puerta venció antes del desarme.
+    arm_drag_until(std::time::Instant::now() - std::time::Duration::from_secs(1));
+
+    // El desarme llega con una secuencia nueva: aplica.
+    set_dragging(false, 1);
+
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_STILL_FOR)],
+        "el desarme programa el intento de la ventana vigilada"
+    );
+}
+
+/// Una ventana destruida no vuelve a la vigilancia: ni se programa nada ni su
+/// intento puede actuar (#314, S18).
+#[cfg(target_os = "linux")]
+#[test]
+fn a_destroyed_window_is_not_watched_again() {
+    let _guard = GateGuard::take();
+    record_move("widget");
+    let attempt = reserve_attempt("widget");
+    forget_window("widget");
+    clear_retries();
+
+    // La ventana vuelve a moverse: no hay a quién devolverla.
+    record_move("widget");
+
+    assert!(
+        scheduled_retries().is_empty(),
+        "la ventana destruida no programa nada: {:?}",
+        scheduled_retries()
+    );
+    assert!(
+        !may_act("widget", attempt, false),
+        "el intento de la ventana destruida no puede actuar"
+    );
+}
+
+/// Un aviso viejo no desarma la puerta: sólo uno más nuevo lo hace, y el
+/// desarme programa el intento de la ventana vigilada (#314, D14).
+#[cfg(target_os = "linux")]
+#[test]
+fn a_stale_disarm_does_not_disarm_the_gate() {
+    let _guard = GateGuard::take();
+    // La puerta se arma.
+    set_dragging(true, 5);
+    assert!(dragging(), "la puerta está armada");
+
+    // Con la puerta armada, el movimiento no programa nada.
+    record_move("detail");
+    assert!(
+        scheduled_retries().is_empty(),
+        "con la puerta armada no se programa nada: {:?}",
+        scheduled_retries()
+    );
+
+    // Un aviso viejo se descarta: la puerta sigue armada.
+    set_dragging(false, 4);
+    assert!(dragging(), "un aviso viejo no desarma la puerta");
+
+    // Uno nuevo sí lo hace: y el desarme programa un intento.
+    set_dragging(false, 6);
+    assert!(!dragging(), "la puerta está desarmada");
+    assert_eq!(
+        scheduled_retries(),
+        vec![("detail".to_string(), MOVE_STILL_FOR)],
+        "el desarme programa exactamente un intento"
     );
 }
 
