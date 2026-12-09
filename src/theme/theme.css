@@ -32,8 +32,10 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
   padding: calc(8px * var(--k)) calc(10px * var(--k));
   border-radius: 9999px;
   overflow: hidden;
-  /* --panel-alpha = «Opacidad» de Ajustes */
-  background: rgb(35 36 40 / var(--panel-alpha));
+  /* --panel-alpha = «Opacidad» de Ajustes (0.3–1). Relleno a alfa de la app desde el
+     token opaco de nivel 2 (docs/MATERIAL.md · App-controlled surface opacity): solo
+     cambia el relleno; borde, elevación y blur se conservan. */
+  background-color: color-mix(in srgb, var(--color-surface-2) calc(var(--panel-alpha) * 100%), transparent);
   border: 1px solid var(--color-border-hairline-strong);
   box-shadow: var(--shadow-edge-strong);
   -webkit-backdrop-filter: blur(6px) saturate(150%);
@@ -45,9 +47,60 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
 .strip__grip { color: var(--color-fg-muted); border-radius: var(--radius-full); }
 .strip__grip:hover { color: var(--color-fg-secondary); background: var(--color-alpha-white-07); }
 
-.strip .icon-btn { border-radius: var(--radius-full); color: var(--color-fg-muted); }
-.strip .icon-btn:hover { color: var(--color-fg-default); background: var(--color-action-primary-bg-default); }
-.strip .icon-btn:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.strip [data-strip-tool] { flex: none; }
+
+/* Asa de asomar: markup propio dentro del `Pressable` (DS046). */
+.q-peek {
+  display: grid; place-items: center; box-sizing: border-box; overflow: hidden;
+  width: 48px; height: 24px; min-width: 48px; min-height: 24px;
+  border: 1px solid var(--color-border-hairline-strong); color: var(--ring-1);
+  background-color: color-mix(in srgb, var(--color-surface-2) calc(var(--panel-alpha) * 100%), transparent);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.dock[data-edge='bottom'] .q-peek { border-bottom: 0; border-radius: 24px 24px 0 0; }
+.dock[data-edge='top'] .q-peek { border-top: 0; border-radius: 0 0 24px 24px; }
+.dock[data-edge='left'] .q-peek { width: 24px; height: 48px; min-width: 24px; min-height: 48px; border-left: 0; border-radius: 0 24px 24px 0; }
+.dock[data-edge='right'] .q-peek { width: 24px; height: 48px; min-width: 24px; min-height: 48px; border-right: 0; border-radius: 24px 0 0 24px; }
+.dock [data-peek]:focus-visible .q-peek { outline: 2px solid var(--ring-1); outline-offset: -3px; }
+.q-peek svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; rotate: var(--peek-angle); animation: peek-breathe 1800ms ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .q-peek svg { animation: none; }
+}
+
+/* Herramientas de la tira (#326): el `IconButton` es del DS; el punto de «hay
+   versión nueva» y el giro del icono son markup propio, hermanos del botón.
+   El punto conserva la señal del indicador original (top-right, 5px, acento). */
+.q-strip-tool { position: relative; display: grid; place-items: center; flex: none; }
+.q-strip-tool__dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 1;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-full);
+  background: var(--ring-1, var(--red));
+  box-shadow: 0 0 6px var(--ring-1, var(--red));
+  pointer-events: none;
+  animation: q-strip-tool-pulse 1.8s ease-in-out infinite;
+}
+/* El `IconButton` clona nuestro span como su `.eg-icon`: el svg de dentro lo
+   mide Quorb, porque el DS ya no alcanza al elemento envuelto. */
+.q-strip-tool__icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.q-strip-tool__icon[data-spin] { animation: spin 0.9s linear infinite; }
+@keyframes q-strip-tool-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .q-strip-tool__dot, .q-strip-tool__icon[data-spin] { animation: none; }
+}
 
 /* ───────── 3 · panel de detalle (ModuleCard --glass) ───────── */
 /* El panel se escala entero con `zoom` (ver DetailPanel): dentro todo va a tamaño de DS. */
@@ -61,7 +114,7 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
   gap: 16px;
   overflow: hidden;
   font-size: 14px;
-  background: rgb(35 36 40 / var(--panel-alpha));
+  background-color: color-mix(in srgb, var(--color-surface-2) calc(var(--panel-alpha) * 100%), transparent);
   -webkit-backdrop-filter: blur(6px) saturate(150%);
   backdrop-filter: blur(6px) saturate(150%);
   /* La ventana termina en el panel: la elevación exterior oscurece sus esquinas transparentes. */
@@ -216,6 +269,8 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 
 .q-section h2 { margin: 0; font: 800 20px/1.1 var(--font-display); text-transform: uppercase; color: var(--color-fg-default); }
 .q-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 24px; align-items: start; }
+/* Apariencia: «Anillos» ocupa dos filas para que «Tira» e «Idioma» se apilen a su derecha. */
+.q-grid-2--lead > .q-section:first-child { grid-row: span 2; }
 .q-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; }
 
 /* fila con interruptor: texto a la izquierda, switch a la derecha */
@@ -245,35 +300,11 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 }
 .q-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Los inputs de Ajustes toman el aspecto de Field del DS sin repetir la clase en cada uno. */
-.eg-field :is(input[type='text'], input[type='number'], input[type='email'], input[type='password'], input:not([type]), select) {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  padding: 10px var(--space-3);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-control);
-  background: var(--color-surface-0);
-  box-shadow: var(--shadow-well);
-  font: 500 15px/1.4 var(--font-sans);
-  color: var(--color-fg-default);
-  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-base) var(--ease-out);
-}
-.eg-field select:not([multiple]) {
-  appearance: none;
-  padding-right: 40px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23CCCCCC' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-}
-.eg-field :is(input, select):hover { border-color: var(--color-fg-muted); }
-.eg-field :is(input, select):focus { outline: none; border-color: var(--color-border-brand-strong); box-shadow: var(--shadow-well), var(--shadow-ring-brand); }
-.eg-field input[readonly] { color: var(--color-fg-secondary); }
 .eg-field code, .q-section code { font-family: var(--font-mono); font-size: 0.9em; color: var(--color-primitive-red-200); }
 .eg-field__hint a, .q-note a { color: var(--color-fg-brand-hover); }
 .q-inline { display: flex; align-items: flex-end; gap: 8px; }
 .q-inline > :first-child { flex: 1; min-width: 0; }
-.q-inline > .eg-btn { flex: none; min-height: 44px; }
+.q-inline > .eg-btn { flex: none; }
 .q-note { margin: 0; color: var(--color-fg-secondary); font-size: 14px; line-height: 1.5; }
 .q-link { padding: 0; border: 0; background: none; color: var(--color-fg-brand-hover); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
 .q-details summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; cursor: pointer; color: var(--color-fg-secondary); font-weight: 600; }
@@ -328,6 +359,7 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
   .q-settings__content { padding: 20px 18px; }
   .q-foot { padding: 12px 18px; }
   .q-grid-2 { grid-template-columns: 1fr; }
+  .q-grid-2--lead > .q-section:first-child { grid-row: auto; }
 }
 
 /* ───────── 6 · panel lateral de configuración del proveedor ───────── */
@@ -517,3 +549,14 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 .q-preview-logo .logo__svg svg, .q-orb-logo .logo__svg svg { height: 100%; }
 .q-preview-logo .logo__art:has(.logo__tag) .logo__svg, .q-orb-logo .logo__art:has(.logo__tag) .logo__svg { height: 72%; }
 .q-preview-logo .logo__mono, .q-orb-logo .logo__mono { font-size: calc(var(--q-logo-size) * 0.26); }
+
+/* ───────── relleno del DS a alfa de la app: estados de accesibilidad ─────────
+   docs/MATERIAL.md · App-controlled surface opacity: nivel 2 sólido cuando el
+   usuario pide menos transparencia y en colores forzados. Cada bloque repite los
+   selectores y se emite después, así empata en especificidad y gana por orden. */
+@media (prefers-reduced-transparency: reduce) {
+  .strip, .q-peek, .q-panel { background-color: var(--color-surface-2); }
+}
+@media (forced-colors: active) {
+  .strip, .q-peek, .q-panel { background-color: var(--color-surface-2); }
+}
