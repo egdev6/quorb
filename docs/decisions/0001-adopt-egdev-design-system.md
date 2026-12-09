@@ -61,6 +61,6 @@ Use `npm run ui:screenshots` to rebuild the production UI and capture the same f
 | `detail` | 330 × 260, the Rust builder size; the open card fits this height with history expanded |
 | `overlay` | 1920 × 1080, the full fixture monitor; confetti paused after 22 frames |
 | `locale` | 420 × 240, the bilingual first-run picker before a choice |
-| `settings-{providers,look,alerts,shortcuts,updates}` | 1040 × 920, the native width and height cap, with an approximation of the native 85% zoom |
+| `settings-{providers,look,alerts,shortcuts,updates}` | 1040 × 920, the native width and height cap, at scale 1 (the native 85% zoom was retired in #390) |
 
 For the migration issues ([#326](https://github.com/egdev6/quorb/issues/326)–[#328](https://github.com/egdev6/quorb/issues/328) and [#333](https://github.com/egdev6/quorb/issues/333)–[#338](https://github.com/egdev6/quorb/issues/338)), attach the relevant before/after PNGs in both languages using the same capture environment. Follow [the local setup in CONTRIBUTING](../../CONTRIBUTING.md#design-system). These artifacts compare frontend styling; they do not verify native window chrome, compositor behavior or real provider integrations.

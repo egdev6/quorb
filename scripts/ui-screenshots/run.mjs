@@ -11,9 +11,6 @@ const dist = new URL('../../dist/', import.meta.url);
 const output = new URL('../../screenshots/', import.meta.url);
 const packageFile = new URL('../../package.json', import.meta.url);
 const freezeCss = '*{animation:none!important;transition:none!important} *::before,*::after{animation:none!important;transition:none!important}';
-// CSS zoom models the native Settings WebView's 85% zoom. Unlike WebView zoom,
-// it shrinks the shell's 100vh too, so compensate at the React root child.
-const settingsZoomCss = 'html[data-window="settings"]{zoom:0.85} html[data-window="settings"] #root > :first-child{height:calc(100vh / 0.85)}';
 // Choose the primary desktop UI consistently even when the runner is on Linux.
 const userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36';
 const errorText = (error) => (error instanceof Error ? error.message : String(error));
@@ -141,7 +138,7 @@ async function capture(browser, url, locale, view, version) {
     let renderError;
     try {
       await page.goto(url, { waitUntil: 'domcontentloaded' });
-      await page.addStyleTag({ content: view.panel ? `${freezeCss} ${settingsZoomCss}` : freezeCss });
+      await page.addStyleTag({ content: freezeCss });
       await prepareView(page, view, labels, data);
       await settle(page);
       png = await page.screenshot({ type: 'png', omitBackground: true, animations: 'disabled', caret: 'hide' });
