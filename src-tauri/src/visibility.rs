@@ -132,9 +132,9 @@ pub fn contain(requested: &Rect, monitors: &[Monitor], anchor: Option<Anchor>) -
 /// el sistema lo llamen igual (medido: sí). Si no coincidieran, el elegido se
 /// trataría como no disponible y se caería al respaldo: seguro por diseño, pero
 /// con la intención perdida.
-pub fn monitor_elegido<'a>(nombre: Option<&str>, monitores: &'a [Monitor]) -> Option<&'a Monitor> {
-    let nombre = nombre?;
-    monitores.iter().find(|m| m.name.as_deref() == Some(nombre))
+pub fn chosen_monitor<'a>(name: Option<&str>, monitors: &'a [Monitor]) -> Option<&'a Monitor> {
+    let name = name?;
+    monitors.iter().find(|m| m.name.as_deref() == Some(name))
 }
 
 /// La regla, contra el monitor que la persona eligió (#314, S3).
@@ -142,13 +142,13 @@ pub fn monitor_elegido<'a>(nombre: Option<&str>, monitores: &'a [Monitor]) -> Op
 /// El monitor elegido es **el destino**: si la ventana no cabe en él, se
 /// recorta para caber **dentro de él**: no salta a otra pantalla. Sólo si no
 /// está disponible la decisión es la de siempre.
-pub fn contain_elegido(
+pub fn contain_in_chosen_monitor(
     requested: &Rect,
     monitors: &[Monitor],
     anchor: Option<Anchor>,
-    elegido: Option<&str>,
+    chosen: Option<&str>,
 ) -> Verdict {
-    match monitor_elegido(elegido, monitors) {
+    match chosen_monitor(chosen, monitors) {
         Some(monitor) => contain(requested, std::slice::from_ref(monitor), anchor),
         None => contain(requested, monitors, anchor),
     }

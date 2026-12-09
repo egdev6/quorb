@@ -177,7 +177,7 @@ pub(crate) fn set_dragging(active: bool, seq: u64) {
 /// Es la escala de la semilla: un número que ningún contador de avisos puede
 /// alcanzar, así que el frontend puede seguir contando por encima de lo que
 /// el backend ya aplicó.
-fn ahora_en_ms() -> u64 {
+fn now_in_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -196,7 +196,7 @@ fn ahora_en_ms() -> u64 {
 /// La semilla **sólo** sube la secuencia de la puerta: no arma ni desarma y no
 /// toca el plazo.
 pub(crate) fn mint_drag_seq() -> u64 {
-    mint_drag_seq_at(ahora_en_ms())
+    mint_drag_seq_at(now_in_ms())
 }
 
 /// La semilla con el reloj ya calculado: el seam que permite comprobar el
@@ -204,9 +204,9 @@ pub(crate) fn mint_drag_seq() -> u64 {
 pub(crate) fn mint_drag_seq_at(now_ms: u64) -> u64 {
     let mut gate = drag_state().lock().unwrap_or_else(|e| e.into_inner());
     // El clampeo: la semilla nunca baja, ni aunque el reloj salte hacia atrás.
-    let semilla = now_ms.max(gate.seq.saturating_add(1));
-    gate.seq = semilla;
-    semilla
+    let seed = now_ms.max(gate.seq.saturating_add(1));
+    gate.seq = seed;
+    seed
 }
 
 /// La secuencia que el backend aplicó por última vez, para las pruebas.
@@ -282,23 +282,23 @@ async fn read_window_rect(window: &tauri::WebviewWindow) -> Option<crate::visibi
 /// ventana: la **pantalla dueña**.
 #[cfg(target_os = "linux")]
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Destino {
+enum Destination {
     /// El monitor que la persona eligió (el del config).
-    Elegido,
+    Chosen,
     /// La pantalla que contiene la posición observada: la dueña de la ventana.
-    DelCompositor,
+    FromCompositor,
 }
 
 /// Lo que decidió la regla en el marco del compositor (#314).
 #[cfg(target_os = "linux")]
-enum ResultadoDelCompositor {
+enum CompositorResult {
     /// La ventana ya está en una pantalla alcanzable: no se mueve nada.
     Visible,
     /// La ventana se devuelve a este punto (en el marco del sistema, donde la
     /// ventana se coloca de verdad).
-    Corregir(crate::detail_geometry::Bounds),
+    Correct(crate::detail_geometry::Bounds),
     /// No hay pantalla alcanzable: en este marco no se puede decidir.
-    SinPantalla,
+    NoScreen,
 }
 
 /// El monitor de destino cuando no hay dueña (#314).
@@ -311,13 +311,13 @@ enum ResultadoDelCompositor {
 /// El destino es, entonces, el monitor que la persona eligió (si está en la
 /// lista) y, si no, el de más solape con un desempate estable.
 #[cfg(target_os = "linux")]
-fn monitor_de_respaldo<'a>(
+fn fallback_monitor<'a>(
     rect: &crate::visibility::Rect,
-    monitores: &'a [crate::visibility::Monitor],
-    elegido: Option<&str>,
+    monitors: &'a [crate::visibility::Monitor],
+    chosen: Option<&str>,
 ) -> Option<&'a crate::visibility::Monitor> {
-    crate::visibility::monitor_elegido(elegido, monitores)
-        .or_else(|| monitor_con_mas_solape(rect, monitores))
+    crate::visibility::chosen_monitor(chosen, monitors)
+        .or_else(|| monitor_with_most_overlap(rect, monitors))
 }
 
 /// El monitor de más solape con el rectángulo, con un **desempate estable**
@@ -327,37 +327,37 @@ fn monitor_de_respaldo<'a>(
 /// distintos según el orden de la lista, que es el orden crudo del
 /// proveedor.
 #[cfg(target_os = "linux")]
-fn monitor_con_mas_solape<'a>(
+fn monitor_with_most_overlap<'a>(
     rect: &crate::visibility::Rect,
-    monitores: &'a [crate::visibility::Monitor],
+    monitors: &'a [crate::visibility::Monitor],
 ) -> Option<&'a crate::visibility::Monitor> {
-    let mut mejor: Option<(&crate::visibility::Monitor, i64)> = None;
-    for monitor in monitores {
-        let solape = monitor.rect.overlap(rect);
-        mejor = match mejor {
-            None => Some((monitor, solape)),
-            Some((mejor_monitor, mejor_solape)) => match solape.cmp(&mejor_solape) {
+    let mut best: Option<(&crate::visibility::Monitor, i64)> = None;
+    for monitor in monitors {
+        let overlap = monitor.rect.overlap(rect);
+        best = match best {
+            None => Some((monitor, overlap)),
+            Some((best_monitor, best_overlap)) => match overlap.cmp(&best_overlap) {
                 // Más solape: gana el nuevo.
-                std::cmp::Ordering::Greater => Some((monitor, solape)),
+                std::cmp::Ordering::Greater => Some((monitor, overlap)),
                 // Menos solape: sigue el mejor.
-                std::cmp::Ordering::Less => Some((mejor_monitor, mejor_solape)),
+                std::cmp::Ordering::Less => Some((best_monitor, best_overlap)),
                 // El desempate: el nombre decide, no el orden de la lista.
                 std::cmp::Ordering::Equal => {
-                    if nombre_del_monitor(monitor) < nombre_del_monitor(mejor_monitor) {
-                        Some((monitor, solape))
+                    if monitor_name(monitor) < monitor_name(best_monitor) {
+                        Some((monitor, overlap))
                     } else {
-                        Some((mejor_monitor, mejor_solape))
+                        Some((best_monitor, best_overlap))
                     }
                 }
             },
         };
     }
-    mejor.map(|(monitor, _)| monitor)
+    best.map(|(monitor, _)| monitor)
 }
 
 /// El nombre del monitor, para el desempate (#314).
 #[cfg(target_os = "linux")]
-fn nombre_del_monitor(monitor: &crate::visibility::Monitor) -> &str {
+fn monitor_name(monitor: &crate::visibility::Monitor) -> &str {
     monitor.name.as_deref().unwrap_or("")
 }
 
@@ -379,30 +379,30 @@ fn decide_in_the_compositor(
     compositor_monitors: &[crate::visibility::Monitor],
     position: (i32, i32),
     anchor: Option<crate::visibility::Anchor>,
-    destino: Destino,
-    elegido: Option<&str>,
-) -> ResultadoDelCompositor {
+    destination: Destination,
+    chosen: Option<&str>,
+) -> CompositorResult {
     use crate::visibility::{self, Verdict};
 
     let frames = crate::compositor::Frames::new(system, compositor_monitors);
     let measured = crate::compositor::Offset::measured((current.x, current.y), position);
     let reachable = frames.reachable(measured);
     if reachable.is_empty() {
-        return ResultadoDelCompositor::SinPantalla;
+        return CompositorResult::NoScreen;
     }
     let current_in_compositor =
         crate::visibility::Rect::new(position.0, position.1, current.w, current.h);
-    let monitor = match destino {
+    let monitor = match destination {
         // La dueña: la pantalla que contiene la posición observada. En el
         // vacío no hay dueña: el destino es el monitor que la persona eligió
         // (si es alcanzable) y, si no, el de más solape.
-        Destino::DelCompositor => visibility::owner_of(&current_in_compositor, &reachable)
-            .or_else(|| monitor_de_respaldo(&current_in_compositor, &reachable, elegido)),
+        Destination::FromCompositor => visibility::owner_of(&current_in_compositor, &reachable)
+            .or_else(|| fallback_monitor(&current_in_compositor, &reachable, chosen)),
         // El monitor que la persona eligió, si está entre las alcanzables.
-        Destino::Elegido => visibility::monitor_elegido(elegido, &reachable)
-            .or_else(|| monitor_de_respaldo(&current_in_compositor, &reachable, elegido)),
+        Destination::Chosen => visibility::chosen_monitor(chosen, &reachable)
+            .or_else(|| fallback_monitor(&current_in_compositor, &reachable, chosen)),
     };
-    let veredicto = match monitor {
+    let verdict = match monitor {
         Some(monitor) => visibility::contain(
             &current_in_compositor,
             std::slice::from_ref(monitor),
@@ -411,19 +411,19 @@ fn decide_in_the_compositor(
         // Sin pantallas con las que decidir: no se mueve nada.
         None => crate::visibility::Verdict::NoMonitor,
     };
-    match veredicto {
+    match verdict {
         Verdict::Corrected(corrected) => {
             let (x, y) = measured.to_system((corrected.x, corrected.y));
-            ResultadoDelCompositor::Corregir(crate::detail_geometry::Bounds {
+            CompositorResult::Correct(crate::detail_geometry::Bounds {
                 x,
                 y,
                 w: requested.w,
                 h: requested.h,
             })
         }
-        Verdict::Visible => ResultadoDelCompositor::Visible,
+        Verdict::Visible => CompositorResult::Visible,
         // Sin monitores no hay con qué decidir: no se mueve nada.
-        Verdict::NoMonitor => ResultadoDelCompositor::SinPantalla,
+        Verdict::NoMonitor => CompositorResult::NoScreen,
     }
 }
 
@@ -450,7 +450,7 @@ pub(crate) fn decide_visible_bounds(
     current: Option<crate::visibility::Rect>,
     compositor_position: Option<(i32, i32)>,
     anchor: Option<crate::visibility::Anchor>,
-    elegido: Option<&str>,
+    chosen: Option<&str>,
 ) -> Option<crate::detail_geometry::Bounds> {
     use crate::visibility::{self, Verdict};
 
@@ -472,18 +472,18 @@ pub(crate) fn decide_visible_bounds(
             compositor_monitors,
             position,
             anchor,
-            Destino::Elegido,
-            elegido,
+            Destination::Chosen,
+            chosen,
         ) {
-            ResultadoDelCompositor::Corregir(bounds) => return Some(bounds),
-            ResultadoDelCompositor::Visible => return None,
+            CompositorResult::Correct(bounds) => return Some(bounds),
+            CompositorResult::Visible => return None,
             // Sin pantalla alcanzable: la decisión sigue siendo la del sistema.
-            ResultadoDelCompositor::SinPantalla => {}
+            CompositorResult::NoScreen => {}
         }
     }
 
     // Sin compositor (o sin con qué decidir en el suyo): el marco del sistema.
-    match visibility::contain_elegido(&requested, system, anchor, elegido) {
+    match visibility::contain_in_chosen_monitor(&requested, system, anchor, chosen) {
         Verdict::Visible | Verdict::NoMonitor => None,
         Verdict::Corrected(r) => Some(crate::detail_geometry::Bounds {
             x: r.x,
@@ -529,7 +529,7 @@ pub(crate) async fn visible_bounds_chosen(
     window: &tauri::WebviewWindow,
     requested: crate::visibility::Rect,
     anchor: Option<crate::visibility::Anchor>,
-    elegido: Option<&str>,
+    chosen: Option<&str>,
 ) -> Option<crate::detail_geometry::Bounds> {
     // Mientras la persona arrastra, la app no corrige nada (#314): la puerta
     // se mira aquí, antes de leer nada (#314, S26).
@@ -544,7 +544,7 @@ pub(crate) async fn visible_bounds_chosen(
         inputs.current,
         inputs.compositor_position,
         anchor,
-        elegido,
+        chosen,
     )
 }
 
@@ -586,7 +586,7 @@ pub(crate) fn decide_after_move(
     compositor_monitors: Option<&[crate::visibility::Monitor]>,
     compositor_position: Option<(i32, i32)>,
     anchor: Option<crate::visibility::Anchor>,
-    elegido: Option<&str>,
+    chosen: Option<&str>,
 ) -> MoveDecision {
     use crate::visibility::{self, Verdict};
 
@@ -608,24 +608,22 @@ pub(crate) fn decide_after_move(
             compositor_monitors,
             position,
             anchor,
-            Destino::DelCompositor,
-            elegido,
+            Destination::FromCompositor,
+            chosen,
         ) {
-            ResultadoDelCompositor::Corregir(bounds) => MoveDecision::Correct(bounds),
+            CompositorResult::Correct(bounds) => MoveDecision::Correct(bounds),
             // Sin pantalla alcanzable no hay destino: no se mueve nada.
-            ResultadoDelCompositor::Visible | ResultadoDelCompositor::SinPantalla => {
-                MoveDecision::InPlace
-            }
+            CompositorResult::Visible | CompositorResult::NoScreen => MoveDecision::InPlace,
         };
     }
     // Sin observación del compositor: el destino es el monitor que la persona
     // eligió, que es el respaldo de la regla. En el vacío (la ventana fuera de
     // toda pantalla) el destino tampoco puede depender del orden de la lista.
-    let destino = monitor_de_respaldo(&current, system, elegido);
-    let Some(destino) = destino else {
+    let destination = fallback_monitor(&current, system, chosen);
+    let Some(destination) = destination else {
         return MoveDecision::InPlace;
     };
-    match visibility::contain(&current, std::slice::from_ref(destino), anchor) {
+    match visibility::contain(&current, std::slice::from_ref(destination), anchor) {
         Verdict::Visible | Verdict::NoMonitor => MoveDecision::InPlace,
         Verdict::Corrected(r) => MoveDecision::Correct(crate::detail_geometry::Bounds {
             x: r.x,
@@ -664,7 +662,7 @@ pub(crate) async fn recover_after_move(
     // Sólo se decide en el transporte en el que la ventana se puede mover
     // (X11/XWayland), como hace `place()`: en Wayland nativo `window.move_`
     // no la mueve, así que decidir ahí sería un rechazo sin fin.
-    if !se_puede_mover(transport_on_ui(window).await) {
+    if !can_move(transport_on_ui(window).await) {
         return Recovery::InPlace;
     }
     let Some(inputs) = rule_inputs(window).await else {
@@ -674,7 +672,7 @@ pub(crate) async fn recover_after_move(
     };
     // El monitor preferido de este camino es el del **config** (`dock_monitor`):
     // es el respaldo, para cuando no hay observación del compositor.
-    let elegido = dock_monitor(window);
+    let chosen = dock_monitor(window);
     // Sin la posición real de la ventana no se puede decidir nada.
     let Some(current) = inputs.current else {
         return Recovery::Unknown;
@@ -685,7 +683,7 @@ pub(crate) async fn recover_after_move(
         inputs.compositor_monitors.as_deref(),
         inputs.compositor_position,
         anchor,
-        elegido.as_deref(),
+        chosen.as_deref(),
     ) {
         // La ventana ya estaba donde debía.
         MoveDecision::InPlace => return Recovery::InPlace,
@@ -726,7 +724,7 @@ enum MoveOutcome {
 /// `Superseded` **no** lo es: es una cancelación (otra colocación sustituyó
 /// a esta), así que no hace crecer el enfriamiento ni avisa del fallo.
 #[cfg(target_os = "linux")]
-pub(crate) fn es_rechazo(status: Status) -> bool {
+pub(crate) fn is_refusal(status: Status) -> bool {
     status != Status::Superseded
 }
 
@@ -736,7 +734,7 @@ pub(crate) fn es_rechazo(status: Status) -> bool {
 /// En Wayland nativo `window.move_` no mueve la ventana: decidir ahí sería
 /// un rechazo sin fin.
 #[cfg(target_os = "linux")]
-pub(crate) fn se_puede_mover(transport: Transport) -> bool {
+pub(crate) fn can_move(transport: Transport) -> bool {
     transport == Transport::X11
 }
 
@@ -763,7 +761,7 @@ async fn move_window_to(
         close_episode(&label);
         return MoveOutcome::Applied;
     }
-    if !es_rechazo(report.status) {
+    if !is_refusal(report.status) {
         // Otra colocación sustituyó a esta: es una cancelación, no un rechazo.
         return MoveOutcome::Superseded;
     }
@@ -803,8 +801,8 @@ pub(crate) fn note_refusal(label: &str) -> bool {
 /// leen y no se corrigen. Ajustes es una ventana normal: el gestor de
 /// ventanas ya la mantiene dentro del área de trabajo y la regla no le hace
 /// falta (además, el ciclo de corrección fija el tamaño de la ventana).
-pub(crate) fn la_regla_manda_en(etiqueta: &str) -> bool {
-    etiqueta == crate::WIDGET || etiqueta == crate::DETAIL
+pub(crate) fn rule_applies_to(label: &str) -> bool {
+    label == crate::WIDGET || label == crate::DETAIL
 }
 
 /// La ventana se movió (#314): se difiere la corrección.
@@ -817,7 +815,7 @@ pub(crate) fn la_regla_manda_en(etiqueta: &str) -> bool {
 pub(crate) fn on_window_moved(window: &tauri::WebviewWindow) {
     // La regla es de la tira y de su panel de detalle (#314): las demás
     // ventanas ni se leen ni se vigilan.
-    if !la_regla_manda_en(window.label()) {
+    if !rule_applies_to(window.label()) {
         return;
     }
     let label = window.label().to_string();
@@ -841,7 +839,7 @@ pub(crate) fn on_window_moved(window: &tauri::WebviewWindow) {
 pub(crate) fn record_move(label: &str) {
     // La regla es de la tira y de su panel de detalle (#314): las demás
     // ventanas no se vigilan.
-    if !la_regla_manda_en(label) {
+    if !rule_applies_to(label) {
         return;
     }
     // La ventana se registra aunque la puerta esté armada: sin esa entrada, el
@@ -977,7 +975,7 @@ async fn attempt_correction(window: &tauri::WebviewWindow, attempt: u64) {
     if !may_act(&label, attempt, dragging()) {
         return;
     }
-    let anchor = ancla_de_la_correccion(window);
+    let anchor = correction_anchor(window);
     match recover_after_move(window, anchor).await {
         // La ventana está (o volvió) donde debía: el episodio se cierra.
         Recovery::InPlace | Recovery::Superseded => close_episode(&label),
@@ -993,8 +991,8 @@ async fn attempt_correction(window: &tauri::WebviewWindow, attempt: u64) {
 /// panel de detalle se recupera con su **propio** criterio: sin anclaje, se
 /// lo desplaza lo mínimo, como en su colocación.
 #[cfg(target_os = "linux")]
-fn ancla_de_la_correccion(window: &tauri::WebviewWindow) -> Option<crate::visibility::Anchor> {
-    if lleva_anclaje(window.label()) {
+fn correction_anchor(window: &tauri::WebviewWindow) -> Option<crate::visibility::Anchor> {
+    if has_anchor(window.label()) {
         Some(dock_anchor(window))
     } else {
         None
@@ -1006,8 +1004,8 @@ fn ancla_de_la_correccion(window: &tauri::WebviewWindow) -> Option<crate::visibi
 /// El panel de detalle se coloca **sin** anclaje (se lo desplaza lo
 /// mínimo): su recuperación tiene que usar el mismo criterio.
 #[cfg(target_os = "linux")]
-pub(crate) fn lleva_anclaje(etiqueta: &str) -> bool {
-    etiqueta != crate::DETAIL
+pub(crate) fn has_anchor(label: &str) -> bool {
+    label != crate::DETAIL
 }
 
 // ───── el estado de la corrección, por ventana (#314) ─────
@@ -1140,12 +1138,9 @@ pub(crate) fn reset_watches() {
 /// Reserva el número del próximo intento de una ventana: el seam que permite
 /// preguntar por un intento concreto.
 #[cfg(all(test, target_os = "linux"))]
-pub(crate) fn reserva_intento(etiqueta: &str) -> u64 {
+pub(crate) fn reserve_attempt(label: &str) -> u64 {
     let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
-    watches
-        .entry(etiqueta.to_string())
-        .or_default()
-        .next_attempt()
+    watches.entry(label.to_string()).or_default().next_attempt()
 }
 
 /// El anclaje que dice la configuración: el borde al que la tira está pegada.
@@ -1686,14 +1681,10 @@ pub async fn place(
             );
             // El monitor que se respeta es el del **config** (`dock_monitor`): el
             // frontend no lo manda.
-            let elegido = dock_monitor(window);
-            if let Some(corrected) = visible_bounds_chosen(
-                window,
-                requested,
-                Some(placement.anchor),
-                elegido.as_deref(),
-            )
-            .await
+            let chosen = dock_monitor(window);
+            if let Some(corrected) =
+                visible_bounds_chosen(window, requested, Some(placement.anchor), chosen.as_deref())
+                    .await
             {
                 let mut surface = UiSurface::new(window.clone(), placement.scale, generation).await;
                 let corrected = Placement {

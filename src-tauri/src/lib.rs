@@ -2003,7 +2003,7 @@ pub fn run() {
                     // la ventana se registra en la vigilancia (para que el
                     // desarme la encuentre), pero no se corrige nada mientras
                     // la persona arrastra.
-                    if widget_placement::la_regla_manda_en(window.label()) {
+                    if widget_placement::rule_applies_to(window.label()) {
                         if let Some(moved) = window.app_handle().get_webview_window(window.label())
                         {
                             widget_placement::on_window_moved(&moved);
@@ -2015,7 +2015,7 @@ pub fn run() {
             // hay ventana a la que devolver a su pantalla, y la entrada no
             // puede quedarse ahí para siempre.
             if let WindowEvent::Destroyed = event {
-                if widget_placement::la_regla_manda_en(window.label()) {
+                if widget_placement::rule_applies_to(window.label()) {
                     widget_placement::forget_window(window.label());
                 }
             }

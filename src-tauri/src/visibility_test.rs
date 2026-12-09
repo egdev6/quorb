@@ -248,7 +248,7 @@ fn a_rect_in_the_void_has_no_owner() {
 
 /// El monitor elegido, cuando está disponible, es el destino.
 #[test]
-fn el_monitor_elegido_es_el_destino_cuando_esta_disponible() {
+fn the_chosen_monitor_is_the_target_when_it_is_available() {
     let mons = vec![
         monitor("eDP-1", 0, 0, 1920, 1080),
         monitor("HDMI-A-1", 1920, 0, 2560, 1080),
@@ -257,11 +257,11 @@ fn el_monitor_elegido_es_el_destino_cuando_esta_disponible() {
     let requested = Rect::new(2000, 100, 48, 194);
     // Sin monitor elegido: cabe en una pantalla, no se toca nada.
     assert_eq!(
-        contain_elegido(&requested, &mons, Some(Anchor::Right), None),
+        contain_in_chosen_monitor(&requested, &mons, Some(Anchor::Right), None),
         Verdict::Visible
     );
     // Con el eDP-1 elegido: el destino es el eDP-1, no el de más solape.
-    match contain_elegido(&requested, &mons, Some(Anchor::Right), Some("eDP-1")) {
+    match contain_in_chosen_monitor(&requested, &mons, Some(Anchor::Right), Some("eDP-1")) {
         Verdict::Corrected(r) => {
             assert!(mons[0].rect.contains(&r), "queda dentro del elegido: {r:?}");
             assert_eq!(r, Rect::new(1920 - 48, 100, 48, 194));
@@ -272,14 +272,14 @@ fn el_monitor_elegido_es_el_destino_cuando_esta_disponible() {
 
 /// La ventana que no cabe en el monitor elegido se recorta **dentro** de él.
 #[test]
-fn la_ventana_que_no_cabe_se_recorta_dentro_del_monitor_elegido() {
+fn the_window_that_does_not_fit_is_clipped_inside_the_chosen_monitor() {
     let mons = vec![
         monitor("eDP-1", 0, 0, 1920, 1080),
         monitor("HDMI-A-1", 1920, 0, 2560, 1080),
     ];
     // La ventana está fuera de las dos pantallas.
     let requested = Rect::new(5000, 100, 48, 194);
-    match contain_elegido(&requested, &mons, Some(Anchor::Right), Some("HDMI-A-1")) {
+    match contain_in_chosen_monitor(&requested, &mons, Some(Anchor::Right), Some("HDMI-A-1")) {
         Verdict::Corrected(r) => {
             assert!(mons[1].rect.contains(&r), "queda dentro del elegido: {r:?}");
             assert_eq!(r, Rect::new(4480 - 48, 100, 48, 194));
@@ -288,7 +288,7 @@ fn la_ventana_que_no_cabe_se_recorta_dentro_del_monitor_elegido() {
     }
     // El mismo rect sin monitor elegido va al respaldo (el primero de la
     // lista): el elegido **cambia** el destino.
-    match contain_elegido(&requested, &mons, Some(Anchor::Right), None) {
+    match contain_in_chosen_monitor(&requested, &mons, Some(Anchor::Right), None) {
         Verdict::Corrected(r) => assert_eq!(r, Rect::new(1920 - 48, 100, 48, 194)),
         other => panic!("esperaba el respaldo, obtuve {other:?}"),
     }
@@ -297,22 +297,23 @@ fn la_ventana_que_no_cabe_se_recorta_dentro_del_monitor_elegido() {
 /// Un monitor elegido que no está disponible deja la regla **como está**: no
 /// se inventa destino.
 #[test]
-fn un_monitor_elegido_no_disponible_deja_la_regla_como_esta() {
+fn an_unavailable_chosen_monitor_leaves_the_rule_as_it_is() {
     let mons = vec![
         monitor("eDP-1", 0, 0, 1920, 1080),
         monitor("HDMI-A-1", 1920, 0, 2560, 1080),
     ];
     let requested = Rect::new(5000, 100, 48, 194);
-    let sin = contain_elegido(&requested, &mons, Some(Anchor::Right), None);
+    let without_chosen = contain_in_chosen_monitor(&requested, &mons, Some(Anchor::Right), None);
     // El nombre no está en la lista: la pantalla no está conectada.
-    let no_disponible = contain_elegido(&requested, &mons, Some(Anchor::Right), Some("DP-3"));
-    assert_eq!(sin, no_disponible, "el respaldo es el de siempre");
+    let unavailable =
+        contain_in_chosen_monitor(&requested, &mons, Some(Anchor::Right), Some("DP-3"));
+    assert_eq!(without_chosen, unavailable, "el respaldo es el de siempre");
     // Y el nombre se busca en la lista que se le da (la del marco en el que se
     // decide), no en otra.
     assert_eq!(
-        monitor_elegido(Some("HDMI-A-1"), &mons).and_then(|m| m.name.clone()),
+        chosen_monitor(Some("HDMI-A-1"), &mons).and_then(|m| m.name.clone()),
         Some("HDMI-A-1".to_string())
     );
-    assert!(monitor_elegido(Some("DP-3"), &mons).is_none());
-    assert!(monitor_elegido(None, &mons).is_none());
+    assert!(chosen_monitor(Some("DP-3"), &mons).is_none());
+    assert!(chosen_monitor(None, &mons).is_none());
 }
