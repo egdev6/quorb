@@ -3,6 +3,9 @@
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+/// Opacidad mínima de la tira y el panel (#389): por debajo, el texto pierde el
+/// contraste AA sobre un escritorio claro (relleno `#232428` sobre blanco).
+pub const OPACITY_MIN: f32 = 0.77;
 pub const ORB_SIZE_MIN: u32 = 32;
 pub const ORB_SIZE_MAX: u32 = 80;
 pub const ORB_SIZE_DEFAULT: u32 = 48;
@@ -75,7 +78,7 @@ pub struct AppConfig {
     pub locale_selected: bool,
     /// Cada cuántos minutos se refrescan los datos (mínimo 1).
     pub refresh_minutes: u32,
-    /// Opacidad del widget (0.3 – 1.0).
+    /// Opacidad del widget (`OPACITY_MIN` – 1.0).
     pub opacity: f32,
     /// Círculos pequeños: un solo anillo por proveedor.
     pub compact: bool,
@@ -666,7 +669,7 @@ impl AppConfig {
         if !self.opacity.is_finite() {
             self.opacity = 0.94;
         }
-        self.opacity = self.opacity.clamp(0.3, 1.0);
+        self.opacity = self.opacity.clamp(OPACITY_MIN, 1.0);
         if !matches!(self.dock_edge.as_str(), "top" | "bottom" | "left" | "right") {
             self.dock_edge = "top".into();
         }
@@ -1091,14 +1094,14 @@ mod tests {
         )
         .unwrap();
         let patch: WidgetPatch = serde_json::from_str(
-            r##"{"opacity":0.36,"compact":true,"orbSize":60,"accentColor":"#00ff00","alwaysOnTop":false,
+            r##"{"opacity":0.86,"compact":true,"orbSize":60,"accentColor":"#00ff00","alwaysOnTop":false,
                 "dockEdge":"bottom","dockOffset":0.25,"autoHide":false}"##,
         )
         .unwrap();
         let mut next = base.clone();
         next.apply_widget_patch(patch);
         let next = next.sanitized();
-        assert_eq!(next.opacity, 0.36);
+        assert_eq!(next.opacity, 0.86);
         assert!(next.compact);
         assert_eq!(next.orb_size, 60);
         assert_eq!(next.accent_color, "#00ff00");
@@ -1157,6 +1160,15 @@ mod tests {
     }
 
     #[test]
+    fn stored_opacity_below_the_contrast_minimum_loads_at_the_minimum() {
+        // #389: below 0.77 the strip text loses AA contrast over a light desktop.
+        let cfg: AppConfig = serde_json::from_str(r#"{"opacity":0.6}"#).unwrap();
+        assert_eq!(cfg.sanitized().opacity, 0.77);
+        let cfg: AppConfig = serde_json::from_str(r#"{"opacity":0.9}"#).unwrap();
+        assert_eq!(cfg.sanitized().opacity, 0.9);
+    }
+
+    #[test]
     fn widget_patch_out_of_range_live_values_are_sanitized() {
         let mut cfg = AppConfig::default();
         cfg.opacity = 0.94;
@@ -1164,7 +1176,7 @@ mod tests {
             serde_json::from_str(r#"{"opacity":0.0,"orbSize":4,"accentColor":"rojo"}"#).unwrap();
         cfg.apply_widget_patch(patch);
         let cfg = cfg.sanitized();
-        assert_eq!(cfg.opacity, 0.3);
+        assert_eq!(cfg.opacity, OPACITY_MIN);
         assert_eq!(cfg.orb_size, ORB_SIZE_MIN);
         assert_eq!(cfg.accent_color, ACCENT_DEFAULT);
     }

@@ -105,7 +105,7 @@ export function LookSection({
           </Button>
         </div>
         <Field className="q-slider-row" label={opacityLabel} readout={`${Math.round(cfg.opacity * 100)} %`}>
-          <Slider label={opacityLabel} min={0.3} max={1} step={0.02} value={cfg.opacity} onValueChange={(v) => onLiveChange({ opacity: v })} />
+          <Slider label={opacityLabel} min={0.77} max={1} step={0.01} value={cfg.opacity} onValueChange={(v) => onLiveChange({ opacity: v })} />
         </Field>
         <Rows>
           <Toggle
