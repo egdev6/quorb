@@ -24,6 +24,9 @@ export function ShortcutRow({ id, value, onChange, locale = 'es' }: { id: string
   const mac = isMacLike();
   return (
     <ShortcutRecorder
+      size="sm"
+      // Keycaps and actions centred on one line (root alignment, allowed by the className contract).
+      className="items-center"
       id={`q-rec-${id}`}
       value={comboToRecorder(value)}
       onValueChange={(v) => onChange(recorderToCombo(v))}
@@ -99,7 +102,7 @@ export function ShortcutsSection({
       </Rows>
       {shortcuts.enabled && (
         <>
-          <Table size="sm" label={t(locale, 'settings.shortcuts.tableCaption')} hideLabel columns={columns} rows={rows} />
+          <Table size="sm" verticalAlign="center" label={t(locale, 'settings.shortcuts.tableCaption')} hideLabel columns={columns} rows={rows} />
           <ShortcutNotices errors={errors} warnings={warnings} />
           <FieldMessage>{t(locale, 'settings.shortcuts.hint')}</FieldMessage>
         </>
