@@ -14,6 +14,7 @@
 //   fallo de config, no un error ajeno.
 // - `ready`: la config está disponible → «Cargando…» en el idioma correcto
 //   mientras `busy`, o «Configurar» cuando no hay orbs.
+import { Button } from '@egdev/ui';
 import { t } from '../i18n';
 import type { Locale } from '../lib/types';
 
@@ -49,24 +50,24 @@ export function StripFallback({
   // `pending` arriba, así que aquí `state` solo puede ser `ready` o `failed`.)
   if (error) {
     return (
-      <button type="button" className="btn btn--accent btn--sm" onClick={onRetry} title={error ?? undefined}>
+      <Button type="button" variant="primary" size="sm" onClick={onRetry} title={error ?? undefined}>
         {t(locale, 'widget.retry')}
-      </button>
+      </Button>
     );
   }
   if (state === 'failed') {
     return (
-      <button type="button" className="btn btn--accent btn--sm" onClick={onRetry}>
+      <Button type="button" variant="primary" size="sm" onClick={onRetry}>
         {t(locale, 'widget.retry')}
-      </button>
+      </Button>
     );
   }
   if (busy) {
     return <span style={{ color: 'var(--text-2)', fontSize: 11, padding: '0 6px' }}>{t(locale, 'widget.loading')}</span>;
   }
   return (
-    <button type="button" className="btn btn--accent btn--sm" onClick={onConfigure}>
+    <Button type="button" variant="primary" size="sm" onClick={onConfigure}>
       {t(locale, 'widget.configure')}
-    </button>
+    </Button>
   );
 }

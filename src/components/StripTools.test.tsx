@@ -29,7 +29,7 @@ describe('StripTools i18n (SSR)', () => {
     expect(html).toContain('title="Actualizar ahora"');
     expect(html).not.toContain('Settings');
     // Idle: sin botón de update.
-    expect(html).not.toContain('icon-btn--update');
+    expect(html).not.toContain('data-strip-tool="update"');
   });
 
   it('renders localized tooltips for en', () => {
@@ -40,7 +40,7 @@ describe('StripTools i18n (SSR)', () => {
 
   it('shows the update button with a localized tooltip when an update is available', () => {
     const html = renderToStaticMarkup(<StripTools {...props('en')} update={{ phase: 'available', info: { version: '1.2.3' } } as never} />);
-    expect(html).toContain('icon-btn--update');
+    expect(html).toContain('data-strip-tool="update"');
     // `widget.updateTo` con interpolación de versión.
     expect(html).toContain('1.2.3');
     // Instalando: título `widget.updatingTo` + `data-spin`.
