@@ -32,7 +32,7 @@ html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
   padding: calc(8px * var(--k)) calc(10px * var(--k));
   border-radius: 9999px;
   overflow: hidden;
-  /* --panel-alpha = «Opacidad» de Ajustes (0.3–1). Relleno a alfa de la app desde el
+  /* --panel-alpha = «Opacidad» de Ajustes (0.77–1, #389). Relleno a alfa de la app desde el
      token opaco de nivel 2 (docs/MATERIAL.md · App-controlled surface opacity): solo
      cambia el relleno; borde, elevación y blur se conservan. */
   background-color: color-mix(in srgb, var(--color-surface-2) calc(var(--panel-alpha) * 100%), transparent);
