@@ -1797,8 +1797,30 @@ fn los_cables_de_la_regla_estan_puestos() {
         "el intento recupera la ventana con la regla: {bloque}"
     );
     assert!(
-        bloque.contains("may_act(Instant::now(), attempt)"),
+        bloque.contains("prepara_el_intento("),
+        "el intento consulta la vigilancia antes de corregir: {bloque}"
+    );
+    // La vigilancia decide: sólo el intento más reciente de los programados
+    // actúa, y un intento que no puede actuar se reprograma solo (#314).
+    let prepara = colocacion
+        .find("pub(crate) fn prepara_el_intento(")
+        .expect("la preparación del intento existe");
+    let bloque = bloque_que_abre(colocacion, prepara);
+    assert!(
+        bloque.contains("schedule_retry("),
+        "un intento que no puede actuar se reprograma: {bloque}"
+    );
+    let vigila = colocacion
+        .find("fn paso_del_intento(")
+        .expect("el paso del intento existe");
+    let bloque = bloque_que_abre(colocacion, vigila);
+    assert!(
+        bloque.contains("may_act(now, attempt)"),
         "sólo el intento más reciente de la ventana actúa: {bloque}"
+    );
+    assert!(
+        bloque.contains("espera_para_el_siguiente(now)"),
+        "el intento pregunta a la vigilancia cuándo toca el siguiente: {bloque}"
     );
     let recupera = colocacion
         .find("pub(crate) async fn recover_after_move(")
@@ -2532,5 +2554,309 @@ fn al_destruirse_la_ventana_se_olvida_la_vigilancia() {
         scheduled_retries().is_empty(),
         "la ventana destruida no se reintenta: {:?}",
         scheduled_retries()
+    );
+}
+
+// ───── la pantalla dueña (#314) ─────
+//
+// El destino de la corrección no es el monitor del **config** sino la
+// **pantalla dueña**: la que contiene la posición observada (dónde soltó la
+// ventana el compositor). El config sólo es el respaldo cuando no hay
+// observación del compositor.
+
+/// Una ventana **entera** dentro de otra pantalla (no la del config) no se
+/// mueve: la regla no reescribe la elección de la persona.
+#[cfg(target_os = "linux")]
+#[test]
+fn una_ventana_visible_en_otra_pantalla_no_se_mueve() {
+    let _guard = GateGuard::take();
+    let system = pantallas_del_sistema();
+    // El compositor coincide con el sistema (desplazamiento 0): las dos
+    // pantallas son alcanzables.
+    let compositor = system.clone();
+    // La ventana está dentro del HDMI-A-1, no del eDP-1 (el monitor del
+    // config).
+    let ventana = crate::visibility::Rect::new(2000, 100, 64, 64);
+    let decision = crate::widget_placement::decide_after_move(
+        Some(ventana),
+        &system,
+        Some(&compositor),
+        Some((2000, 100)),
+        None,
+        Some("eDP-1"),
+    );
+    assert!(
+        decision.is_none(),
+        "una ventana visible en su pantalla no se mueve: {decision:?}"
+    );
+}
+
+/// Sin observación del compositor, el destino es el monitor del **config**:
+/// es el respaldo de la regla.
+#[cfg(target_os = "linux")]
+#[test]
+fn sin_observacion_del_compositor_el_destino_es_el_del_config() {
+    let _guard = GateGuard::take();
+    let system = pantallas_del_sistema();
+    // La ventana está dentro del HDMI-A-1, pero el config dice eDP-1.
+    let ventana = crate::visibility::Rect::new(2000, 100, 64, 64);
+    let decision = crate::widget_placement::decide_after_move(
+        Some(ventana),
+        &system,
+        None,
+        None,
+        None,
+        Some("eDP-1"),
+    )
+    .expect("sin compositor, la ventana vuelve a la pantalla del config");
+    assert!(
+        decision.x < 1920,
+        "la ventana vuelve a la pantalla del config: {decision:?}"
+    );
+}
+
+/// Con observación, una ventana fuera de todas las pantallas vuelve a una
+/// pantalla **alcanzable**, no al monitor del config.
+#[cfg(target_os = "linux")]
+#[test]
+fn con_observacion_la_ventana_fuera_vuelve_a_la_pantalla_alcanzable() {
+    let _guard = GateGuard::take();
+    let system = pantallas_del_sistema();
+    let compositor = system.clone();
+    // La ventana está fuera de las dos pantallas y el config dice HDMI-A-1.
+    let ventana = crate::visibility::Rect::new(9000, 100, 64, 64);
+    let decision = crate::widget_placement::decide_after_move(
+        Some(ventana),
+        &system,
+        Some(&compositor),
+        Some((9000, 100)),
+        None,
+        Some("HDMI-A-1"),
+    )
+    .expect("fuera de las pantallas, la ventana vuelve a una alcanzable");
+    // El respaldo es la pantalla alcanzable de la lista (la primera), no la
+    // que dice el config.
+    assert_eq!(
+        decision.x, 1856,
+        "la ventana vuelve a la pantalla alcanzable, no a la del config: {decision:?}"
+    );
+}
+
+/// Una lectura fallida **no dice nada**: la vigilancia conserva dónde está la
+/// ventana (y el plazo no se reinicia).
+#[cfg(target_os = "linux")]
+#[test]
+fn una_lectura_fallida_no_olvida_donde_esta_la_ventana() {
+    let mut watch = MoveWatch::default();
+    let base = std::time::Instant::now();
+    let dentro = crate::visibility::Rect::new(100, 100, 64, 64);
+    watch.observe(Some(dentro), base);
+    // La lectura falla: la ventana está oculta o el hilo de UI no respondió.
+    watch.observe(None, base + std::time::Duration::from_millis(100));
+    // El plazo no se reinició: la ventana sigue donde estaba.
+    assert!(
+        !watch.ready(base + std::time::Duration::from_millis(200)),
+        "una lectura fallida no reinicia el plazo de la ventana quieta"
+    );
+    // Y la vigilancia sigue sabiendo dónde está la ventana.
+    assert!(
+        watch.ready(base + MOVE_STILL_FOR),
+        "la vigilancia conserva la posición de la ventana"
+    );
+}
+
+/// La regla es de la **tira** y de su **panel de detalle**: las demás
+/// ventanas no se vigilan, no se leen y no se corrigen.
+#[cfg(target_os = "linux")]
+#[test]
+fn la_regla_no_vigila_las_ventanas_que_no_son_la_tira_ni_el_detalle() {
+    let _guard = GateGuard::take();
+    let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
+
+    // Una ventana que no es la tira ni su panel de detalle: no se vigila.
+    registra_movimiento("settings", Some(fuera));
+    assert!(
+        scheduled_retries().is_empty(),
+        "una ventana ajena a la regla no se vigila: {:?}",
+        scheduled_retries()
+    );
+
+    // La tira, sí.
+    registra_movimiento("widget", Some(fuera));
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_STILL_FOR)],
+        "la tira sí se vigila"
+    );
+}
+
+// ───── el intento se reprograma solo (#314) ─────
+//
+// Un intento que no puede actuar deja el siguiente programado: la cadena no
+// depende de que pase algo externo (un movimiento nuevo, un desarme).
+
+/// Un desarme durante un enfriamiento deja el reintento para el **final** del
+/// enfriamiento: hoy el intento se descartaba y nadie lo reprogramaba.
+#[cfg(target_os = "linux")]
+#[test]
+fn el_desarme_durante_un_enfriamiento_deja_el_reintento_para_el_final_del_enfriamiento() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+    // Un rechazo deja el enfriamiento anotado.
+    refuse_watched("widget", base);
+    clear_retries();
+
+    // El gesto termina durante el enfriamiento.
+    avisar(true);
+    avisar(false);
+
+    let pendientes = scheduled_retries();
+    assert_eq!(
+        pendientes.len(),
+        1,
+        "el desarme programa un reintento: {pendientes:?}"
+    );
+    let (etiqueta, espera) = &pendientes[0];
+    assert_eq!(etiqueta, "widget");
+    assert!(
+        *espera > MOVE_COOLDOWN - std::time::Duration::from_millis(100) && *espera <= MOVE_COOLDOWN,
+        "el reintento queda para el final del enfriamiento: {espera:?}"
+    );
+}
+
+/// Un intento que no puede actuar **por enfriamiento** se reprograma para el
+/// final del enfriamiento (el plazo que falta, no desde cero).
+#[cfg(target_os = "linux")]
+#[test]
+fn un_intento_bloqueado_por_el_enfriamiento_se_reprograma_para_el_final_del_enfriamiento() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+    // Un rechazo deja el enfriamiento anotado.
+    refuse_watched("widget", base);
+    clear_retries();
+
+    // El intento en curso es el más reciente de los programados.
+    let attempt = reserva_intento("widget");
+    let paso = prepara_el_intento("widget", base, attempt, false);
+    assert_eq!(
+        paso,
+        Paso::Esperar(MOVE_COOLDOWN),
+        "el intento espera a que termine el enfriamiento"
+    );
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_COOLDOWN)],
+        "el intento se reprograma para el final del enfriamiento"
+    );
+}
+
+/// Un intento que no puede actuar **porque la ventana se mueve** se reprograma
+/// para cuando se quede quieta.
+#[cfg(target_os = "linux")]
+#[test]
+fn un_intento_bloqueado_por_el_movimiento_se_reprograma_para_que_la_ventana_se_quede() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+    // La ventana se acaba de mover: el plazo de la ventana quieta empieza.
+    observa_en(
+        "widget",
+        Some(crate::visibility::Rect::new(100, 100, 64, 64)),
+        base,
+    );
+    clear_retries();
+
+    let attempt = reserva_intento("widget");
+    let paso = prepara_el_intento("widget", base, attempt, false);
+    assert_eq!(
+        paso,
+        Paso::Esperar(MOVE_STILL_FOR),
+        "el intento espera a que la ventana se quede quieta"
+    );
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_STILL_FOR)],
+        "el intento se reprograma para cuando la ventana se quede quieta"
+    );
+}
+
+/// Con la puerta armada el intento no hace nada y **no** reprograma: el
+/// desarme y la caducidad del plazo ya lo hacen (son dos disparadores
+/// garantizados).
+#[cfg(target_os = "linux")]
+#[test]
+fn con_la_puerta_armada_el_intento_no_se_reprograma() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+    observa_en(
+        "widget",
+        Some(crate::visibility::Rect::new(100, 100, 64, 64)),
+        base,
+    );
+    clear_retries();
+    let attempt = reserva_intento("widget");
+
+    // La persona está arrastrando.
+    avisar(true);
+    let paso = prepara_el_intento("widget", base, attempt, true);
+    assert_eq!(
+        paso,
+        Paso::PuertaArmada,
+        "con la puerta armada el intento no hace nada"
+    );
+    assert!(
+        scheduled_retries().is_empty(),
+        "la puerta armada no reprograma: el desarme y la caducidad ya lo hacen: {:?}",
+        scheduled_retries()
+    );
+    avisar(false);
+}
+
+/// Un intento más reciente manda: el viejo no reprograma (no habría dos
+/// cadenas).
+#[cfg(target_os = "linux")]
+#[test]
+fn un_intento_mas_reciente_manda_y_no_se_reprograma() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+    observa_en(
+        "widget",
+        Some(crate::visibility::Rect::new(100, 100, 64, 64)),
+        base,
+    );
+    clear_retries();
+
+    // Un intento más reciente reserva el número: el viejo ya no puede actuar.
+    let reciente = reserva_intento("widget");
+    let paso = prepara_el_intento("widget", base, reciente - 1, false);
+    assert_eq!(paso, Paso::Superado, "otro intento manda");
+    assert!(
+        scheduled_retries().is_empty(),
+        "no hay dos cadenas: {:?}",
+        scheduled_retries()
+    );
+}
+
+/// Una lectura fallida **no** cierra el episodio: no se sabe dónde está la
+/// ventana, así que el intento se reprograma.
+#[cfg(target_os = "linux")]
+#[test]
+fn una_lectura_fallida_no_cierra_el_episodio_y_reprograma_el_intento() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+    // El episodio está abierto: un rechazo lo avisa.
+    assert!(
+        refuse_watched("widget", base),
+        "el primer fallo del episodio se avisa"
+    );
+    clear_retries();
+
+    // La lectura falla: la ventana sigue sin saber dónde está.
+    let cerrado = resuelve_el_episodio("widget", Recuperacion::SinLectura, base);
+    assert!(!cerrado, "una lectura fallida no cierra el episodio");
+    assert!(episodio_abierto("widget"), "el episodio sigue abierto");
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_COOLDOWN)],
+        "el intento se reprograma"
     );
 }

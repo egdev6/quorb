@@ -87,7 +87,7 @@ use pointer_crossing::forward_pointer_events;
 // (el de `session_resolver` ya es `dyn` y no lo necesita).
 use wsl::WslAdapter;
 
-const WIDGET: &str = "widget";
+pub(crate) const WIDGET: &str = "widget";
 /// Selector de idioma del primer arranque (#235). Ventana aparte de la tira.
 const LOCALE_PICKER: &str = "locale";
 const SETTINGS: &str = "settings";
@@ -96,7 +96,7 @@ const SETTINGS_ZOOM: f64 = 0.85;
 /// Alto inicial de Ajustes (px lógicos): Proveedores entero sin scroll a escala 85 %.
 const SETTINGS_HEIGHT: f64 = 920.0;
 const OVERLAY: &str = "overlay";
-const DETAIL: &str = "detail";
+pub(crate) const DETAIL: &str = "detail";
 /// Las ventanas que declaran su tipo de ventana antes de su primer `show`
 /// (#250): la tira y el detalle.
 ///
@@ -1993,8 +1993,12 @@ pub fn run() {
                 let _ = position;
                 #[cfg(target_os = "linux")]
                 {
-                    // Con la persona arrastrando no se hace nada (S11).
-                    if !widget_placement::dragging() {
+                    // La regla es de la tira y de su panel de detalle (#314):
+                    // las demás ventanas no se vigilan, no se leen y no se
+                    // corrigen.
+                    if widget_placement::la_regla_manda_en(window.label())
+                        && !widget_placement::dragging()
+                    {
                         let app = window.app_handle().clone();
                         let label = window.label().to_string();
                         tauri::async_runtime::spawn(async move {
@@ -2010,7 +2014,9 @@ pub fn run() {
             // hay ventana a la que devolver a su pantalla, y la entrada no
             // puede quedarse ahí para siempre.
             if let WindowEvent::Destroyed = event {
-                widget_placement::forget_window(window.label());
+                if widget_placement::la_regla_manda_en(window.label()) {
+                    widget_placement::forget_window(window.label());
+                }
             }
             // Cerrar el widget lo oculta; la app sigue en la bandeja.
             if window.label() == WIDGET {

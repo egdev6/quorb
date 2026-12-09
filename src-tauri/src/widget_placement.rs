@@ -327,12 +327,104 @@ pub(crate) fn decide_visible_bounds(
     )
 }
 
+/// De dónde sale la pantalla de destino (#314).
+///
+/// La colocación respeta la elección de la persona (la del config); la
+/// recuperación, en cambio, vuelve a la pantalla donde el compositor soltó la
+/// ventana: la **pantalla dueña**.
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Destino {
+    /// El monitor que la persona eligió (el del config).
+    Elegido,
+    /// La pantalla que contiene la posición observada: la dueña de la ventana.
+    DelCompositor,
+}
+
+/// Lo que decidió la regla en el marco del compositor (#314).
+#[cfg(target_os = "linux")]
+enum ResultadoDelCompositor {
+    /// La ventana ya está en una pantalla alcanzable: no se mueve nada.
+    Visible,
+    /// La ventana se devuelve a este punto (en el marco del sistema, donde la
+    /// ventana se coloca de verdad).
+    Corregir(crate::detail_geometry::Bounds),
+    /// No hay pantalla alcanzable: en este marco no se puede decidir.
+    SinPantalla,
+}
+
+/// La decisión en el marco del compositor (#314).
+///
+/// El desplazamiento entre los dos marcos se **mide** en cada comprobación y
+/// la vuelta al del sistema usa ese desplazamiento. Los candidatos son las
+/// pantallas **alcanzables**: mandar la ventana a una inalcanzable la
+/// dejaría en el vacío.
+///
+/// El destino es la pantalla que contiene la posición observada (la dueña) o,
+/// si se pide lo contrario, el monitor que la persona eligió: en los dos
+/// casos se busca **en la lista de alcanzables**, nunca en la del sistema.
+#[cfg(target_os = "linux")]
+fn decide_in_the_compositor(
+    requested: crate::visibility::Rect,
+    current: crate::visibility::Rect,
+    system: &[crate::visibility::Monitor],
+    compositor_monitors: &[crate::visibility::Monitor],
+    position: (i32, i32),
+    anchor: Option<crate::visibility::Anchor>,
+    destino: Destino,
+    elegido: Option<&str>,
+) -> ResultadoDelCompositor {
+    use crate::visibility::{self, Verdict};
+
+    let frames = crate::compositor::Frames::new(system, compositor_monitors);
+    let measured = crate::compositor::Offset::measured((current.x, current.y), position);
+    let reachable = frames.reachable(measured);
+    if reachable.is_empty() {
+        return ResultadoDelCompositor::SinPantalla;
+    }
+    let current_in_compositor =
+        crate::visibility::Rect::new(position.0, position.1, current.w, current.h);
+    let monitor = match destino {
+        // La dueña: la pantalla que contiene la posición observada.
+        Destino::DelCompositor => visibility::owner_of(&current_in_compositor, &reachable),
+        // El monitor que la persona eligió, si está entre las alcanzables.
+        Destino::Elegido => visibility::monitor_elegido(elegido, &reachable),
+    };
+    let veredicto = match monitor {
+        Some(monitor) => visibility::contain(
+            &current_in_compositor,
+            std::slice::from_ref(monitor),
+            anchor,
+        ),
+        // Sin destino propio: el respaldo es la pantalla de más solape.
+        None => visibility::contain(&current_in_compositor, &reachable, anchor),
+    };
+    match veredicto {
+        Verdict::Corrected(corrected) => {
+            let (x, y) = measured.to_system((corrected.x, corrected.y));
+            ResultadoDelCompositor::Corregir(crate::detail_geometry::Bounds {
+                x,
+                y,
+                w: requested.w,
+                h: requested.h,
+            })
+        }
+        Verdict::Visible => ResultadoDelCompositor::Visible,
+        // Sin monitores no hay con qué decidir: no se mueve nada.
+        Verdict::NoMonitor => ResultadoDelCompositor::SinPantalla,
+    }
+}
+
 /// La misma decisión **sin** la puerta del arrastre: la pregunta «¿manda la
 /// persona ahora mismo?» la hace el que la invoca, no la regla.
 ///
 /// `elegido` es el monitor que la persona eligió (#314, S3): si está
 /// disponible en el marco en el que se decide, la contención se resuelve
 /// **contra ese monitor** (no salta a otro); si no, es lo de siempre.
+///
+/// Esta es la decisión de la **colocación**: el destino es el monitor que la
+/// persona eligió. La de la **recuperación** la decide
+/// [`decide_after_move`], que va a la pantalla dueña.
 #[cfg(target_os = "linux")]
 pub(crate) fn decide_visible_bounds_unchecked(
     requested: crate::visibility::Rect,
@@ -354,27 +446,22 @@ pub(crate) fn decide_visible_bounds_unchecked(
             // que «está en el vacío». No se mueve nada.
             return None;
         };
-        let frames = crate::compositor::Frames::new(system, compositor_monitors);
-        let measured = crate::compositor::Offset::measured((current.x, current.y), position);
-        let reachable = frames.reachable(measured);
-        if !reachable.is_empty() {
-            let current_in_compositor =
-                crate::visibility::Rect::new(position.0, position.1, current.w, current.h);
-            // Los candidatos son las pantallas alcanzables del compositor: el
-            // monitor elegido se busca en esta lista, no en la del sistema.
-            match visibility::contain_elegido(&current_in_compositor, &reachable, anchor, elegido) {
-                Verdict::Corrected(corrected) => {
-                    let (x, y) = measured.to_system((corrected.x, corrected.y));
-                    return Some(crate::detail_geometry::Bounds {
-                        x,
-                        y,
-                        w: requested.w,
-                        h: requested.h,
-                    });
-                }
-                Verdict::Visible => return None,
-                Verdict::NoMonitor => {}
-            }
+        // El destino es el monitor que la persona eligió: la colocación
+        // respeta su elección.
+        match decide_in_the_compositor(
+            requested,
+            current,
+            system,
+            compositor_monitors,
+            position,
+            anchor,
+            Destino::Elegido,
+            elegido,
+        ) {
+            ResultadoDelCompositor::Corregir(bounds) => return Some(bounds),
+            ResultadoDelCompositor::Visible => return None,
+            // Sin pantalla alcanzable: la decisión sigue siendo la del sistema.
+            ResultadoDelCompositor::SinPantalla => {}
         }
     }
 
@@ -447,6 +534,12 @@ pub(crate) async fn visible_bounds_chosen(
 ///
 /// La ventana que se movió es la que se **pide**: su rectángulo real es el que
 /// se compara.
+///
+/// El destino es la **pantalla dueña** (#314): la que contiene la posición
+/// observada (dónde soltó la ventana el compositor). El monitor que la
+/// persona eligió (el del config) es sólo el **respaldo**, para cuando no hay
+/// observación del compositor: con observación, una ventana que ya está
+/// visible en su pantalla no se mueve.
 #[cfg(target_os = "linux")]
 pub(crate) fn decide_after_move(
     current: Option<crate::visibility::Rect>,
@@ -456,54 +549,116 @@ pub(crate) fn decide_after_move(
     anchor: Option<crate::visibility::Anchor>,
     elegido: Option<&str>,
 ) -> Option<crate::detail_geometry::Bounds> {
+    use crate::visibility::{self, Verdict};
+
     // Quien arrastra manda: durante el arrastre no se corrige nada.
     if dragging() {
         return None;
     }
     let current = current?;
-    decide_visible_bounds_unchecked(
-        current,
-        system,
-        compositor_monitors,
-        Some(current),
-        compositor_position,
-        anchor,
-        elegido,
-    )
+    // Con observación del compositor, el destino es la pantalla dueña.
+    if let Some(compositor_monitors) = compositor_monitors {
+        let Some(position) = compositor_position else {
+            // El compositor está pero nuestra ventana no aparece en él: no
+            // sabemos dónde está, y «no está en el compositor» no es lo mismo
+            // que «está en el vacío». No se mueve nada.
+            return None;
+        };
+        return match decide_in_the_compositor(
+            current,
+            current,
+            system,
+            compositor_monitors,
+            position,
+            anchor,
+            Destino::DelCompositor,
+            elegido,
+        ) {
+            ResultadoDelCompositor::Corregir(bounds) => Some(bounds),
+            // Sin pantalla alcanzable no hay destino: no se mueve nada.
+            ResultadoDelCompositor::Visible | ResultadoDelCompositor::SinPantalla => None,
+        };
+    }
+    // Sin observación del compositor: el destino es el monitor que la persona
+    // eligió, que es el respaldo de la regla.
+    match visibility::contain_elegido(&current, system, anchor, elegido) {
+        Verdict::Visible | Verdict::NoMonitor => None,
+        Verdict::Corrected(r) => Some(crate::detail_geometry::Bounds {
+            x: r.x,
+            y: r.y,
+            w: r.w,
+            h: r.h,
+        }),
+    }
+}
+
+/// Lo que pasó al devolver la ventana a una pantalla (#314).
+///
+/// El episodio se cierra **sólo** cuando la ventana está efectivamente donde
+/// debe: una lectura fallida no lo dice.
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Recuperacion {
+    /// La ventana ya estaba donde debía: no hay nada que corregir.
+    EnSuSitio,
+    /// El gestor no concedió el movimiento: el enfriamiento queda anotado y
+    /// el intento siguiente queda programado.
+    Rechazada,
+    /// No se pudo leer la posición: no se sabe dónde está la ventana.
+    SinLectura,
 }
 
 /// Por el camino de la colocación: la misma regla, el mismo ciclo y la misma
 /// generación (una colocación posterior cancela a esta).
 ///
-/// Devuelve si hubo que corregir: `false` significa que la ventana ya estaba
-/// donde debía (el episodio se cierra).
+/// Devuelve qué pasó: el episodio se cierra sólo cuando la ventana está
+/// efectivamente donde debía.
 #[cfg(target_os = "linux")]
 pub(crate) async fn recover_after_move(
     window: &tauri::WebviewWindow,
     anchor: Option<crate::visibility::Anchor>,
-) -> bool {
+) -> Recuperacion {
     let Some(inputs) = rule_inputs(window).await else {
-        return false;
+        // Sin los números de la regla no hay nada que decidir: la lectura
+        // falló y el episodio sigue abierto.
+        return Recuperacion::SinLectura;
     };
-    // El monitor preferido de este camino es el del **config** (`dock_monitor`).
+    // El monitor preferido de este camino es el del **config** (`dock_monitor`):
+    // es el respaldo, para cuando no hay observación del compositor.
     let elegido = dock_monitor(window);
+    // Sin la posición real de la ventana no se puede decidir nada.
+    let Some(current) = inputs.current else {
+        return Recuperacion::SinLectura;
+    };
     let Some(corrected) = decide_after_move(
-        inputs.current,
+        Some(current),
         &inputs.system,
         inputs.compositor_monitors.as_deref(),
         inputs.compositor_position,
         anchor,
         elegido.as_deref(),
     ) else {
-        return false;
+        // La ventana ya estaba donde debía.
+        return Recuperacion::EnSuSitio;
     };
-    move_window_to(window, corrected).await;
-    true
+    let applied = move_window_to(window, corrected).await;
+    if applied {
+        // La ventana volvió a una pantalla: el episodio se cierra (lo hace el
+        // propio movimiento, que ya la dejó donde debía).
+        Recuperacion::EnSuSitio
+    } else {
+        // El gestor no concedió el movimiento: el enfriamiento queda anotado
+        // y el intento siguiente, programado.
+        Recuperacion::Rechazada
+    }
 }
 
 /// Mueve la ventana al punto corregido (#314), por el camino de la colocación.
 #[cfg(target_os = "linux")]
-async fn move_window_to(window: &tauri::WebviewWindow, bounds: crate::detail_geometry::Bounds) {
+async fn move_window_to(
+    window: &tauri::WebviewWindow,
+    bounds: crate::detail_geometry::Bounds,
+) -> bool {
     let scale = window.scale_factor().unwrap_or(1.0);
     let generation = current_generation();
     let placement = Placement {
@@ -527,11 +682,13 @@ async fn move_window_to(window: &tauri::WebviewWindow, bounds: crate::detail_geo
                 report.reason
             );
         }
+        false
     } else {
         // La ventana volvió a una pantalla: el episodio se cierra, el próximo
         // fallo volvería a avisar y no queda ningún intento pendiente.
         let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
         watches.entry(label).or_default().close_episode();
+        true
     }
 }
 
@@ -554,6 +711,17 @@ pub(crate) fn refuse_watched(label: &str, now: Instant) -> bool {
     warn
 }
 
+/// Las ventanas a las que la regla de visibilidad se aplica (#314).
+///
+/// La regla es de la **tira** y de su **panel de detalle**: las demás
+/// ventanas (Ajustes, el overlay, el selector de idioma) no se vigilan, no se
+/// leen y no se corrigen. Ajustes es una ventana normal: el gestor de
+/// ventanas ya la mantiene dentro del área de trabajo y la regla no le hace
+/// falta (además, el ciclo de corrección fija el tamaño de la ventana).
+pub(crate) fn la_regla_manda_en(etiqueta: &str) -> bool {
+    etiqueta == crate::WIDGET || etiqueta == crate::DETAIL
+}
+
 /// La ventana se movió (#314): se anota dónde está y se difiere la corrección.
 ///
 /// Corregir mientras la persona mueve la ventana no sirve: el gestor de
@@ -562,6 +730,11 @@ pub(crate) fn refuse_watched(label: &str, now: Instant) -> bool {
 /// a que la ventana se quede quieta un momento (`MOVE_STILL_FOR`).
 #[cfg(target_os = "linux")]
 pub(crate) async fn on_window_moved(window: &tauri::WebviewWindow) {
+    // La regla es de la tira y de su panel de detalle (#314): las demás
+    // ventanas ni se leen ni se vigilan.
+    if !la_regla_manda_en(window.label()) {
+        return;
+    }
     if dragging() {
         return;
     }
@@ -586,6 +759,11 @@ pub(crate) async fn on_window_moved(window: &tauri::WebviewWindow) {
 /// necesita para corregir).
 #[cfg(target_os = "linux")]
 pub(crate) fn registra_movimiento(label: &str, current: Option<crate::visibility::Rect>) {
+    // La regla es de la tira y de su panel de detalle (#314): las demás
+    // ventanas no se vigilan.
+    if !la_regla_manda_en(label) {
+        return;
+    }
     // La puerta se consulta aquí: este camino decide por sí mismo.
     if dragging() {
         return;
@@ -687,32 +865,129 @@ pub(crate) fn puede_actuar(puerta_armada: bool, vigilancia_lista: bool) -> bool 
     !puerta_armada && vigilancia_lista
 }
 
+/// Lo que el intento tiene que hacer (#314).
+///
+/// Es una decisión de valores: se puede comprobar sola, sin ventana nativa.
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Paso {
+    /// La puerta del arrastre está armada: no se corrige nada. No hace falta
+    /// reprogramar: el desarme y la caducidad del plazo ya lo hacen.
+    PuertaArmada,
+    /// Otro intento es más reciente: ese manda (no habría dos cadenas).
+    Superado,
+    /// Todavía no es el momento: el intento se reprograma dentro de este plazo.
+    Esperar(Duration),
+    /// El intento puede actuar.
+    Actuar,
+}
+
+/// El paso del intento (#314): lo decide la vigilancia de la ventana.
+#[cfg(target_os = "linux")]
+fn paso_del_intento(watch: &MoveWatch, now: Instant, attempt: u64, puerta_armada: bool) -> Paso {
+    // La puerta del arrastre y la vigilancia deciden si el intento puede
+    // actuar.
+    if !puede_actuar(puerta_armada, watch.es_el_mas_reciente(attempt)) {
+        return if puerta_armada {
+            Paso::PuertaArmada
+        } else {
+            Paso::Superado
+        };
+    }
+    if watch.may_act(now, attempt) {
+        return Paso::Actuar;
+    }
+    // Todavía no es el momento: el enfriamiento o la ventana que se mueve.
+    match watch.espera_para_el_siguiente(now) {
+        Some(espera) => Paso::Esperar(espera),
+        None => Paso::Actuar,
+    }
+}
+
+/// Prepara el intento (#314): si no puede actuar, se reprograma.
+///
+/// La cadena no depende de que pase algo externo: un intento que no puede
+/// actuar deja el siguiente programado.
+#[cfg(target_os = "linux")]
+pub(crate) fn prepara_el_intento(
+    etiqueta: &str,
+    now: Instant,
+    attempt: u64,
+    puerta_armada: bool,
+) -> Paso {
+    let paso = {
+        let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+        match watches.get_mut(etiqueta) {
+            Some(watch) => paso_del_intento(watch, now, attempt, puerta_armada),
+            // Sin vigilancia no hay nada que hacer: no hay cadena que seguir.
+            None => Paso::Superado,
+        }
+    };
+    if let Paso::Esperar(espera) = paso {
+        // El intento se reprograma solo: la cadena sigue viva sin que pase
+        // nada externo.
+        schedule_retry(etiqueta, espera);
+    }
+    paso
+}
+
+/// Cierra el episodio o deja el intento pendiente (#314).
+///
+/// El episodio se cierra **sólo** cuando la ventana está efectivamente donde
+/// debe: una lectura fallida no lo dice, así que el intento se reprograma.
+///
+/// Devuelve si el episodio quedó cerrado.
+#[cfg(target_os = "linux")]
+pub(crate) fn resuelve_el_episodio(etiqueta: &str, resultado: Recuperacion, now: Instant) -> bool {
+    match resultado {
+        Recuperacion::EnSuSitio => {
+            let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+            watches
+                .entry(etiqueta.to_string())
+                .or_default()
+                .close_episode();
+            true
+        }
+        Recuperacion::Rechazada => {
+            // El enfriamiento ya quedó anotado y el intento siguiente ya está
+            // programado (lo hace el propio rechazo).
+            false
+        }
+        Recuperacion::SinLectura => {
+            {
+                let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+                watches
+                    .entry(etiqueta.to_string())
+                    .or_default()
+                    .sin_lectura(now);
+            }
+            // La ventana sigue sin saber dónde está: el episodio no se cierra
+            // y el intento se reprograma (con la espera de un rechazo: no tiene
+            // sentido reintentar cada 400 ms algo que no se puede leer).
+            schedule_retry(etiqueta, MOVE_COOLDOWN);
+            false
+        }
+    }
+}
+
 /// El intento diferido: si la ventana ha podido quedar quieta, se corrige.
 #[cfg(target_os = "linux")]
 async fn attempt_correction(window: &tauri::WebviewWindow, attempt: u64) {
+    let etiqueta = window.label().to_string();
     // La persona volvió a agarrar la tira dentro de la espera: la app no
-    // corrige en mitad de un arrastre (#314).
+    // corrige en mitad de un arrastre (#314). No hace falta reprogramar: el
+    // desarme y la caducidad del plazo ya lo hacen.
     let puerta_armada = dragging();
-    let label = window.label().to_string();
-    let vigilancia_lista = {
-        let watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
-        watches
-            .get(&label)
-            .map(|w| w.may_act(Instant::now(), attempt))
-            .unwrap_or(false)
-    };
-    if !puede_actuar(puerta_armada, vigilancia_lista) {
-        // O la puerta está armada (quien arrastra manda) o la ventana sigue
-        // moviéndose, hay enfriamiento o este intento ya fue sustituido por
-        // otro más reciente: el próximo lo intentará de nuevo.
-        return;
+    match prepara_el_intento(&etiqueta, Instant::now(), attempt, puerta_armada) {
+        // La puerta armada u otro intento más reciente: ese manda.
+        Paso::PuertaArmada | Paso::Superado => return,
+        // Todavía no es el momento: el intento quedó reprogramado.
+        Paso::Esperar(_) => return,
+        Paso::Actuar => {}
     }
     let anchor = dock_anchor(window);
-    if !recover_after_move(window, Some(anchor)).await {
-        // La ventana ya estaba donde debía: el episodio se cierra.
-        let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
-        watches.entry(label).or_default().close_episode();
-    }
+    let resultado = recover_after_move(window, Some(anchor)).await;
+    resuelve_el_episodio(&etiqueta, resultado, Instant::now());
 }
 
 // ───── el estado de la corrección, por ventana (#314) ─────
@@ -756,10 +1031,14 @@ pub(crate) struct MoveWatch {
     /// Desde cuándo lleva esa posición.
     since: Option<Instant>,
     /// Hasta cuándo no se intenta corregir: tras un rechazo, otro tiene el
-    /// control de la ventana.
+    /// control de la ventana; tras una lectura fallida, no se sabe dónde está.
     cooldown_until: Option<Instant>,
     /// Cuándo toca el intento programado (#314): al terminar el enfriamiento
     /// de un rechazo o, si la puerta se desarmó, en el acto.
+    ///
+    /// Es el reloj del **intento programado**. El enfriamiento (hasta cuándo
+    /// no se intenta) es otro plazo: tras un rechazo los dos coinciden, y el
+    /// desarme los alinea (el intento espera al enfriamiento si lo hay).
     retry_at: Option<Instant>,
     /// El número del último intento programado (#314).
     attempt: u64,
@@ -794,12 +1073,61 @@ impl MoveWatch {
     }
 
     /// Anota la posición en la que está la ventana ahora.
+    ///
+    /// Una lectura fallida **no dice nada**: no se sabe dónde está la
+    /// ventana, así que se conserva la observación anterior (la posición y el
+    /// plazo). Un `None` no es «está en el vacío» (una ventana fuera de
+    /// pantalla se lee bien: sigue siendo visible para el gestor).
     pub(crate) fn observe(&mut self, current: Option<crate::visibility::Rect>, now: Instant) {
-        if current != self.last {
+        let Some(current) = current else {
+            return;
+        };
+        if Some(current) != self.last {
             // La ventana se movió: el plazo vuelve a empezar.
-            self.last = current;
+            self.last = Some(current);
             self.since = Some(now);
         }
+    }
+
+    /// Si este intento es el más reciente de los programados (#314).
+    pub(crate) fn es_el_mas_reciente(&self, attempt: u64) -> bool {
+        self.attempt == attempt
+    }
+
+    /// Cuánto falta para el siguiente intento (#314); `None` si el intento puede
+    /// actuar ahora.
+    ///
+    /// Lo retrasan tres cosas: que la ventana se quede quieta, que termine el
+    /// enfriamiento y el plazo que dejó la última lectura fallida. El
+    /// siguiente intento es lo que tarde más de las tres.
+    pub(crate) fn espera_para_el_siguiente(&self, now: Instant) -> Option<Duration> {
+        if self.ready(now) {
+            return None;
+        }
+        let quieta = match self.since {
+            Some(since) => since + MOVE_STILL_FOR,
+            // Sin posición conocida no se sabe si la ventana está quieta: se
+            // espera el mismo plazo que tras un movimiento.
+            None => now + MOVE_STILL_FOR,
+        };
+        let cuando = match self.cooldown_until {
+            Some(until) => quieta.max(until),
+            None => quieta,
+        };
+        let cuando = match self.retry_at {
+            Some(at) => cuando.max(at),
+            None => cuando,
+        };
+        Some(cuando.saturating_duration_since(now))
+    }
+
+    /// La última lectura falló (#314): no se sabe dónde está la ventana, así
+    /// que se espera como tras un rechazo (otro puede tener el control de la
+    /// ventana) antes de volver a intentarlo.
+    pub(crate) fn sin_lectura(&mut self, now: Instant) {
+        let hasta = now + MOVE_COOLDOWN;
+        self.cooldown_until = Some(hasta);
+        self.retry_at = Some(hasta);
     }
 
     /// Si toca corregir ahora: la ventana lleva quieta y no hay enfriamiento.
@@ -843,8 +1171,14 @@ impl MoveWatch {
 
     /// La puerta se desarmó: el arrastre terminó y la ventana pudo quedar fuera
     /// de pantalla, así que el intento toca ya (#314).
+    ///
+    /// Si hay enfriamiento pendiente, el intento espera a que termine: otro
+    /// tiene el control de la ventana y no se puede mover.
     pub(crate) fn release(&mut self, now: Instant) {
-        self.retry_at = Some(now);
+        self.retry_at = Some(match self.cooldown_until {
+            Some(until) => until.max(now),
+            None => now,
+        });
     }
 
     /// Lo que falta para el intento programado; `None` si no hay ninguno.
@@ -914,6 +1248,34 @@ pub(crate) fn reset_watches() {
         .unwrap_or_else(|e| e.into_inner())
         .clear();
     clear_retries();
+}
+
+/// Anota la posición observada de una ventana con el reloj ya calculado: el
+/// seam que permite comprobar los plazos sin esperar.
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn observa_en(etiqueta: &str, current: Option<crate::visibility::Rect>, now: Instant) {
+    let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+    let watch = watches.entry(etiqueta.to_string()).or_default();
+    watch.observe(current, now);
+}
+
+/// Reserva el número del próximo intento de una ventana: el seam que permite
+/// preguntar por un intento concreto.
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn reserva_intento(etiqueta: &str) -> u64 {
+    let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+    watches
+        .entry(etiqueta.to_string())
+        .or_default()
+        .next_attempt()
+}
+
+/// Si el episodio de una ventana sigue abierto (para las pruebas): un
+/// episodio cerrado vuelve a avisar del fallo.
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn episodio_abierto(etiqueta: &str) -> bool {
+    let watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+    watches.get(etiqueta).map(|w| w.warned).unwrap_or(false)
 }
 
 /// El anclaje que dice la configuración: el borde al que la tira está pegada.
