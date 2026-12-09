@@ -35,4 +35,4 @@ Resolver los 17 avisos DS053 del alcance en `src/styles.css` (`.logo`/`.logo__*`
 ## Delivery
 
 - PR [#387](https://github.com/egdev6/quorb/pull/387), rama `feat/386-ds053-logo-ring-overlay` en `sosan/quorb`.
-- Commits: `867a2cb` (cambio principal), `a8c0034` (merge main), `1f65b6b` (inventario i18n), commit R1 (review fixes + este doc).
+- Commits: `867a2cb` (cambio principal), `a8c0034` (merge main), `1f65b6b` (inventario i18n), `a02d4f7` (review fixes + este doc), `8405b46` (modos 100644).
