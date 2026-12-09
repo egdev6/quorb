@@ -170,9 +170,10 @@ pub(crate) mod hyprland {
     }
 
     pub fn available() -> Option<Hyprland> {
-        let monitors = run(&["monitors", "-j"]);
+        // Sin monitores no hace falta preguntar por los clientes: acota la espera.
+        let monitors = run(&["monitors", "-j"])?;
         let clients = run(&["clients", "-j"]);
-        from_outputs(monitors.as_deref(), clients.as_deref())
+        from_outputs(Some(&monitors), clients.as_deref())
     }
 
     impl CompositorFrame for Hyprland {

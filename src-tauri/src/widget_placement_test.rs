@@ -2743,6 +2743,24 @@ fn the_expired_gate_schedules_nothing() {
     );
 }
 
+/// Consultar la puerta vencida no se come el desarme tardío (#314): si la
+/// consulta limpiara el plazo, el desarme ya no encontraría una puerta armada.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_late_disarm_after_querying_the_expired_gate_still_schedules() {
+    let _guard = GateGuard::take();
+    record_move("widget");
+    clear_retries();
+    arm_drag_until(std::time::Instant::now() - std::time::Duration::from_secs(1));
+    assert!(!dragging(), "la puerta vencida no está armada");
+    set_dragging(false, 1);
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_STILL_FOR)],
+        "consultar la puerta vencida no se come el desarme tardío"
+    );
+}
+
 /// Un desarme que llega tarde (la puerta ya venció) programa el intento de
 /// la ventana vigilada: el desarme es lo que reabre la corrección (#314).
 #[cfg(target_os = "linux")]
