@@ -45,6 +45,14 @@
 - **S18** (owner, ronda 3, **recomendado**, no bloqueante): «**Reintentos sin tope:** rechazo → reintento a los 2 s → rechazo… indefinidamente mientras el gestor no conceda. No inunda el log, pero conviene un máximo por episodio o un retroceso creciente.» / «**Limpieza al cerrar la ventana:** `MoveWatch` guarda el handle y la entrada no se borra nunca. Quítala en `WindowEvent::Destroyed`.» / «**Pruebas por comportamiento:** `el_intento_consulta_la_puerta_antes_de_corregir` y las nuevas comprobaciones de `los_cables_de_la_regla_estan_puestos` leen el texto del código (`include_str!`). Mejor probar el efecto: con la puerta armada, `attempt_correction` no mueve nada.»
   - Aceptación: un máximo por episodio o un retroceso creciente; la entrada de la ventana vigilada se borra al destruirse la ventana; los cables se prueban por efecto y no por texto.
   - Respuesta: el enfriamiento **crece** con los rechazos del episodio (2 s → 4 s → 8 s → 16 s → 30 s, con tope) y **no se abandona** el reintento: si el gestor concede más tarde, la ventana vuelve; el aviso sigue siendo uno por episodio. La ventana destruida se olvida (`WindowEvent::Destroyed` → `forget_window`), así que su entrada y su handle no quedan para siempre. La guarda del intento y el camino del movimiento se prueban **por efecto** (`puede_actuar` es una decisión de valores; el camino con datos planos deja un intento programado). Los cables que no se pueden observar sin una app de Tauri real (el handler del `Moved` y el registro en el `invoke_handler`) siguen siendo estructurales, y el test dice por qué.
+- **S19** (owner, punto 1 de los cambios del 2026-12-04): «**No reescribir la elección de la persona en el config.**… La regla corrige **la posición de la ventana en tiempo de ejecución**; el config solo cambia cuando la persona arrastra o elige otra pantalla.»
+  - Aceptación: la recuperación devuelve la ventana a la **pantalla dueña** (la que contiene la posición observada), no al monitor del config; el config queda sólo como respaldo cuando no hay observación del compositor.
+- **S20** (owner, punto 2 de los cambios del 2026-12-04): «…la regla tiene que asumir corrimiento 0 y comportarse como hoy, y eso debe tener su prueba.»
+  - Aceptación: sin compositor, la decisión se toma en el marco del sistema con el monitor elegido (como hoy), con su prueba.
+- **S21** (contributor, de la revisión interna): una lectura fallida («no pude leer») **no** dice que la ventana esté en el vacío: se conserva la observación anterior.
+  - Aceptación: tras una lectura fallida, la vigilancia sigue sabiendo dónde está la ventana y el plazo no se reinicia.
+- **S22** (contributor, de la revisión interna): el intento **se reprograma solo**: la cadena no depende de que pase un evento externo.
+  - Aceptación: un intento que no puede actuar (enfriamiento, ventana moviéndose, lectura fallida) deja el siguiente programado; y si hay un intento más reciente, ése manda y no hay dos cadenas.
 
 ## Decisiones
 
@@ -63,13 +71,18 @@
 - **D13**: `MoveWatch` lleva un **número de intento por ventana**: si dos `Moved` en la misma posición lanzan dos tareas, sólo actúa la más reciente, y una lectura que llega desordenada respecto de la del intento más nuevo se descarta.
 - **D14**: `set_drag_active` lleva **número de secuencia** y el backend descarta los avisos con una secuencia más vieja que la última aplicada: una renovación ya en vuelo no puede rearmar la puerta después de un desarme.
 
-Límites conocidos de esta ronda (D10-D14):
+- **D15**: el destino de la **recuperación** es la **pantalla dueña** (la que contiene la posición observada por el compositor); el monitor que la persona eligió es sólo el respaldo cuando no hay observación. La **colocación** sigue respetando la elección del config: son dos caminos con distinta fuente de verdad, no dos modelos.
+- **D16**: una lectura fallida («no pude leer») **no dice nada**: se conserva la observación anterior. Un `None` no es «está en el vacío» (una ventana fuera de pantalla sigue siendo visible para el gestor y se lee bien).
+- **D17**: el intento **se reprograma solo** cuando no puede actuar (al final del enfriamiento, a los 400 ms si la ventana se mueve, a los 2 s si no se pudo leer); si hay un intento más reciente, ése manda. Y una lectura fallida **no** cierra el episodio: lo reprograma.
+- **D18**: la regla es de la **tira y de su panel de detalle**: las demás ventanas no se leen, no se vigilan y no se corrigen (Ajustes es una ventana normal, y el ciclo de corrección fija el tamaño).
 
-- Un rechazo reintenta cada `MOVE_COOLDOWN` mientras el gestor siga rechazando: el aviso sigue siendo una vez por episodio (no hace ruido), pero los intentos se repiten mientras la ventana no se pueda mover.
-- La caducidad del TTL (cuando `dragging()` descubre el plazo vencido) no programa reintento: sólo el desarme explícito o un `Moved` nuevo lo hacen.
-- Un reintento que despierta con la puerta armada se descarta sin reprogramarse: lo cubren el siguiente `Moved` o el desarme.
+Límites conocidos (después de D15-D18, que cerraron los de la ronda anterior):
 
-Dos de estos límites son los que la ronda 3 del owner convirtió en bloqueantes: el segundo es **S17** (la caducidad no programa el reintento) y el primero es el **recomendado de S18** (reintentos sin tope).
+- Un rechazo **no** se abandona: el enfriamiento crece con los rechazos del episodio (2 s → 4 s → 8 s → 16 s → 30 s, con tope) y el reintento sigue programado. El aviso sigue siendo una vez por episodio (no hace ruido).
+- La caducidad del TTL **sí** programa el reintento de las ventanas vigiladas (S17).
+- Un reintento que despierta con la puerta armada **se reprograma** (D17): la cadena no depende de un evento externo.
+- Con observación del compositor pero **sin pantalla alcanzable**, no se mueve nada (S3): no hay destino. Sin observación, el destino es el monitor elegido (el respaldo).
+- La ventana se identifica en el compositor por **clase y tamaño exactos**: con escala ≠ 1 el camino del compositor puede no encontrar la ventana (queda sin medir).
 
 ## Mecanismo (medido)
 
@@ -169,9 +182,9 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 
 ## El corte de esta PR1
 
-- PR1 es **una** unidad de trabajo: los commits `e3ccba4` (la regla pura), `4284f4b` (aplicarla en los dos funnels y en el movimiento), `459283f` (este documento), `08b1211` (la puerta que caduca y la corrección que no pelea con quien mueve la ventana), `be5d563` (el documento y el inventario tras el re-corte), `f69506c` (los caminos de fallo de la puerta y del reintento) y `114e439` (las decisiones de la segunda ronda y el inventario regenerado), más el inventario regenerado tras el rebase y `a0890ef` (la semilla de la secuencia, S16).
+- PR1 es **una** unidad de trabajo: los commits `e3ccba4` (la regla pura), `4284f4b` (aplicarla en los dos funnels y en el movimiento), `459283f` (este documento), `08b1211` (la puerta que caduca y la corrección que no pelea con quien mueve la ventana), `be5d563` (el documento y el inventario tras el re-corte), `f69506c` (los caminos de fallo de la puerta y del reintento) y `114e439` (las decisiones de la segunda ronda y el inventario regenerado), más el inventario regenerado tras el rebase, `a0890ef` (la semilla de la secuencia, S16), `e1f3563` (la caducidad programa el reintento y el enfriamiento crece), `632c4f8` (los cables probados por efecto) y `c4edc2e` (la recuperación va a la pantalla dueña y el intento se reprograma solo).
 - **Rebase sobre `upstream/main`** (`6912080`, la migración a `@egdev/ui` 0.30.0): la rama estaba **121 commits atrás** y la PR quedó en `CONFLICTING`. El conflicto real era `docs/i18n-inventory.md` (se regenera con el script); `src/Widget.tsx` y `src/lib/auto-hide.test.ts` se auto-fusionaron porque nuestro cambio es lógica de la puerta y los del DS son selectores y props. **Upstream no tocó el Rust de esta PR** (`visibility.rs`, `compositor.rs`, `widget_placement.rs`, `detail_placement.rs`, `lib.rs`): no hubo conflicto ahí.
-- Su diff contra `upstream/main` es **+4013/−24**: producción +1581/−18, tests +2101/−3, docs +331/−3.
+- Su diff contra `upstream/main` es **+4731/−26**: producción +1948, tests +2427, docs +356.
 - Pasa a propósito de la referencia de ~400 líneas del mantenedor: pidió que PR1 aplicara la regla en los funnels de Linux de la tira **y** del panel de detalle **y** en `WindowEvent::Moved`, y con `WindowEvent::Moved` la puerta de arrastre es obligatoria (sin ella el backend mueve la ventana mientras la persona arrastra).
 - Fuera de Linux no cambia ningún comportamiento, y el cambio del front es sólo lógica (una llamada nueva, `setDragActive`): sin markup, sin estilos y sin componentes del sistema de diseño.
 
@@ -208,6 +221,10 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T32 | S17 | inline | hecho | `e1f3563` — al vencer el plazo de la puerta, `dragging()` programa el reintento de las ventanas vigiladas (fuera del lock); como el plazo queda en `None`, sólo la primera consulta que descubre la caducidad lo programa.
 - T33 | S15 | inline | pendiente | — — la evidencia en vivo después del arreglo: fragmento de log o grabación corta, publicado como comentario en la PR #363.
 - T34 | S18 | inline | hecho | `e1f3563` (el enfriamiento crece con los rechazos del episodio y la ventana destruida se olvida) y `632c4f8` (la guarda del intento y el camino del movimiento probados por efecto; los cables que no son observables quedan estructurales, con el porqué).
+- T35 | S19 | inline | hecho | `c4edc2e` — la recuperación va a la pantalla dueña; el monitor del config queda sólo como respaldo.
+- T36 | S21 | inline | hecho | `c4edc2e` — una lectura fallida no toca la vigilancia.
+- T37 | S22 | inline | hecho | `c4edc2e` — el intento se reprograma solo; una lectura fallida no cierra el episodio.
+- T38 | S18 | inline | hecho | `c4edc2e` — la regla es de la tira y de su panel de detalle (filtro por etiqueta en el handler del `Moved` y en el camino de la vigilancia).
 
 ## Riesgo
 
