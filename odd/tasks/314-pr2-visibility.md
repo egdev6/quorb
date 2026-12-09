@@ -202,7 +202,8 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 
 - PR1 es **una** unidad de trabajo: los commits `e3ccba4` (la regla pura), `4284f4b` (aplicarla en los dos funnels y en el movimiento), `459283f` (este documento), `08b1211` (la puerta que caduca y la corrección que no pelea con quien mueve la ventana), `be5d563` (el documento y el inventario tras el re-corte), `f69506c` (los caminos de fallo de la puerta y del reintento) y `114e439` (las decisiones de la segunda ronda y el inventario regenerado), más el inventario regenerado tras el rebase, `a0890ef` (la semilla de la secuencia, S16), `e1f3563` (la caducidad programa el reintento y el enfriamiento crece), `632c4f8` (los cables probados por efecto) y `c4edc2e` (la recuperación va a la pantalla dueña y el intento se reprograma solo).
 - **Rebase sobre `upstream/main`** (`6912080`, la migración a `@egdev/ui` 0.30.0): la rama estaba **121 commits atrás** y la PR quedó en `CONFLICTING`. El conflicto real era `docs/i18n-inventory.md` (se regenera con el script); `src/Widget.tsx` y `src/lib/auto-hide.test.ts` se auto-fusionaron porque nuestro cambio es lógica de la puerta y los del DS son selectores y props. **Upstream no tocó el Rust de esta PR** (`visibility.rs`, `compositor.rs`, `widget_placement.rs`, `detail_placement.rs`, `lib.rs`): no hubo conflicto ahí.
-- Su diff contra `upstream/main`, medido en `cc41cee`, es **+5478/−26**: producción +2379, tests +2708, docs +391.
+- Su diff contra `upstream/main`, medido en `cc41cee`, era **+5478/−26**: producción +2379, tests +2708, docs +391.
+- **Ronda 4** (medido en `79ecb45`): producción **+1393/−20** (código 1071, comentarios 202, líneas en blanco 120), tests +2366. Bajó con los reintentos fuera (D24, a la PR 1.2, encadenada a esta) y los comentarios reducidos al porqué (T46). Lo que queda por encima de las +916 es el movimiento: el handler de `WindowEvent::Moved` con su puerta de arrastre (sin ella la regla pelea con quien arrastra), la semilla de la secuencia (S16) y el límite de `hyprctl` (S23).
 - Pasa a propósito de la referencia de ~400 líneas del mantenedor: pidió que PR1 aplicara la regla en los funnels de Linux de la tira **y** del panel de detalle **y** en `WindowEvent::Moved`, y con `WindowEvent::Moved` la puerta de arrastre es obligatoria (sin ella el backend mueve la ventana mientras la persona arrastra).
 - Fuera de Linux no cambia ningún comportamiento, y el cambio del front es sólo lógica (una llamada nueva, `setDragActive`): sin markup, sin estilos y sin componentes del sistema de diseño.
 
@@ -249,8 +250,8 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T42 | S23, D23 | inline | hecho | `fe127f4` — `hyprctl` con límite de tiempo y fuera de los workers async, con su prueba.
 - T43 | S24, D24 | worker | hecho | `85d9548` — los reintentos y el retroceso salen a la PR 1.2; queda el intento diferido.
 - T44 | S26, S27, D25, D26 | worker | hecho | `85d9548` — `dragging()` puro, `decide_*` puras y el código muerto fuera.
-- T45 | S25 | worker | pendiente | — — identificadores de Rust en inglés (producción y pruebas).
-- T46 | S24 | worker | pendiente | — — comentarios de producción reducidos al porqué; lo demás, a este documento.
+- T45 | S25 | worker | hecho | `3e54c36` — identificadores de Rust en inglés (producción y pruebas).
+- T46 | S24 | worker | hecho | `79ecb45` — comentarios de producción reducidos al porqué; lo demás, a este documento.
 - T47 | S28 | contributor | pendiente | — — la evidencia en vivo del detalle recuperado y del arrastre del compositor sin ruido en el log; el DPI mixto se declara no probado si no se prueba.
 
 ## Riesgo
