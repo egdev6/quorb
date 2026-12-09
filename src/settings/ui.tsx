@@ -130,11 +130,11 @@ export function SecretInput({
           onChange={(e) => setValue(e.target.value)}
         />
       </Field>
-      <Button type="button" variant="primary" disabled={busy || !value.trim()} onClick={() => save(value)}>
+      <Button size="sm" type="button" variant="primary" disabled={busy || !value.trim()} onClick={() => save(value)}>
         {t(locale, 'settings.common.save')}
       </Button>
       {configured && (
-        <Button type="button" variant="neutral" disabled={busy} onClick={() => save('')} title={t(locale, 'settings.common.deleteKeyTitle')}>
+        <Button size="sm" type="button" variant="neutral" disabled={busy} onClick={() => save('')} title={t(locale, 'settings.common.deleteKeyTitle')}>
           {t(locale, 'settings.common.remove')}
         </Button>
       )}
