@@ -2001,17 +2001,13 @@ pub fn run() {
                     //
                     // El movimiento se atiende **también durante el arrastre**:
                     // la ventana se registra en la vigilancia (para que el
-                    // desarme y la caducidad del plazo la encuentren), pero
-                    // no se corrige nada mientras la persona arrastra.
+                    // desarme la encuentre), pero no se corrige nada mientras
+                    // la persona arrastra.
                     if widget_placement::la_regla_manda_en(window.label()) {
-                        let app = window.app_handle().clone();
-                        let label = window.label().to_string();
-                        tauri::async_runtime::spawn(async move {
-                            let Some(moved) = app.get_webview_window(&label) else {
-                                return;
-                            };
-                            widget_placement::on_window_moved(&moved).await;
-                        });
+                        if let Some(moved) = window.app_handle().get_webview_window(window.label())
+                        {
+                            widget_placement::on_window_moved(&moved);
+                        }
                     }
                 }
             }

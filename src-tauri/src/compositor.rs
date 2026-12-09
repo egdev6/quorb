@@ -42,22 +42,6 @@ impl CompositorFrame for Unavailable {
     }
 }
 
-/// La pantalla del compositor que tiene la ventana ahora mismo: la de más
-/// solape. `None` si la ventana está en el vacío o no hay compositor.
-// Es la capacidad que usará la observación de la dueña.
-#[allow(dead_code)]
-pub fn window_owner(
-    frame: &dyn CompositorFrame,
-    class: &str,
-    width: u32,
-    height: u32,
-) -> Option<String> {
-    let monitors = frame.monitors()?;
-    let (x, y) = frame.window_position(class, width, height)?;
-    let rect = crate::visibility::Rect::new(x, y, width, height);
-    crate::visibility::owner_of(&rect, &monitors).and_then(|m| m.name.clone())
-}
-
 /// El desplazamiento entre los dos marcos, **medido**.
 ///
 /// La convención es una sola: `desplazamiento = sistema − compositor`.

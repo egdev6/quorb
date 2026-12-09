@@ -1074,22 +1074,23 @@ fn mientras_la_persona_arrastra_la_regla_no_mueve_nada() {
         "sin arrastre, la ventana fuera vuelve a su pantalla"
     );
 
-    // Con arrastre: la regla no dice nada (la puerta corta antes).
+    // Con arrastre: el intento no puede actuar (quien arrastra manda: la
+    // puerta corta antes de corregir).
+    record_move("widget");
+    let attempt = reserva_intento("widget");
     avisar(true);
-    let dragging = crate::widget_placement::decide_visible_bounds(
-        requested, &system, None, None, None, None, None,
-    );
-    avisar(false);
+    assert!(dragging(), "la puerta está armada");
     assert!(
-        dragging.is_none(),
+        !may_act("widget", attempt, dragging()),
         "durante el arrastre la app no corrige nada"
     );
+    avisar(false);
 }
 
 // ───── la regla de visibilidad, por el camino vivo (#314) ─────
 //
-// Se prueban por la regla viva (`decide_visible_bounds_unchecked`, la misma
-// que usan `decide_visible_bounds` y `decide_after_move`).
+// Se prueban por la regla viva (`decide_visible_bounds`, la misma
+// que usan la colocación y `decide_after_move`).
 //
 // Números medidos el 2026-11-29: X, eDP-1 0..1920 y HDMI-A-1 1920..4480;
 // compositor, eDP-1 0..1920 y HDMI-A-1 −2560..0. El desplazamiento entre los
@@ -1144,7 +1145,7 @@ fn a_window_the_compositor_sees_in_the_void_is_clipped_into_a_reachable_screen()
     // ve en (−4480, 468). El desplazamiento medido es 4480 y el compositor la
     // ve en el vacío (−4480..−2560 no tiene ninguna pantalla).
     let ventana = crate::visibility::Rect::new(0, 468, 48, 194);
-    let corregida = crate::widget_placement::decide_visible_bounds_unchecked(
+    let corregida = crate::widget_placement::decide_visible_bounds(
         ventana,
         &system,
         Some(&compositor),
@@ -1186,7 +1187,7 @@ fn a_placement_that_targets_the_reachable_screen_is_placed_in_that_screen() {
     let compositor = pantallas_del_compositor();
     let pedida = crate::visibility::Rect::new(1920, 468, 48, 194);
     let actual = crate::visibility::Rect::new(0, 468, 48, 194);
-    let corregida = crate::widget_placement::decide_visible_bounds_unchecked(
+    let corregida = crate::widget_placement::decide_visible_bounds(
         pedida,
         &system,
         Some(&compositor),
@@ -1223,7 +1224,7 @@ fn a_window_the_compositor_sees_inside_is_not_touched() {
     // compositor ve dentro del eDP-1 no se toca. La persona la movió a
     // propósito y la app no pelea con el compositor.
     let ventana = crate::visibility::Rect::new(0, 468, 48, 194);
-    let decision = crate::widget_placement::decide_visible_bounds_unchecked(
+    let decision = crate::widget_placement::decide_visible_bounds(
         ventana,
         &system,
         Some(&compositor),
@@ -1249,7 +1250,7 @@ fn the_detail_in_the_void_comes_back_to_a_reachable_screen() {
     // lo ve en (−2637, 525). El desplazamiento medido es 4480 y el compositor
     // lo ve en el vacío (a la izquierda del HDMI-A-1, que acaba en −2560).
     let ventana = crate::visibility::Rect::new(1843, 525, 77, 80);
-    let corregida = crate::widget_placement::decide_visible_bounds_unchecked(
+    let corregida = crate::widget_placement::decide_visible_bounds(
         ventana,
         &system,
         Some(&compositor),
@@ -1286,7 +1287,7 @@ fn without_a_compositor_the_rule_decides_in_the_system_frame() {
     let ventana = crate::visibility::Rect::new(4403, 192, 48, 194);
     // Sin compositor no hay con qué decidir en su marco: la decisión sigue
     // siendo la del sistema, como siempre.
-    let decision = crate::widget_placement::decide_visible_bounds_unchecked(
+    let decision = crate::widget_placement::decide_visible_bounds(
         ventana,
         &system,
         None,
@@ -1316,7 +1317,7 @@ fn without_a_reachable_screen_nothing_is_moved() {
     // compositor a una pantalla del sistema: no hay destino y no se mueve
     // nada.
     let ventana = crate::visibility::Rect::new(0, 468, 48, 194);
-    let decision = crate::widget_placement::decide_visible_bounds_unchecked(
+    let decision = crate::widget_placement::decide_visible_bounds(
         ventana,
         &system,
         Some(&compositor),
@@ -1341,7 +1342,7 @@ fn without_data_nothing_is_moved() {
     let compositor = pantallas_del_compositor();
     let ventana = crate::visibility::Rect::new(0, 468, 48, 194);
     // Sin la posición de la ventana en el compositor.
-    let sin_posicion = crate::widget_placement::decide_visible_bounds_unchecked(
+    let sin_posicion = crate::widget_placement::decide_visible_bounds(
         ventana,
         &system,
         Some(&compositor),
@@ -1355,7 +1356,7 @@ fn without_data_nothing_is_moved() {
         "sin la posición en el compositor no se mueve nada: {sin_posicion:?}"
     );
     // Y en la colocación, sin read-back, tampoco.
-    let sin_readback = crate::widget_placement::decide_visible_bounds_unchecked(
+    let sin_readback = crate::widget_placement::decide_visible_bounds(
         ventana,
         &system,
         Some(&compositor),
@@ -1370,7 +1371,7 @@ fn without_data_nothing_is_moved() {
     );
     // Y sin monitores del sistema tampoco.
     let sin_monitores: [crate::visibility::Monitor; 0] = [];
-    let sin_sistema = crate::widget_placement::decide_visible_bounds_unchecked(
+    let sin_sistema = crate::widget_placement::decide_visible_bounds(
         ventana,
         &sin_monitores,
         Some(&compositor),
@@ -1396,7 +1397,7 @@ fn a_window_outside_its_monitor_comes_back_to_the_edge_it_was_glued_to() {
         rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
     }];
     let ventana = crate::visibility::Rect::new(1820, 1000, 100, 200);
-    let corregida = crate::widget_placement::decide_visible_bounds_unchecked(
+    let corregida = crate::widget_placement::decide_visible_bounds(
         ventana,
         &system,
         None,
@@ -1424,7 +1425,7 @@ fn a_correction_that_would_not_move_the_window_is_not_a_correction() {
         rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
     }];
     let ventana = crate::visibility::Rect::new(0, 0, 3000, 2000);
-    let corregida = crate::widget_placement::decide_visible_bounds_unchecked(
+    let corregida = crate::widget_placement::decide_visible_bounds(
         ventana,
         &system,
         None,
@@ -1442,7 +1443,7 @@ fn a_correction_that_would_not_move_the_window_is_not_a_correction() {
     // Y una vez dentro, la regla no propone nada (`None`): moverla donde ya
     // está no la movería y volvería a disparar el evento de movimiento.
     let dentro = crate::visibility::Rect::new(0, 0, 1920, 1080);
-    let quieta = crate::widget_placement::decide_visible_bounds_unchecked(
+    let quieta = crate::widget_placement::decide_visible_bounds(
         dentro,
         &system,
         None,
@@ -1494,15 +1495,17 @@ fn la_correccion_por_movimiento_es_un_punto_fijo() {
     // La ventana quedó fuera de toda pantalla del sistema (5000, 500) y el
     // compositor la ve en (520, 500): el desplazamiento medido es 4480.
     let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
-    let primera = crate::widget_placement::decide_after_move(
+    let primera = match crate::widget_placement::decide_after_move(
         Some(fuera),
         &system,
         Some(&compositor),
         Some((520, 500)),
         None,
         None,
-    )
-    .expect("fuera de toda pantalla, la ventana vuelve a una alcanzable");
+    ) {
+        MoveDecision::Correct(bounds) => bounds,
+        otro => panic!("fuera de toda pantalla, la ventana vuelve a una alcanzable: {otro:?}"),
+    };
     assert_ne!(
         (primera.x, primera.y),
         (fuera.x, fuera.y),
@@ -1522,8 +1525,9 @@ fn la_correccion_por_movimiento_es_un_punto_fijo() {
         None,
         None,
     );
-    assert!(
-        segunda.is_none(),
+    assert_eq!(
+        segunda,
+        MoveDecision::InPlace,
         "la segunda pasada no vuelve a mover: {segunda:?}"
     );
 
@@ -1544,16 +1548,26 @@ fn la_correccion_por_movimiento_es_un_punto_fijo() {
             None,
         );
         assert!(
-            segunda.is_none(),
+            !matches!(segunda, MoveDecision::Correct(_)),
             "con la lectura {nombre} no hay segunda vuelta: {segunda:?}"
         );
     }
 
     // Y sin compositor (la degradación): la corrección es la del marco del
     // sistema, y tampoco se repite.
-    let primera_sin_compositor =
-        crate::widget_placement::decide_after_move(Some(fuera), &system, None, None, None, None)
-            .expect("sin compositor, la ventana vuelve a una pantalla del sistema");
+    let primera_sin_compositor = match crate::widget_placement::decide_after_move(
+        Some(fuera),
+        &system,
+        None,
+        None,
+        None,
+        None,
+    ) {
+        MoveDecision::Correct(bounds) => bounds,
+        otro => {
+            panic!("sin compositor, la ventana vuelve a una pantalla del sistema: {otro:?}")
+        }
+    };
     let segunda_sin_compositor = crate::widget_placement::decide_after_move(
         Some(crate::visibility::Rect::new(
             primera_sin_compositor.x,
@@ -1567,8 +1581,9 @@ fn la_correccion_por_movimiento_es_un_punto_fijo() {
         None,
         None,
     );
-    assert!(
-        segunda_sin_compositor.is_none(),
+    assert_eq!(
+        segunda_sin_compositor,
+        MoveDecision::InPlace,
         "sin compositor tampoco hay segunda vuelta: {segunda_sin_compositor:?}"
     );
 }
@@ -1605,35 +1620,34 @@ fn la_regla_solo_corrige_el_movimiento_si_nadie_arrastra() {
     let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
     let en_el_compositor = Some((520, 500));
 
-    // Arrastrando: la app no mueve nada (quien arrastra manda, S11).
+    // La ventana vigilada: el intento es el más reciente de los programados.
+    record_move("widget");
+    let attempt = reserva_intento("widget");
+
+    // Arrastrando: el intento no puede actuar (quien arrastra manda, S11).
     avisar(true);
-    let durante = crate::widget_placement::decide_after_move(
-        Some(fuera),
-        &system,
-        Some(&compositor),
-        en_el_compositor,
-        None,
-        None,
+    assert!(dragging(), "la puerta está armada");
+    assert!(
+        !may_act("widget", attempt, dragging()),
+        "durante el arrastre la app no corrige nada"
     );
     avisar(false);
-    assert!(
-        durante.is_none(),
-        "durante el arrastre la app no corrige nada: {durante:?}"
-    );
 
     // Sin arrastrar y fuera de pantalla: vuelve a una **alcanzable**. Con el
     // desplazamiento 4480 sólo el HDMI-A-1 del compositor es alcanzable (el
     // eDP-1 cae en el vacío), así que la ventana vuelve a (4416, 500) en el
     // marco del sistema: dentro del HDMI-A-1 (1920..4480).
-    let corregido = crate::widget_placement::decide_after_move(
+    let corregido = match crate::widget_placement::decide_after_move(
         Some(fuera),
         &system,
         Some(&compositor),
         en_el_compositor,
         None,
         None,
-    )
-    .expect("fuera de toda pantalla, la ventana vuelve a una alcanzable");
+    ) {
+        MoveDecision::Correct(bounds) => bounds,
+        otro => panic!("fuera de toda pantalla, la ventana vuelve a una alcanzable: {otro:?}"),
+    };
     assert_eq!(
         corregido,
         crate::detail_geometry::Bounds {
@@ -1654,8 +1668,9 @@ fn la_regla_solo_corrige_el_movimiento_si_nadie_arrastra() {
         None,
         None,
     );
-    assert!(
-        quieta.is_none(),
+    assert_eq!(
+        quieta,
+        MoveDecision::InPlace,
         "dentro de una pantalla, la ventana no se mueve: {quieta:?}"
     );
 }
@@ -1761,23 +1776,23 @@ fn los_cables_de_la_regla_estan_puestos() {
     // El cable se queda como prueba estructural: no se puede observar sin
     // una app de Tauri real.
     let movida = colocacion
-        .find("pub(crate) async fn on_window_moved(")
+        .find("pub(crate) fn on_window_moved(")
         .expect("el camino del movimiento existe");
     let bloque = bloque_que_abre(colocacion, movida);
     assert!(
-        bloque.contains("registra_movimiento("),
-        "el movimiento pasa su etiqueta y su rectángulo al camino que difiere el intento: {bloque}"
+        bloque.contains("record_move("),
+        "el movimiento pasa su etiqueta al camino que difiere el intento: {bloque}"
     );
     let registra = colocacion
-        .find("pub(crate) fn registra_movimiento(")
+        .find("pub(crate) fn record_move(")
         .expect("el camino del movimiento con datos planos existe");
     let bloque = bloque_que_abre(colocacion, registra);
     assert!(
-        bloque.contains("schedule_retry("),
+        bloque.contains("schedule_attempt("),
         "el movimiento difiere el intento de corrección: {bloque}"
     );
     let programa = colocacion
-        .find("pub(crate) fn schedule_retry(")
+        .find("pub(crate) fn schedule_attempt(")
         .expect("el intento programado existe");
     let bloque = bloque_que_abre(colocacion, programa);
     assert!(
@@ -1797,37 +1812,25 @@ fn los_cables_de_la_regla_estan_puestos() {
         "el intento recupera la ventana con la regla: {bloque}"
     );
     assert!(
-        bloque.contains("prepara_el_intento("),
+        bloque.contains("may_act("),
         "el intento consulta la vigilancia antes de corregir: {bloque}"
     );
     // La vigilancia decide: sólo el intento más reciente de los programados
-    // actúa, y un intento que no puede actuar se reprograma solo (#314).
-    let prepara = colocacion
-        .find("pub(crate) fn prepara_el_intento(")
-        .expect("la preparación del intento existe");
-    let bloque = bloque_que_abre(colocacion, prepara);
-    assert!(
-        bloque.contains("schedule_retry("),
-        "un intento que no puede actuar se reprograma: {bloque}"
-    );
+    // actúa, y con la puerta armada nadie actúa (#314).
     let vigila = colocacion
-        .find("fn paso_del_intento(")
-        .expect("el paso del intento existe");
+        .find("pub(crate) fn may_act(")
+        .expect("la guarda del intento existe");
     let bloque = bloque_que_abre(colocacion, vigila);
     assert!(
-        bloque.contains("may_act(now, attempt)"),
+        bloque.contains("watch.attempt == attempt"),
         "sólo el intento más reciente de la ventana actúa: {bloque}"
-    );
-    assert!(
-        bloque.contains("espera_para_el_siguiente(now)"),
-        "el intento pregunta a la vigilancia cuándo toca el siguiente: {bloque}"
     );
     let recupera = colocacion
         .find("pub(crate) async fn recover_after_move(")
         .expect("la recuperación existe");
     let bloque = bloque_que_abre(colocacion, recupera);
     assert!(
-        bloque.contains("decide_despues_del_movimiento("),
+        bloque.contains("decide_after_move("),
         "la recuperación decide con la regla: {bloque}"
     );
 
@@ -1858,23 +1861,20 @@ fn los_cables_de_la_regla_estan_puestos() {
 #[test]
 fn con_la_puerta_armada_el_intento_no_puede_actuar() {
     let _guard = GateGuard::take();
-    // La ventana lleva quieta y este intento es el más reciente: lo único que
+    // La ventana está vigilada y este intento es el más reciente: lo único que
     // lo frena es la puerta.
-    let mut watch = MoveWatch::default();
-    let base = std::time::Instant::now();
-    watch.observe(Some(crate::visibility::Rect::new(5000, 500, 64, 64)), base);
-    let attempt = watch.next_attempt();
-    let quieta = base + MOVE_STILL_FOR;
+    record_move("widget");
+    let attempt = reserva_intento("widget");
     assert!(
-        watch.may_act(quieta, attempt),
-        "la ventana quieta y el intento vigente: la vigilancia no lo frena"
+        may_act("widget", attempt, false),
+        "el intento vigente: la vigilancia no lo frena"
     );
 
     // Con la persona arrastrando, el intento no puede actuar.
     avisar(true);
     assert!(dragging(), "la puerta está armada");
     assert!(
-        !puede_actuar(dragging(), watch.may_act(quieta, attempt)),
+        !may_act("widget", attempt, dragging()),
         "con la puerta armada el intento no puede actuar"
     );
     avisar(false);
@@ -1886,15 +1886,19 @@ fn con_la_puerta_armada_el_intento_no_puede_actuar() {
 #[test]
 fn con_la_puerta_abierta_y_la_ventana_quieta_el_intento_puede_actuar() {
     let _guard = GateGuard::take();
-    let mut watch = MoveWatch::default();
-    let base = std::time::Instant::now();
-    watch.observe(Some(crate::visibility::Rect::new(5000, 500, 64, 64)), base);
-    let attempt = watch.next_attempt();
-    let quieta = base + MOVE_STILL_FOR;
+    // El intento se difiere: la ventana lleva quieta `MOVE_STILL_FOR` antes
+    // de que el intento actúe.
+    record_move("widget");
+    let attempt = reserva_intento("widget");
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_STILL_FOR)],
+        "el intento se difiere hasta que la ventana se queda quieta"
+    );
 
     assert!(!dragging(), "la puerta está abierta");
     assert!(
-        puede_actuar(dragging(), watch.may_act(quieta, attempt)),
+        may_act("widget", attempt, false),
         "sin puerta y con la ventana quieta, el intento puede actuar"
     );
 }
@@ -1902,16 +1906,14 @@ fn con_la_puerta_abierta_y_la_ventana_quieta_el_intento_puede_actuar() {
 /// El camino del movimiento, con datos planos, **programa** el intento
 /// (#314).
 ///
-/// No hace falta una ventana nativa: con la etiqueta y el rectángulo observado
-/// basta, y el efecto se ve en el intento que queda programado.
+/// No hace falta una ventana nativa: con la etiqueta basta, y el efecto se ve
+/// en el intento que queda programado.
 #[cfg(target_os = "linux")]
 #[test]
 fn el_movimiento_programa_el_intento_para_la_etiqueta() {
     let _guard = GateGuard::take();
     // La ventana se movió y quedó fuera de toda pantalla.
-    let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
-
-    registra_movimiento("widget", Some(fuera));
+    record_move("widget");
 
     assert_eq!(
         scheduled_retries(),
@@ -1945,7 +1947,7 @@ fn el_detalle_no_salta_a_la_otra_pantalla() {
     let en_el_compositor = Some((1800, 525));
 
     // Sin preferencia: el respaldo es la pantalla de más solape (la eDP-1).
-    let sin_preferido = crate::widget_placement::decide_visible_bounds_unchecked(
+    let sin_preferido = crate::widget_placement::decide_visible_bounds(
         ventana,
         &system,
         Some(&compositor),
@@ -1963,7 +1965,7 @@ fn el_detalle_no_salta_a_la_otra_pantalla() {
 
     // Con la pantalla de la tira (el HDMI-A-1): el panel se recorta dentro de
     // ella y no salta a la otra.
-    let con_tira = crate::widget_placement::decide_visible_bounds_unchecked(
+    let con_tira = crate::widget_placement::decide_visible_bounds(
         ventana,
         &system,
         Some(&compositor),
@@ -2176,77 +2178,39 @@ fn mintear_la_semilla_no_desarma_la_puerta() {
     assert!(!dragging(), "el desarme con la semilla desarma la puerta");
 }
 
-/// Dos `Moved` en la misma posición programan dos intentos con el mismo
-/// `since`: sólo el más reciente actúa (#314).
+/// Dos `Moved` seguidos programan dos intentos: sólo el más reciente actúa
+/// (#314).
 ///
-/// Sin esto, los dos pasan `ready()`, corrigen a la vez y se pisan el
-/// read-back; el número del intento cubre también las lecturas que llegan
-/// desordenadas (gana el programado último, no el que despierta último).
+/// Sin esto, los dos corrigen a la vez y se pisan el read-back; el número del
+/// intento cubre también las lecturas que llegan desordenadas (gana el
+/// programado último, no el que despierta último).
 #[cfg(target_os = "linux")]
 #[test]
 fn solo_el_ultimo_intento_programado_actua() {
-    let mut watch = MoveWatch::default();
-    let base = std::time::Instant::now();
-    let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
-
-    // Dos `Moved` en la misma posición: `since` no cambia.
-    watch.observe(Some(fuera), base);
-    let primero = watch.next_attempt();
-    let segundo = watch.next_attempt();
-    let despues = base + MOVE_STILL_FOR;
-    assert!(
-        watch.ready(despues),
-        "la ventana lleva quieta: los dos intentos pasan `ready`"
-    );
+    let _guard = GateGuard::take();
+    // Dos `Moved`: dos intentos programados para la misma ventana.
+    record_move("widget");
+    let primero = reserva_intento("widget");
+    let segundo = reserva_intento("widget");
 
     // Sólo el más reciente actúa; el viejo llegó tarde (su lectura puede
     // llegar después de la del nuevo).
     assert!(
-        !watch.may_act(despues, primero),
+        !may_act("widget", primero, false),
         "el intento viejo no actúa aunque despierte el último"
     );
-    assert!(watch.may_act(despues, segundo), "el más reciente actúa");
+    assert!(may_act("widget", segundo, false), "el más reciente actúa");
 }
 
-/// Un rechazo programa el intento siguiente para cuando termine el
-/// enfriamiento (#314): sin esto, el rechazo dejaba la ventana fuera de
-/// pantalla hasta el siguiente movimiento, y una ventana que no se ve cuesta
-/// de mover.
-#[cfg(target_os = "linux")]
-#[test]
-fn el_rechazo_programa_el_intento_para_cuando_termine_el_enfriamiento() {
-    let _guard = GateGuard::take();
-    let base = std::time::Instant::now();
-
-    // El primer fallo del episodio se avisa…
-    assert!(
-        refuse_watched("widget", base),
-        "el primer fallo del episodio se avisa"
-    );
-    // …y el intento queda programado para el **final** del enfriamiento, no en
-    // el acto: reintentar durante el enfriamiento sólo repite el rechazo.
-    assert_eq!(
-        scheduled_retries(),
-        vec![("widget".to_string(), MOVE_COOLDOWN)],
-        "el intento se programa al terminar el enfriamiento"
-    );
-    // El mismo episodio no avisa dos veces (el aviso no es un acompañamiento
-    // de cada intento programado).
-    assert!(
-        !refuse_watched("widget", base),
-        "el mismo episodio no avisa dos veces"
-    );
-}
-
-/// Al desarmar la puerta, cada ventana vigilada vuelve a intentarlo en el acto
-/// (#314): durante el gesto la regla no dijo nada, así que la ventana que se
-/// soltó fuera de pantalla no vuelve sola.
+/// Al desarmar la puerta, cada ventana vigilada vuelve a intentarlo (#314):
+/// durante el gesto la regla no dijo nada, así que la ventana que se soltó
+/// fuera de pantalla no vuelve sola.
 #[cfg(target_os = "linux")]
 #[test]
 fn al_desarmar_la_puerta_la_ventana_vigilada_vuelve_a_intentarlo() {
     let _guard = GateGuard::take();
     // La ventana ya está vigilada: el `Moved` la anotó y programó su intento.
-    schedule_retry("widget", MOVE_STILL_FOR);
+    schedule_attempt("widget", MOVE_STILL_FOR);
     // Se olvidan los intentos ya anotados (la vigilancia de la ventana queda).
     clear_retries();
 
@@ -2254,74 +2218,11 @@ fn al_desarmar_la_puerta_la_ventana_vigilada_vuelve_a_intentarlo() {
     avisar(true);
     avisar(false);
 
-    // El desarme programa un intento **ya** para la ventana vigilada.
+    // El desarme programa un intento para la ventana vigilada.
     assert_eq!(
         scheduled_retries(),
-        vec![("widget".to_string(), std::time::Duration::ZERO)],
+        vec![("widget".to_string(), MOVE_STILL_FOR)],
         "el desarme vuelve a intentar la corrección de la ventana vigilada"
-    );
-}
-
-/// La corrección espera a que la ventana se **quede** quieta (#314).
-///
-/// Mientras la persona la mueve, el gestor de ventanas tiene su propio agarre
-/// e ignora nuestra posición: cada intento se rechaza. La ventana que quedó
-/// fuera y sigue ahí **sí** se corrige, sólo que un momento después.
-#[cfg(target_os = "linux")]
-#[test]
-fn la_correccion_espera_a_que_la_ventana_se_quede() {
-    let mut watch = MoveWatch::default();
-    let base = std::time::Instant::now();
-    let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
-
-    // Acaba de moverse: no se corrige.
-    watch.observe(Some(fuera), base);
-    assert!(
-        !watch.ready(base),
-        "la ventana se acaba de mover: no se corrige"
-    );
-
-    // Se sigue moviendo (otra posición): el plazo vuelve a empezar.
-    let mas_lejos = crate::visibility::Rect::new(5100, 520, 64, 64);
-    let durante = base + std::time::Duration::from_millis(100);
-    watch.observe(Some(mas_lejos), durante);
-    assert!(
-        !watch.ready(durante),
-        "la ventana se sigue moviendo: no se corrige"
-    );
-
-    // Quieta el tiempo suficiente: se corrige.
-    let quieta = base + std::time::Duration::from_millis(500);
-    watch.observe(Some(mas_lejos), quieta);
-    assert!(watch.ready(quieta), "la ventana lleva quieta: se corrige");
-}
-
-/// Tras un rechazo no se reintenta hasta que pasa el enfriamiento (#314).
-///
-/// Un rechazo significa que otro tiene el control de la ventana (el gestor de
-/// ventanas la está arrastrando): reintentar en seguida sólo repite el
-/// rechazo.
-#[cfg(target_os = "linux")]
-#[test]
-fn tras_un_rechazo_no_se_reintenta_hasta_el_enfriamiento() {
-    let mut watch = MoveWatch::default();
-    let base = std::time::Instant::now();
-    let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
-    watch.observe(Some(fuera), base);
-    watch.refuse(base);
-
-    // Enfriamiento: no se intenta.
-    let durante = base + MOVE_COOLDOWN - std::time::Duration::from_millis(1);
-    assert!(
-        !watch.ready(durante),
-        "en enfriamiento no se reintenta: otro tiene el control de la ventana"
-    );
-
-    // Pasado el enfriamiento, se puede volver a intentarlo.
-    let despues = base + MOVE_COOLDOWN + MOVE_STILL_FOR;
-    assert!(
-        watch.ready(despues),
-        "pasado el enfriamiento se puede reintentar"
     );
 }
 
@@ -2339,7 +2240,7 @@ fn con_compositor_pero_sin_ventana_en_el_no_se_mueve_nada() {
     // La ventana está fuera de toda pantalla del sistema (5000, 500) y el
     // compositor no la lista (durante un arrastre del compositor desaparece).
     let ventana = crate::visibility::Rect::new(5000, 500, 64, 64);
-    let decision = crate::widget_placement::decide_visible_bounds_unchecked(
+    let decision = crate::widget_placement::decide_visible_bounds(
         ventana,
         &system,
         Some(&compositor),
@@ -2354,7 +2255,7 @@ fn con_compositor_pero_sin_ventana_en_el_no_se_mueve_nada() {
     );
     // El marco del sistema sí la corregiría: lo que se evita es decidir sin
     // saber en qué marco está la ventana.
-    let en_el_sistema = crate::widget_placement::decide_visible_bounds_unchecked(
+    let en_el_sistema = crate::widget_placement::decide_visible_bounds(
         ventana, &system, None, None, None, None, None,
     );
     assert!(
@@ -2371,7 +2272,7 @@ fn sin_compositor_la_regla_sigue_decidiendo_en_el_marco_del_sistema() {
     // Una ventana fuera de toda pantalla del sistema: sin compositor, la regla
     // la devuelve a una pantalla del sistema.
     let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
-    let decision = crate::widget_placement::decide_visible_bounds_unchecked(
+    let decision = crate::widget_placement::decide_visible_bounds(
         fuera, &system, None, None, None, None, None,
     );
     assert!(
@@ -2385,143 +2286,18 @@ fn sin_compositor_la_regla_sigue_decidiendo_en_el_marco_del_sistema() {
 #[cfg(target_os = "linux")]
 #[test]
 fn el_aviso_del_fallo_no_se_repite_en_el_mismo_episodio() {
-    let mut watch = MoveWatch::default();
+    let _guard = GateGuard::take();
     assert!(
-        watch.warn_refusal(),
+        note_refusal("widget"),
         "el primer fallo del episodio se avisa"
     );
     assert!(
-        !watch.warn_refusal(),
+        !note_refusal("widget"),
         "el mismo episodio no se avisa dos veces"
     );
     // La ventana vuelve: el episodio se cierra y el próximo fallo se avisa.
-    watch.close_episode();
-    assert!(watch.warn_refusal(), "un episodio nuevo vuelve a avisar");
-}
-
-/// La caducidad de la puerta programa el reintento de las ventanas vigiladas
-/// (#314, S17).
-///
-/// El desarme perdido es justo el caso que la caducidad cubre: la puerta
-/// venció sin que nadie la bajara y la ventana que quedó fuera de pantalla
-/// durante el gesto ya no tiene ningún `Moved` nuevo que la despierte.
-#[cfg(target_os = "linux")]
-#[test]
-fn la_caducidad_de_la_puerta_programa_el_reintento() {
-    let _guard = GateGuard::take();
-    // La ventana vigilada: el `Moved` la anotó y programó su intento.
-    schedule_retry("widget", MOVE_STILL_FOR);
-    clear_retries();
-
-    // El plazo vence (el seam permite armar con un plazo vencido).
-    arm_drag_until(std::time::Instant::now() - std::time::Duration::from_secs(1));
-    assert!(!dragging(), "la puerta vencida no está armada");
-    assert_eq!(
-        scheduled_retries(),
-        vec![("widget".to_string(), std::time::Duration::ZERO)],
-        "la caducidad programa el reintento de la ventana vigilada"
-    );
-
-    // Y no se programa de más: el plazo quedó limpio, así que la siguiente
-    // consulta ya no descubre ninguna caducidad.
-    clear_retries();
-    assert!(!dragging(), "la puerta sigue desarmada");
-    assert!(
-        scheduled_retries().is_empty(),
-        "la caducidad se programa una sola vez: {:?}",
-        scheduled_retries()
-    );
-}
-
-/// Con la puerta **vigente** no se programa nada (#314, S17): el reintento es
-/// de la caducidad, no de la puerta armada.
-#[cfg(target_os = "linux")]
-#[test]
-fn la_puerta_vigente_no_programa_reintentos() {
-    let _guard = GateGuard::take();
-    schedule_retry("widget", MOVE_STILL_FOR);
-    clear_retries();
-
-    // La puerta armada, con plazo de sobra.
-    arm_drag_until(std::time::Instant::now() + DRAG_GATE_TTL);
-    assert!(dragging(), "la puerta está armada");
-    assert!(
-        scheduled_retries().is_empty(),
-        "una puerta vigente no programa reintentos: {:?}",
-        scheduled_retries()
-    );
-}
-
-/// Los rechazos seguidos hacen crecer el enfriamiento (#314, S18).
-///
-/// El gestor puede rechazar mucho tiempo: esperar lo mismo entre intento e
-/// intento no gana nada, sólo insiste. El espera crece con los rechazos del
-/// episodio.
-#[cfg(target_os = "linux")]
-#[test]
-fn los_rechazos_consecutivos_hacen_crecer_el_enfriamiento() {
-    let mut watch = MoveWatch::default();
-    let base = std::time::Instant::now();
-
-    for (rechazos, esperado) in [
-        (1, MOVE_COOLDOWN),
-        (2, MOVE_COOLDOWN * 2),
-        (3, MOVE_COOLDOWN * 4),
-        (4, MOVE_COOLDOWN * 8),
-        (5, MOVE_COOLDOWN_MAX),
-    ] {
-        watch.refuse(base);
-        assert_eq!(
-            watch.retry_in(base),
-            Some(esperado),
-            "con {rechazos} rechazos el enfriamiento es {esperado:?}"
-        );
-    }
-}
-
-/// El enfriamiento tiene tope (#314, S18): por más que el gestor siga
-/// rechazando, la espera no pasa de `MOVE_COOLDOWN_MAX`.
-#[cfg(target_os = "linux")]
-#[test]
-fn el_enfriamiento_creciente_tiene_un_tope() {
-    let mut watch = MoveWatch::default();
-    let base = std::time::Instant::now();
-
-    for _ in 0..40 {
-        watch.refuse(base);
-    }
-    assert_eq!(
-        watch.retry_in(base),
-        Some(MOVE_COOLDOWN_MAX),
-        "el enfriamiento no pasa del tope"
-    );
-}
-
-/// Cerrar el episodio reinicia el enfriamiento (#314, S18): un episodio nuevo
-/// (la ventana volvió a su sitio y volvió a salir) empieza con la base.
-#[cfg(target_os = "linux")]
-#[test]
-fn cerrar_el_episodio_reinicia_el_enfriamiento() {
-    let mut watch = MoveWatch::default();
-    let base = std::time::Instant::now();
-
-    watch.refuse(base);
-    watch.refuse(base);
-    watch.refuse(base);
-    assert_eq!(
-        watch.retry_in(base),
-        Some(MOVE_COOLDOWN * 4),
-        "tres rechazos: el enfriamiento creció"
-    );
-
-    // La ventana vuelve a su sitio: el episodio se cierra.
-    watch.close_episode();
-    watch.refuse(base);
-    assert_eq!(
-        watch.retry_in(base),
-        Some(MOVE_COOLDOWN),
-        "un episodio nuevo empieza con el enfriamiento de base"
-    );
+    close_episode("widget");
+    assert!(note_refusal("widget"), "un episodio nuevo vuelve a avisar");
 }
 
 /// La ventana destruida se olvida (#314, S18): su vigilancia se borra y no
@@ -2531,7 +2307,7 @@ fn cerrar_el_episodio_reinicia_el_enfriamiento() {
 fn al_destruirse_la_ventana_se_olvida_la_vigilancia() {
     let _guard = GateGuard::take();
     // La ventana vigilada: el `Moved` la anotó y programó su intento.
-    schedule_retry("widget", MOVE_STILL_FOR);
+    schedule_attempt("widget", MOVE_STILL_FOR);
     clear_retries();
 
     // Mientras está vigilada, el desarme de la puerta vuelve a intentarlo.
@@ -2539,7 +2315,7 @@ fn al_destruirse_la_ventana_se_olvida_la_vigilancia() {
     avisar(false);
     assert_eq!(
         scheduled_retries(),
-        vec![("widget".to_string(), std::time::Duration::ZERO)],
+        vec![("widget".to_string(), MOVE_STILL_FOR)],
         "la ventana vigilada vuelve a intentarlo"
     );
     clear_retries();
@@ -2585,8 +2361,9 @@ fn una_ventana_visible_en_otra_pantalla_no_se_mueve() {
         None,
         Some("eDP-1"),
     );
-    assert!(
-        decision.is_none(),
+    assert_eq!(
+        decision,
+        MoveDecision::InPlace,
         "una ventana visible en su pantalla no se mueve: {decision:?}"
     );
 }
@@ -2600,15 +2377,17 @@ fn sin_observacion_del_compositor_el_destino_es_el_del_config() {
     let system = pantallas_del_sistema();
     // La ventana está dentro del HDMI-A-1, pero el config dice eDP-1.
     let ventana = crate::visibility::Rect::new(2000, 100, 64, 64);
-    let decision = crate::widget_placement::decide_after_move(
+    let decision = match crate::widget_placement::decide_after_move(
         Some(ventana),
         &system,
         None,
         None,
         None,
         Some("eDP-1"),
-    )
-    .expect("sin compositor, la ventana vuelve a la pantalla del config");
+    ) {
+        MoveDecision::Correct(bounds) => bounds,
+        otro => panic!("sin compositor, la ventana vuelve a la pantalla del config: {otro:?}"),
+    };
     assert!(
         decision.x < 1920,
         "la ventana vuelve a la pantalla del config: {decision:?}"
@@ -2626,43 +2405,22 @@ fn con_observacion_la_ventana_fuera_vuelve_a_la_pantalla_alcanzable() {
     let compositor = system.clone();
     // La ventana está fuera de las dos pantallas y el config dice HDMI-A-1.
     let ventana = crate::visibility::Rect::new(9000, 100, 64, 64);
-    let decision = crate::widget_placement::decide_after_move(
+    let decision = match crate::widget_placement::decide_after_move(
         Some(ventana),
         &system,
         Some(&compositor),
         Some((9000, 100)),
         None,
         Some("HDMI-A-1"),
-    )
-    .expect("fuera de las pantallas, la ventana vuelve a una alcanzable");
+    ) {
+        MoveDecision::Correct(bounds) => bounds,
+        otro => panic!("fuera de las pantallas, la ventana vuelve a una alcanzable: {otro:?}"),
+    };
     // En el vacío no hay dueña: el destino es el monitor elegido (el
     // HDMI-A-1, 1920..4480), no la primera pantalla de la lista.
     assert_eq!(
         decision.x, 4416,
         "la ventana vuelve a la pantalla elegida, no a la primera de la lista: {decision:?}"
-    );
-}
-
-/// Una lectura fallida **no dice nada**: la vigilancia conserva dónde está la
-/// ventana (y el plazo no se reinicia).
-#[cfg(target_os = "linux")]
-#[test]
-fn una_lectura_fallida_no_olvida_donde_esta_la_ventana() {
-    let mut watch = MoveWatch::default();
-    let base = std::time::Instant::now();
-    let dentro = crate::visibility::Rect::new(100, 100, 64, 64);
-    watch.observe(Some(dentro), base);
-    // La lectura falla: la ventana está oculta o el hilo de UI no respondió.
-    watch.observe(None, base + std::time::Duration::from_millis(100));
-    // El plazo no se reinició: la ventana sigue donde estaba.
-    assert!(
-        !watch.ready(base + std::time::Duration::from_millis(200)),
-        "una lectura fallida no reinicia el plazo de la ventana quieta"
-    );
-    // Y la vigilancia sigue sabiendo dónde está la ventana.
-    assert!(
-        watch.ready(base + MOVE_STILL_FOR),
-        "la vigilancia conserva la posición de la ventana"
     );
 }
 
@@ -2672,10 +2430,9 @@ fn una_lectura_fallida_no_olvida_donde_esta_la_ventana() {
 #[test]
 fn la_regla_no_vigila_las_ventanas_que_no_son_la_tira_ni_el_detalle() {
     let _guard = GateGuard::take();
-    let fuera = crate::visibility::Rect::new(5000, 500, 64, 64);
 
     // Una ventana que no es la tira ni su panel de detalle: no se vigila.
-    registra_movimiento("settings", Some(fuera));
+    record_move("settings");
     assert!(
         scheduled_retries().is_empty(),
         "una ventana ajena a la regla no se vigila: {:?}",
@@ -2683,7 +2440,7 @@ fn la_regla_no_vigila_las_ventanas_que_no_son_la_tira_ni_el_detalle() {
     );
 
     // La tira, sí.
-    registra_movimiento("widget", Some(fuera));
+    record_move("widget");
     assert_eq!(
         scheduled_retries(),
         vec![("widget".to_string(), MOVE_STILL_FOR)],
@@ -2691,286 +2448,9 @@ fn la_regla_no_vigila_las_ventanas_que_no_son_la_tira_ni_el_detalle() {
     );
 }
 
-// ───── el intento se reprograma solo (#314) ─────
-//
-// Un intento que no puede actuar deja el siguiente programado: la cadena no
-// depende de que pase algo externo (un movimiento nuevo, un desarme).
-
-/// Un desarme durante un enfriamiento deja el reintento para el **final** del
-/// enfriamiento: hoy el intento se descartaba y nadie lo reprogramaba.
-#[cfg(target_os = "linux")]
-#[test]
-fn el_desarme_durante_un_enfriamiento_deja_el_reintento_para_el_final_del_enfriamiento() {
-    let _guard = GateGuard::take();
-    let base = std::time::Instant::now();
-    // Un rechazo deja el enfriamiento anotado.
-    refuse_watched("widget", base);
-    clear_retries();
-
-    // El gesto termina durante el enfriamiento.
-    avisar(true);
-    avisar(false);
-
-    let pendientes = scheduled_retries();
-    assert_eq!(
-        pendientes.len(),
-        1,
-        "el desarme programa un reintento: {pendientes:?}"
-    );
-    let (etiqueta, espera) = &pendientes[0];
-    assert_eq!(etiqueta, "widget");
-    assert!(
-        *espera > MOVE_COOLDOWN - std::time::Duration::from_millis(100) && *espera <= MOVE_COOLDOWN,
-        "el reintento queda para el final del enfriamiento: {espera:?}"
-    );
-}
-
-/// Un intento que no puede actuar **por enfriamiento** se reprograma para el
-/// final del enfriamiento (el plazo que falta, no desde cero).
-#[cfg(target_os = "linux")]
-#[test]
-fn un_intento_bloqueado_por_el_enfriamiento_se_reprograma_para_el_final_del_enfriamiento() {
-    let _guard = GateGuard::take();
-    let base = std::time::Instant::now();
-    // Un rechazo deja el enfriamiento anotado.
-    refuse_watched("widget", base);
-    clear_retries();
-
-    // El intento en curso es el más reciente de los programados.
-    let attempt = reserva_intento("widget");
-    let paso = prepara_el_intento("widget", base, attempt, false);
-    assert_eq!(
-        paso,
-        Paso::Esperar(MOVE_COOLDOWN),
-        "el intento espera a que termine el enfriamiento"
-    );
-    assert_eq!(
-        scheduled_retries(),
-        vec![("widget".to_string(), MOVE_COOLDOWN)],
-        "el intento se reprograma para el final del enfriamiento"
-    );
-}
-
-/// Un intento que no puede actuar **porque la ventana se mueve** se reprograma
-/// para cuando se quede quieta.
-#[cfg(target_os = "linux")]
-#[test]
-fn un_intento_bloqueado_por_el_movimiento_se_reprograma_para_que_la_ventana_se_quede() {
-    let _guard = GateGuard::take();
-    let base = std::time::Instant::now();
-    // La ventana se acaba de mover: el plazo de la ventana quieta empieza.
-    observa_en(
-        "widget",
-        Some(crate::visibility::Rect::new(100, 100, 64, 64)),
-        base,
-    );
-    clear_retries();
-
-    let attempt = reserva_intento("widget");
-    let paso = prepara_el_intento("widget", base, attempt, false);
-    assert_eq!(
-        paso,
-        Paso::Esperar(MOVE_STILL_FOR),
-        "el intento espera a que la ventana se quede quieta"
-    );
-    assert_eq!(
-        scheduled_retries(),
-        vec![("widget".to_string(), MOVE_STILL_FOR)],
-        "el intento se reprograma para cuando la ventana se quede quieta"
-    );
-}
-
-/// Con la puerta armada el intento no hace nada y **no** reprograma: el
-/// desarme y la caducidad del plazo ya lo hacen (son dos disparadores
-/// garantizados).
-#[cfg(target_os = "linux")]
-#[test]
-fn con_la_puerta_armada_el_intento_no_se_reprograma() {
-    let _guard = GateGuard::take();
-    let base = std::time::Instant::now();
-    observa_en(
-        "widget",
-        Some(crate::visibility::Rect::new(100, 100, 64, 64)),
-        base,
-    );
-    clear_retries();
-    let attempt = reserva_intento("widget");
-
-    // La persona está arrastrando.
-    avisar(true);
-    let paso = prepara_el_intento("widget", base, attempt, true);
-    assert_eq!(
-        paso,
-        Paso::PuertaArmada,
-        "con la puerta armada el intento no hace nada"
-    );
-    assert!(
-        scheduled_retries().is_empty(),
-        "la puerta armada no reprograma: el desarme y la caducidad ya lo hacen: {:?}",
-        scheduled_retries()
-    );
-    avisar(false);
-}
-
-/// Un intento más reciente manda: el viejo no reprograma (no habría dos
-/// cadenas).
-#[cfg(target_os = "linux")]
-#[test]
-fn un_intento_mas_reciente_manda_y_no_se_reprograma() {
-    let _guard = GateGuard::take();
-    let base = std::time::Instant::now();
-    observa_en(
-        "widget",
-        Some(crate::visibility::Rect::new(100, 100, 64, 64)),
-        base,
-    );
-    clear_retries();
-
-    // Un intento más reciente reserva el número: el viejo ya no puede actuar.
-    let reciente = reserva_intento("widget");
-    let paso = prepara_el_intento("widget", base, reciente - 1, false);
-    assert_eq!(paso, Paso::Superado, "otro intento manda");
-    assert!(
-        scheduled_retries().is_empty(),
-        "no hay dos cadenas: {:?}",
-        scheduled_retries()
-    );
-}
-
-/// Una lectura fallida **no** cierra el episodio: no se sabe dónde está la
-/// ventana, así que el intento se reprograma.
-#[cfg(target_os = "linux")]
-#[test]
-fn una_lectura_fallida_no_cierra_el_episodio_y_reprograma_el_intento() {
-    let _guard = GateGuard::take();
-    let base = std::time::Instant::now();
-    // El episodio está abierto: un rechazo lo avisa.
-    assert!(
-        refuse_watched("widget", base),
-        "el primer fallo del episodio se avisa"
-    );
-    clear_retries();
-
-    // La lectura falla: la ventana sigue sin saber dónde está.
-    let cerrado = resuelve_el_episodio("widget", Recuperacion::SinLectura, base);
-    assert!(!cerrado, "una lectura fallida no cierra el episodio");
-    assert!(episodio_abierto("widget"), "el episodio sigue abierto");
-    assert_eq!(
-        scheduled_retries(),
-        vec![("widget".to_string(), MOVE_COOLDOWN)],
-        "el intento se reprograma"
-    );
-}
-
 // ───── los huecos de la recuperación (#314) ─────
 //
-// «No lo puedo decidir» no es «está donde debe»: son dos estados distintos,
-// y el primero no puede cerrar el episodio (el caso del compositor que no
-// lista nuestra ventana, que es el de un arrastre del compositor).
-
-/// Hueco 1: el compositor no lista nuestra ventana → el episodio NO se cierra.
-#[cfg(target_os = "linux")]
-#[test]
-fn el_compositor_que_no_lista_nuestra_ventana_no_cierra_el_episodio() {
-    let _guard = GateGuard::take();
-    clear_retries();
-    resuelve_el_episodio(
-        "widget",
-        Recuperacion::SinDecision,
-        std::time::Instant::now(),
-    );
-    assert!(
-        !scheduled_retries().is_empty(),
-        "el intento siguiente queda programado: {:?}",
-        scheduled_retries()
-    );
-}
-
-/// Hueco 3: la ventana oculta → el ciclo para.
-#[cfg(target_os = "linux")]
-#[test]
-fn la_ventana_oculta_no_mantiene_el_ciclo() {
-    let _guard = GateGuard::take();
-    clear_retries();
-    // La ventana no está visible → no se reprograma nada.
-    // (La visibilidad se comprueba con la consulta del sistema de ventanas;
-    //  el seam permite probarlo sin una ventana real.)
-    marca_visibilidad("widget", false);
-    resuelve_el_episodio(
-        "widget",
-        Recuperacion::SinDecision,
-        std::time::Instant::now(),
-    );
-    assert!(
-        scheduled_retries().is_empty(),
-        "una ventana oculta no mantiene el ciclo: {:?}",
-        scheduled_retries()
-    );
-}
-
-/// Hueco 3: cinco «no supe» seguidos → el último espera más que el primero.
-#[cfg(target_os = "linux")]
-#[test]
-fn el_reintento_por_no_supo_crece_y_tiene_tope() {
-    let _guard = GateGuard::take();
-    let base = std::time::Instant::now();
-    let mut esperas = Vec::new();
-    for _ in 0..5 {
-        clear_retries();
-        resuelve_el_episodio("widget", Recuperacion::SinDecision, base);
-        esperas.push(scheduled_retries()[0].1);
-    }
-    assert!(
-        esperas[4] > esperas[0],
-        "el quinto reintento espera más que el primero: {esperas:?}"
-    );
-    // El crecimiento es el del retroceso creciente (2 s → 4 s → 8 s → 16 s →
-    // 30 s), con el techo de 30 s.
-    assert_eq!(
-        esperas,
-        vec![
-            MOVE_COOLDOWN,
-            MOVE_COOLDOWN * 2,
-            MOVE_COOLDOWN * 4,
-            MOVE_COOLDOWN * 8,
-            MOVE_COOLDOWN_MAX,
-        ],
-        "el «no supe» crece como el enfriamiento: {esperas:?}"
-    );
-}
-
-/// Hueco 3: el tope del «no supe» cierra **su** cadena y no toca la de los
-/// rechazos (#314): son dos contadores independientes.
-#[cfg(target_os = "linux")]
-#[test]
-fn el_tope_del_no_supo_no_corta_la_cadena_de_rechazos() {
-    let _guard = GateGuard::take();
-    let base = std::time::Instant::now();
-    // Una cadena de rechazos: el enfriamiento crece con ellos.
-    refuse_watched("widget", base);
-    refuse_watched("widget", base);
-
-    // El tope del «no supe» se agota: a partir de ahí su cadena no se
-    // reprograma.
-    for _ in 0..=NO_SUPO_MAX {
-        clear_retries();
-        resuelve_el_episodio("widget", Recuperacion::SinDecision, base);
-    }
-    assert!(
-        scheduled_retries().is_empty(),
-        "el tope del «no supe» para su cadena: {:?}",
-        scheduled_retries()
-    );
-
-    // La cadena de rechazos sigue viva: el tope de una no corta a la otra.
-    let attempt = reserva_intento("widget");
-    let paso = prepara_el_intento("widget", base, attempt, false);
-    assert_eq!(
-        paso,
-        Paso::Esperar(MOVE_COOLDOWN * 2),
-        "los dos rechazos siguen creciendo el enfriamiento: {paso:?}"
-    );
-}
+// «No lo puedo decidir» no es «está donde debe»: son dos estados distintos.
 
 /// Hueco 2: una ventana movida sólo durante el gesto también se vigila.
 #[cfg(target_os = "linux")]
@@ -2980,15 +2460,15 @@ fn una_ventana_movida_durante_el_gesto_tambien_se_vigila() {
     // La persona está arrastrando: la puerta está armada.
     avisar(true);
     // La ventana se movió durante el gesto: se registra en la vigilancia
-    // (sin anotar la posición: durante el gesto no se corrige nada).
-    registra_movimiento_durante_el_gesto("widget", None);
+    // (durante el gesto no se corrige nada).
+    record_move("widget");
     clear_retries();
 
     // El gesto termina: el desarme encuentra la ventana vigilada.
     avisar(false);
     assert_eq!(
         scheduled_retries(),
-        vec![("widget".to_string(), std::time::Duration::ZERO)],
+        vec![("widget".to_string(), MOVE_STILL_FOR)],
         "el desarme reintenta la ventana que sólo se movió durante el gesto"
     );
 }
@@ -3002,24 +2482,28 @@ fn en_el_vacio_el_destino_no_depende_del_orden_de_la_lista() {
     let mut invertido = system.clone();
     invertido.reverse();
     let ventana = crate::visibility::Rect::new(9000, 100, 64, 64);
-    let en_orden = decide_after_move(
+    let en_orden = match decide_after_move(
         Some(ventana),
         &system,
         Some(&system),
         Some((9000, 100)),
         None,
         Some("HDMI-A-1"),
-    )
-    .expect("vuelve");
-    let al_reves = decide_after_move(
+    ) {
+        MoveDecision::Correct(bounds) => bounds,
+        otro => panic!("vuelve: {otro:?}"),
+    };
+    let al_reves = match decide_after_move(
         Some(ventana),
         &system,
         Some(&invertido),
         Some((9000, 100)),
         None,
         Some("HDMI-A-1"),
-    )
-    .expect("vuelve");
+    ) {
+        MoveDecision::Correct(bounds) => bounds,
+        otro => panic!("vuelve: {otro:?}"),
+    };
     assert_eq!(
         en_orden.x, al_reves.x,
         "el destino no puede depender del orden: {en_orden:?} vs {al_reves:?}"
@@ -3041,24 +2525,28 @@ fn en_el_vacio_sin_monitor_elegido_el_desempate_es_estable() {
     let mut invertido = system.clone();
     invertido.reverse();
     let ventana = crate::visibility::Rect::new(9000, 100, 64, 64);
-    let en_orden = decide_after_move(
+    let en_orden = match decide_after_move(
         Some(ventana),
         &system,
         Some(&system),
         Some((9000, 100)),
         None,
         None,
-    )
-    .expect("vuelve");
-    let al_reves = decide_after_move(
+    ) {
+        MoveDecision::Correct(bounds) => bounds,
+        otro => panic!("vuelve: {otro:?}"),
+    };
+    let al_reves = match decide_after_move(
         Some(ventana),
         &system,
         Some(&invertido),
         Some((9000, 100)),
         None,
         None,
-    )
-    .expect("vuelve");
+    ) {
+        MoveDecision::Correct(bounds) => bounds,
+        otro => panic!("vuelve: {otro:?}"),
+    };
     assert_eq!(
         (en_orden.x, en_orden.y),
         (al_reves.x, al_reves.y),
@@ -3115,17 +2603,19 @@ fn el_panel_de_detalle_se_recupera_sin_anclaje() {
 #[test]
 fn un_intento_en_vuelo_no_recrea_la_vigilancia_de_una_ventana_destruida() {
     let _guard = GateGuard::take();
-    let base = std::time::Instant::now();
     // La ventana está vigilada.
-    schedule_retry("widget", MOVE_STILL_FOR);
+    schedule_attempt("widget", MOVE_STILL_FOR);
     // Se destruye: su vigilancia se olvida.
     forget_window("widget");
     clear_retries();
 
     // Un intento en vuelo: ni el rechazo ni el reintento pueden recrear la
     // entrada de una ventana que ya no existe.
-    refuse_watched("widget", base);
-    schedule_retry("widget", MOVE_STILL_FOR);
+    assert!(
+        !note_refusal("widget"),
+        "una ventana destruida no avisa de un rechazo"
+    );
+    schedule_attempt("widget", MOVE_STILL_FOR);
     assert!(
         scheduled_retries().is_empty(),
         "la ventana destruida no vuelve a la vigilancia: {:?}",
@@ -3139,5 +2629,136 @@ fn un_intento_en_vuelo_no_recrea_la_vigilancia_de_una_ventana_destruida() {
         scheduled_retries().is_empty(),
         "la ventana destruida no se reintenta: {:?}",
         scheduled_retries()
+    );
+}
+
+// ───── las reglas nuevas del recorte (#314) ─────
+//
+// La corrección por movimiento es **un** intento diferido: cada `Moved` (y el
+// desarme de la puerta) programa uno a `MOVE_STILL_FOR` y sólo el más
+// reciente actúa.
+
+/// Al desarmar la puerta se programa un intento por ventana vigilada, y
+/// ninguno para la que ya no existe (#314).
+#[cfg(target_os = "linux")]
+#[test]
+fn al_desarmar_la_puerta_se_programa_un_intento_por_ventana_vigilada() {
+    let _guard = GateGuard::take();
+    // Dos ventanas vigiladas: la tira y su panel de detalle.
+    record_move("widget");
+    record_move("detail");
+    clear_retries();
+    // Una de ellas se destruyó: ya no hay a quién devolverla.
+    forget_window("detail");
+
+    // El gesto: la puerta se arma y se desarma.
+    avisar(true);
+    avisar(false);
+
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_STILL_FOR)],
+        "el desarme programa un intento por ventana vigilada, y ninguno para la destruida"
+    );
+}
+
+/// Un rechazo avisa **una vez** por episodio, no programa nada y, si el
+/// episodio se cierra, vuelve a avisar (#314).
+#[cfg(target_os = "linux")]
+#[test]
+fn el_rechazo_avisa_una_vez_por_episodio_y_no_programa_nada() {
+    let _guard = GateGuard::take();
+    // La ventana vigilada.
+    record_move("widget");
+    clear_retries();
+
+    // El primer fallo del episodio se avisa…
+    assert!(
+        note_refusal("widget"),
+        "el primer fallo del episodio se avisa"
+    );
+    // …y el mismo episodio no avisa dos veces.
+    assert!(
+        !note_refusal("widget"),
+        "el mismo episodio no se avisa dos veces"
+    );
+    // Un rechazo no programa ningún reintento: lo reintenta el siguiente
+    // `Moved` o el siguiente desarme.
+    assert!(
+        scheduled_retries().is_empty(),
+        "un rechazo no programa nada: {:?}",
+        scheduled_retries()
+    );
+
+    // La ventana vuelve: el episodio se cierra y el próximo fallo se avisa.
+    close_episode("widget");
+    assert!(note_refusal("widget"), "un episodio nuevo vuelve a avisar");
+}
+
+/// La puerta vencida es una puerta desarmada: consultarla no programa nada ni
+/// cambia la secuencia (#314).
+#[cfg(target_os = "linux")]
+#[test]
+fn la_puerta_caducada_no_programa_nada() {
+    let _guard = GateGuard::take();
+    // El plazo vence (el seam permite armar con un plazo vencido).
+    arm_drag_until(std::time::Instant::now() - std::time::Duration::from_secs(1));
+    assert!(!dragging(), "la puerta vencida no está armada");
+
+    // Consultarla dos veces no programa nada ni cambia la secuencia.
+    let seq = drag_gate_seq();
+    assert!(!dragging(), "la puerta sigue desarmada");
+    assert_eq!(
+        drag_gate_seq(),
+        seq,
+        "consultar la puerta no cambia la secuencia de los avisos"
+    );
+    assert!(
+        scheduled_retries().is_empty(),
+        "una puerta vencida no programa nada: {:?}",
+        scheduled_retries()
+    );
+}
+
+/// La decisión de la regla es **pura**: la puerta no la cambia; lo que la
+/// puerta frena es el intento (#314, S26).
+#[cfg(target_os = "linux")]
+#[test]
+fn la_decision_es_pura_la_misma_con_la_puerta_armada_y_desarmada() {
+    let _guard = GateGuard::take();
+    let system = [crate::visibility::Monitor {
+        name: Some("eDP-1".to_string()),
+        rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+    }];
+    let requested = crate::visibility::Rect::new(5000, 500, 64, 64);
+
+    let desarmada = crate::widget_placement::decide_visible_bounds(
+        requested, &system, None, None, None, None, None,
+    );
+    avisar(true);
+    let armada = crate::widget_placement::decide_visible_bounds(
+        requested, &system, None, None, None, None, None,
+    );
+    avisar(false);
+
+    assert_eq!(
+        armada, desarmada,
+        "la decisión es pura: la puerta no la cambia"
+    );
+    assert!(
+        desarmada.is_some(),
+        "la ventana fuera de toda pantalla vuelve a su pantalla"
+    );
+
+    // La puerta, en cambio, frena al intento.
+    record_move("widget");
+    let attempt = reserva_intento("widget");
+    assert!(
+        may_act("widget", attempt, false),
+        "sin puerta, el intento vigente puede actuar"
+    );
+    assert!(
+        !may_act("widget", attempt, true),
+        "con la puerta armada, el intento no puede actuar"
     );
 }

@@ -93,11 +93,11 @@
 - **D25** (S26): `dragging()` es una consulta pura (no limpia el plazo ni programa nada); la puerta la miran los caminos async que van a mover la ventana, y las funciones `decide_*` reciben sólo valores.
 - **D26** (S27): `window_owner` sale (vuelve con PR2, T40) y la decisión de la recuperación de tres estados es la que usan a la vez la producción y las pruebas.
 
-Límites conocidos (después de D15-D18, que cerraron los de la ronda anterior):
+Límites conocidos (después de D15-D18 y D24, que cerraron los de las rondas anteriores):
 
-- Un rechazo **no** se abandona: el enfriamiento crece con los rechazos del episodio (2 s → 4 s → 8 s → 16 s → 30 s, con tope) y el reintento sigue programado. El aviso sigue siendo una vez por episodio (no hace ruido).
-- La caducidad del TTL **sí** programa el reintento de las ventanas vigiladas (S17).
-- Un reintento que despierta con la puerta armada **no** se reprograma: la puerta armada no reprograma, pero el desarme y la caducidad del plazo sí lo hacen (son los dos disparadores garantizados). El resto de los casos («no supe») sí se reprograman (D17, D21).
+- Un rechazo **no** se reintenta: se avisa **una vez** por episodio y lo reintentan el siguiente `Moved` o el siguiente desarme. El enfriamiento que crece con los rechazos (2 s → 4 s → 8 s → 16 s → 30 s, con tope) y el reintento tras un rechazo son de la **PR 1.2** (D24).
+- La caducidad del TTL **no** programa reintento: la puerta vencida es una puerta desarmada y `dragging()` es una consulta pura. El reintento por caducidad es de la **PR 1.2** (S17, D24).
+- No hay cadena que se reprograme sola: cada `Moved` y cada desarme programan **un** intento diferido (`MOVE_STILL_FOR`) y sólo el más reciente actúa. La cadena de «no supe» con su tope y el reintento tras una lectura fallida son de la **PR 1.2** (D17, D21, D24).
 - Con observación del compositor pero **sin pantalla alcanzable**, no se mueve nada (S3): no hay destino. Sin observación, el destino es el monitor elegido (el respaldo).
 - La ventana se identifica en el compositor por **clase y tamaño exactos**: con escala ≠ 1 el camino del compositor puede no encontrar la ventana (queda sin medir).
 - Con un arrastre **del compositor**, el **config no se actualiza**: la persona movió la tira y el config sigue diciendo la pantalla anterior. La tira vuelve a la **pantalla dueña** (donde el compositor la soltó) y su **panel de detalle se queda en la del config**: la tira y su panel quedan en pantallas distintas hasta que PR2 lo reconcilie (el backend como único escritor de `dockMonitor`). Es el único hueco conocido que queda entre la persona y la app después de esta PR.
@@ -244,11 +244,11 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T37 | S22 | inline | hecho | `c4edc2e` — el intento se reprograma solo; una lectura fallida no cierra el episodio.
 - T38 | D18 | inline | hecho | `c4edc2e` — la regla es de la tira y de su panel de detalle (filtro por etiqueta en el handler del `Moved` y en el camino de la vigilancia).
 - T39 | S19-S22 | inline | hecho | `82a68a7` — «no supe» no cierra el episodio; la ventana del gesto también se vigila; la ventana oculta para el ciclo y el «no supe» tiene retroceso y tope; en el vacío el destino es el monitor elegido con desempate estable. Y los cuatro menores: el camino de la recuperación decide sólo en X11/XWayland, `Superseded` es cancelación, el detalle se recupera sin anclaje y una ventana destruida no vuelve a la vigilancia.
-- T40 | S19 | inline | pendiente | — — **alcance futuro**: la capacidad del compositor gana una suscripción a sus cambios (el socket de eventos de Hyprland) para que la recuperación no espere al retroceso. Es el trabajo de PR2 (T9: el backend vigila las pantallas y avisa por evento) y encaja en `compositor.rs`, junto a `window_owner()` (la pantalla dueña), que hoy está escrito pero sin uso en producción.
+- T40 | S19 | inline | pendiente | — — **alcance futuro**: la capacidad del compositor gana una suscripción a sus cambios (el socket de eventos de Hyprland) para que la recuperación no espere al retroceso. Es el trabajo de PR2 (T9: el backend vigila las pantallas y avisa por evento) y encaja en `compositor.rs`, junto a la capacidad de la dueña (`window_owner()`), que sale con esta PR (D26) y vuelve con PR2.
 - T41 | S14 | inline | pendiente | — — **PR2**: la reconciliación del config. Cuando la persona arrastra la tira con el compositor, el backend escribe `dockMonitor` (la pantalla dueña) → el config sigue a la realidad y el panel de detalle va con la tira. Es el punto 1 del owner («el config solo cambia cuando la persona arrastra o elige otra pantalla») y la pieza que hoy falta para que la tira y su panel no se separen.
 - T42 | S23, D23 | inline | hecho | — — `hyprctl` con límite de tiempo y fuera de los workers async, con su prueba.
-- T43 | S24, D24 | worker | pendiente | — — los reintentos y el retroceso salen a la PR 1.2; queda el intento diferido.
-- T44 | S26, S27, D25, D26 | worker | pendiente | — — `dragging()` puro, `decide_*` puras y el código muerto fuera.
+- T43 | S24, D24 | worker | hecho | — — los reintentos y el retroceso salen a la PR 1.2; queda el intento diferido.
+- T44 | S26, S27, D25, D26 | worker | hecho | — — `dragging()` puro, `decide_*` puras y el código muerto fuera.
 - T45 | S25 | worker | pendiente | — — identificadores de Rust en inglés (producción y pruebas).
 - T46 | S24 | worker | pendiente | — — comentarios de producción reducidos al porqué; lo demás, a este documento.
 - T47 | S28 | contributor | pendiente | — — la evidencia en vivo del detalle recuperado y del arrastre del compositor sin ruido en el log; el DPI mixto se declara no probado si no se prueba.
