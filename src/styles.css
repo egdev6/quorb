@@ -233,8 +233,6 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
 .panel__error { margin: 6px 0 0; color: var(--pink); font-size: max(9px, calc(11px * var(--k))); }
 
 /* ───────── tarjeta de detalle ───────── */
-.card__logo .logo__mono { font-size: 10px; }
-.card__logo .logo__mono[data-len='3'] { font-size: 8px; }
 .card__logo .logo__mono small { display: none; }
 
 /* ───────── auto-ocultar: asa semicircular y entrada desde el borde ───────── */
@@ -334,8 +332,6 @@ html[data-window='overlay'], html[data-window='overlay'] body { background: tran
 /* ───────── ajustes ───────── */
 html[data-window='settings'] body { background: var(--bg); }
 
-.ptab__logo .logo__mono { font-size: 10px; }
-.ptab__logo .logo__mono[data-len='3'] { font-size: 8px; }
 .ptab__logo .logo__mono small, .ptab__logo .logo__tag { display: none; }
 .ptab__logo .logo__art .logo__svg { width: 62%; }
 .ptab__logo .logo__art[data-id='nan'] .logo__svg { width: 78%; }

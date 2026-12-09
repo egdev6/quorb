@@ -39,30 +39,4 @@ export const designSystemAllowlist: readonly GuardAllowlistEntry[] = [
     issue: 'quorb#386',
     reason: 'Small-strip three-letter monogram size is proportional to the orb diameter (--k); no --text-* token scales with it.',
   },
-  {
-    file: 'src/styles.css',
-    pattern: 'font-size: 10px',
-    issue: 'egdev6/egdev-design-system#752',
-    reason:
-      'Fixed 10px monogram in the detail card (the container scales with --k, the text does not); the smallest --text-* token is 12.8px. Remove when the DS ships a smaller text token.',
-  },
-  {
-    file: 'src/styles.css',
-    pattern: 'font-size: 10px',
-    issue: 'egdev6/egdev-design-system#752',
-    reason: 'Fixed 10px monogram in the settings provider tab; the smallest --text-* token is 12.8px. Remove when the DS ships a smaller text token.',
-  },
-  {
-    file: 'src/styles.css',
-    pattern: 'font-size: 8px',
-    issue: 'egdev6/egdev-design-system#752',
-    reason: 'Fixed 8px three-letter monogram in the detail card; the smallest --text-* token is 12.8px. Remove when the DS ships a smaller text token.',
-  },
-  {
-    file: 'src/styles.css',
-    pattern: 'font-size: 8px',
-    issue: 'egdev6/egdev-design-system#752',
-    reason:
-      'Fixed 8px three-letter monogram in the settings provider tab; the smallest --text-* token is 12.8px. Remove when the DS ships a smaller text token.',
-  },
 ];

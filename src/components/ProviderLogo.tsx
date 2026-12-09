@@ -1,3 +1,4 @@
+import { AppIcon } from '@egdev/ui';
 import { useState } from 'react';
 import { providerOf } from '../lib/accounts';
 import { scopeSvg } from '../lib/svg';
@@ -122,7 +123,7 @@ const MONOGRAM: Record<string, { text: string; sub?: string }> = {
 /** Las APIs de pago por uso llevan una etiqueta «API» para distinguirlas de la suscripción. */
 const API_TAG = new Set(['anthropic_api', 'openai_api']);
 
-export function ProviderLogo({ id: rawId, name }: { id: string; name: string }) {
+export function ProviderLogo({ id: rawId, name, icon = false }: { id: string; name: string; icon?: boolean }) {
   const [broken, setBroken] = useState(false);
   // Las cuentas adicionales (`claude:trabajo`) llevan el logo de su proveedor.
   const provider = providerOf(rawId);
@@ -154,6 +155,8 @@ export function ProviderLogo({ id: rawId, name }: { id: string; name: string }) 
   }
 
   const m = MONOGRAM[id] ?? { text: monogramText(id) };
+  // En la tarjeta de detalle y la pestaña de ajustes el monograma va con el AppIcon del DS (xs, text-micro).
+  if (icon) return <AppIcon size="xs" monogram={m.text} label={name} />;
   return (
     <span className="logo__mono" data-len={m.text.length} role="img" aria-label={name}>
       {m.text}
