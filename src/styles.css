@@ -252,7 +252,10 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
    La pintura y el tamaño viven en `.q-peek` (theme.css), markup propio. */
 .dock [data-peek] {
   position: absolute; z-index: 3;
-  /* La opacidad de revelado se queda en el host: `onTransitionEnd` la espera en él. */
+  /* La opacidad y su transición se quedan en el host: `onTransitionEnd` espera
+     esa transición en el propio Pressable (excepción aceptada por el mantenedor
+     en #388). Es la única pintura sobre un elemento del DS vía data-*; la guarda
+     DS046 de ui-theme.test.ts la exceptúa expresamente. */
   opacity: 1; transition: opacity 120ms ease;
 }
 .dock[data-edge='bottom'] [data-peek] { left: 50%; bottom: 0; translate: -50% 0; }

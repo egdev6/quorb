@@ -364,7 +364,7 @@ describe('Tailwind utilities shipped by @egdev/ui (#322)', () => {
 describe('DS046 guard: a DS element is placement-only from outside', () => {
   const hooks = ['[data-peek]', '[data-strip-tool]'];
   const paintOrSize =
-    /^(background|border|box-shadow|color|fill|stroke|backdrop-filter|-webkit-backdrop-filter|outline|width|height|min-|max-|padding|font-size|gap)/;
+    /^(background|border|box-shadow|color|fill|stroke|backdrop-filter|-webkit-backdrop-filter|outline|width|height|min-|max-|padding|font-size|gap|opacity|transform|filter)/;
 
   const declarationsOn = (css: string, hook: string) =>
     [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
@@ -383,10 +383,16 @@ describe('DS046 guard: a DS element is placement-only from outside', () => {
       .filter((declaration) => declaration.includes(':'))
       .map((declaration) => (declaration.split(':', 1)[0] ?? '').trim().toLowerCase());
 
+  // Excepción aceptada por el mantenedor (#388): la opacidad del asa vive en el
+  // propio Pressable porque `onTransitionEnd` espera esa transición en él. Es la
+  // única pintura tolerada sobre un elemento del DS vía data-*; la regla vieja
+  // con `opacity: 0.55` no puede volver.
+  const allowed = new Map<string, string[]>([['[data-peek]', ['opacity']]]);
+
   it('never paints or sizes a DS element through a data-* hook', () => {
     for (const hook of hooks) {
       for (const css of [styles, theme]) {
-        expect(declarationsOn(css, hook).filter((property) => paintOrSize.test(property))).toEqual([]);
+        expect(declarationsOn(css, hook).filter((property) => paintOrSize.test(property) && !(allowed.get(hook) ?? []).includes(property))).toEqual([]);
       }
     }
   });
