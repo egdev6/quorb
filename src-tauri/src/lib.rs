@@ -1996,9 +1996,12 @@ pub fn run() {
                     // La regla es de la tira y de su panel de detalle (#314):
                     // las demás ventanas no se vigilan, no se leen y no se
                     // corrigen.
-                    if widget_placement::la_regla_manda_en(window.label())
-                        && !widget_placement::dragging()
-                    {
+                    //
+                    // El movimiento se atiende **también durante el arrastre**:
+                    // la ventana se registra en la vigilancia (para que el
+                    // desarme y la caducidad del plazo la encuentren), pero
+                    // no se corrige nada mientras la persona arrastra.
+                    if widget_placement::la_regla_manda_en(window.label()) {
                         let app = window.app_handle().clone();
                         let label = window.label().to_string();
                         tauri::async_runtime::spawn(async move {

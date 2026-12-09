@@ -1827,7 +1827,7 @@ fn los_cables_de_la_regla_estan_puestos() {
         .expect("la recuperación existe");
     let bloque = bloque_que_abre(colocacion, recupera);
     assert!(
-        bloque.contains("decide_after_move("),
+        bloque.contains("decide_despues_del_movimiento("),
         "la recuperación decide con la regla: {bloque}"
     );
 
@@ -2616,7 +2616,8 @@ fn sin_observacion_del_compositor_el_destino_es_el_del_config() {
 }
 
 /// Con observación, una ventana fuera de todas las pantallas vuelve a una
-/// pantalla **alcanzable**, no al monitor del config.
+/// pantalla **alcanzable**, y en el vacío el destino es el monitor que la
+/// persona eligió (no el orden de la lista).
 #[cfg(target_os = "linux")]
 #[test]
 fn con_observacion_la_ventana_fuera_vuelve_a_la_pantalla_alcanzable() {
@@ -2634,11 +2635,11 @@ fn con_observacion_la_ventana_fuera_vuelve_a_la_pantalla_alcanzable() {
         Some("HDMI-A-1"),
     )
     .expect("fuera de las pantallas, la ventana vuelve a una alcanzable");
-    // El respaldo es la pantalla alcanzable de la lista (la primera), no la
-    // que dice el config.
+    // En el vacío no hay dueña: el destino es el monitor elegido (el
+    // HDMI-A-1, 1920..4480), no la primera pantalla de la lista.
     assert_eq!(
-        decision.x, 1856,
-        "la ventana vuelve a la pantalla alcanzable, no a la del config: {decision:?}"
+        decision.x, 4416,
+        "la ventana vuelve a la pantalla elegida, no a la primera de la lista: {decision:?}"
     );
 }
 
@@ -2858,5 +2859,285 @@ fn una_lectura_fallida_no_cierra_el_episodio_y_reprograma_el_intento() {
         scheduled_retries(),
         vec![("widget".to_string(), MOVE_COOLDOWN)],
         "el intento se reprograma"
+    );
+}
+
+// ───── los huecos de la recuperación (#314) ─────
+//
+// «No lo puedo decidir» no es «está donde debe»: son dos estados distintos,
+// y el primero no puede cerrar el episodio (el caso del compositor que no
+// lista nuestra ventana, que es el de un arrastre del compositor).
+
+/// Hueco 1: el compositor no lista nuestra ventana → el episodio NO se cierra.
+#[cfg(target_os = "linux")]
+#[test]
+fn el_compositor_que_no_lista_nuestra_ventana_no_cierra_el_episodio() {
+    let _guard = GateGuard::take();
+    clear_retries();
+    resuelve_el_episodio(
+        "widget",
+        Recuperacion::SinDecision,
+        std::time::Instant::now(),
+    );
+    assert!(
+        !scheduled_retries().is_empty(),
+        "el intento siguiente queda programado: {:?}",
+        scheduled_retries()
+    );
+}
+
+/// Hueco 3: la ventana oculta → el ciclo para.
+#[cfg(target_os = "linux")]
+#[test]
+fn la_ventana_oculta_no_mantiene_el_ciclo() {
+    let _guard = GateGuard::take();
+    clear_retries();
+    // La ventana no está visible → no se reprograma nada.
+    // (La visibilidad se comprueba con la consulta del sistema de ventanas;
+    //  el seam permite probarlo sin una ventana real.)
+    marca_visibilidad("widget", false);
+    resuelve_el_episodio(
+        "widget",
+        Recuperacion::SinDecision,
+        std::time::Instant::now(),
+    );
+    assert!(
+        scheduled_retries().is_empty(),
+        "una ventana oculta no mantiene el ciclo: {:?}",
+        scheduled_retries()
+    );
+}
+
+/// Hueco 3: cinco «no supe» seguidos → el último espera más que el primero.
+#[cfg(target_os = "linux")]
+#[test]
+fn el_reintento_por_no_supo_crece_y_tiene_tope() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+    let mut esperas = Vec::new();
+    for _ in 0..5 {
+        clear_retries();
+        resuelve_el_episodio("widget", Recuperacion::SinDecision, base);
+        esperas.push(scheduled_retries()[0].1);
+    }
+    assert!(
+        esperas[4] > esperas[0],
+        "el quinto reintento espera más que el primero: {esperas:?}"
+    );
+    // El crecimiento es el del retroceso creciente (2 s → 4 s → 8 s → 16 s →
+    // 30 s), con el techo de 30 s.
+    assert_eq!(
+        esperas,
+        vec![
+            MOVE_COOLDOWN,
+            MOVE_COOLDOWN * 2,
+            MOVE_COOLDOWN * 4,
+            MOVE_COOLDOWN * 8,
+            MOVE_COOLDOWN_MAX,
+        ],
+        "el «no supe» crece como el enfriamiento: {esperas:?}"
+    );
+}
+
+/// Hueco 3: el tope del «no supe» cierra **su** cadena y no toca la de los
+/// rechazos (#314): son dos contadores independientes.
+#[cfg(target_os = "linux")]
+#[test]
+fn el_tope_del_no_supo_no_corta_la_cadena_de_rechazos() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+    // Una cadena de rechazos: el enfriamiento crece con ellos.
+    refuse_watched("widget", base);
+    refuse_watched("widget", base);
+
+    // El tope del «no supe» se agota: a partir de ahí su cadena no se
+    // reprograma.
+    for _ in 0..=NO_SUPO_MAX {
+        clear_retries();
+        resuelve_el_episodio("widget", Recuperacion::SinDecision, base);
+    }
+    assert!(
+        scheduled_retries().is_empty(),
+        "el tope del «no supe» para su cadena: {:?}",
+        scheduled_retries()
+    );
+
+    // La cadena de rechazos sigue viva: el tope de una no corta a la otra.
+    let attempt = reserva_intento("widget");
+    let paso = prepara_el_intento("widget", base, attempt, false);
+    assert_eq!(
+        paso,
+        Paso::Esperar(MOVE_COOLDOWN * 2),
+        "los dos rechazos siguen creciendo el enfriamiento: {paso:?}"
+    );
+}
+
+/// Hueco 2: una ventana movida sólo durante el gesto también se vigila.
+#[cfg(target_os = "linux")]
+#[test]
+fn una_ventana_movida_durante_el_gesto_tambien_se_vigila() {
+    let _guard = GateGuard::take();
+    // La persona está arrastrando: la puerta está armada.
+    avisar(true);
+    // La ventana se movió durante el gesto: se registra en la vigilancia
+    // (sin anotar la posición: durante el gesto no se corrige nada).
+    registra_movimiento_durante_el_gesto("widget", None);
+    clear_retries();
+
+    // El gesto termina: el desarme encuentra la ventana vigilada.
+    avisar(false);
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), std::time::Duration::ZERO)],
+        "el desarme reintenta la ventana que sólo se movió durante el gesto"
+    );
+}
+
+/// Hueco 4: en el vacío el destino no depende del orden de la lista.
+#[cfg(target_os = "linux")]
+#[test]
+fn en_el_vacio_el_destino_no_depende_del_orden_de_la_lista() {
+    let _guard = GateGuard::take();
+    let system = pantallas_del_sistema();
+    let mut invertido = system.clone();
+    invertido.reverse();
+    let ventana = crate::visibility::Rect::new(9000, 100, 64, 64);
+    let en_orden = decide_after_move(
+        Some(ventana),
+        &system,
+        Some(&system),
+        Some((9000, 100)),
+        None,
+        Some("HDMI-A-1"),
+    )
+    .expect("vuelve");
+    let al_reves = decide_after_move(
+        Some(ventana),
+        &system,
+        Some(&invertido),
+        Some((9000, 100)),
+        None,
+        Some("HDMI-A-1"),
+    )
+    .expect("vuelve");
+    assert_eq!(
+        en_orden.x, al_reves.x,
+        "el destino no puede depender del orden: {en_orden:?} vs {al_reves:?}"
+    );
+    // Y es la pantalla que la persona eligió, no la primera de la lista.
+    assert_eq!(
+        en_orden.x, 4416,
+        "en el vacío el destino es el monitor elegido: {en_orden:?}"
+    );
+}
+
+/// En el vacío, sin monitor elegido, el desempate tampoco puede depender del
+/// orden de la lista (#314).
+#[cfg(target_os = "linux")]
+#[test]
+fn en_el_vacio_sin_monitor_elegido_el_desempate_es_estable() {
+    let _guard = GateGuard::take();
+    let system = pantallas_del_sistema();
+    let mut invertido = system.clone();
+    invertido.reverse();
+    let ventana = crate::visibility::Rect::new(9000, 100, 64, 64);
+    let en_orden = decide_after_move(
+        Some(ventana),
+        &system,
+        Some(&system),
+        Some((9000, 100)),
+        None,
+        None,
+    )
+    .expect("vuelve");
+    let al_reves = decide_after_move(
+        Some(ventana),
+        &system,
+        Some(&invertido),
+        Some((9000, 100)),
+        None,
+        None,
+    )
+    .expect("vuelve");
+    assert_eq!(
+        (en_orden.x, en_orden.y),
+        (al_reves.x, al_reves.y),
+        "el desempate no depende del orden: {en_orden:?} vs {al_reves:?}"
+    );
+}
+
+/// La recuperación sólo decide en el transporte en el que la ventana se puede
+/// mover (#314): en Wayland nativo `move_` no la mueve.
+#[cfg(target_os = "linux")]
+#[test]
+fn la_recuperacion_solo_decide_en_x11() {
+    assert!(
+        se_puede_mover(Transport::X11),
+        "en X11/XWayland la ventana se puede mover"
+    );
+    assert!(
+        !se_puede_mover(Transport::Other),
+        "en Wayland nativo `move_` no mueve la ventana: decidir ahí sería un rechazo sin fin"
+    );
+}
+
+/// Una colocación sustituida es una **cancelación**, no un rechazo (#314): no
+/// hace crecer el enfriamiento ni avisa del fallo.
+#[cfg(target_os = "linux")]
+#[test]
+fn una_colocacion_sustituida_no_es_un_rechazo() {
+    assert!(es_rechazo(Status::Limited), "un rechazo es un rechazo");
+    assert!(
+        es_rechazo(Status::Unverified),
+        "una lectura fallida también lo es"
+    );
+    assert!(
+        !es_rechazo(Status::Superseded),
+        "otra colocación sustituyó a esta: es una cancelación, no un rechazo"
+    );
+}
+
+/// El panel de detalle se recupera con su **propio** criterio (#314): sin
+/// anclaje, como en su colocación (se lo desplaza lo mínimo).
+#[cfg(target_os = "linux")]
+#[test]
+fn el_panel_de_detalle_se_recupera_sin_anclaje() {
+    assert!(lleva_anclaje(crate::WIDGET), "la tira vuelve a su borde");
+    assert!(
+        !lleva_anclaje(crate::DETAIL),
+        "el detalle se recupera con su propio criterio: sin anclaje"
+    );
+}
+
+/// Un intento en vuelo no recrea la vigilancia de una ventana destruida
+/// (#314): una ventana destruida no debe volver a la vigilancia.
+#[cfg(target_os = "linux")]
+#[test]
+fn un_intento_en_vuelo_no_recrea_la_vigilancia_de_una_ventana_destruida() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+    // La ventana está vigilada.
+    schedule_retry("widget", MOVE_STILL_FOR);
+    // Se destruye: su vigilancia se olvida.
+    forget_window("widget");
+    clear_retries();
+
+    // Un intento en vuelo: ni el rechazo ni el reintento pueden recrear la
+    // entrada de una ventana que ya no existe.
+    refuse_watched("widget", base);
+    schedule_retry("widget", MOVE_STILL_FOR);
+    assert!(
+        scheduled_retries().is_empty(),
+        "la ventana destruida no vuelve a la vigilancia: {:?}",
+        scheduled_retries()
+    );
+
+    // Y el desarme tampoco la encuentra.
+    avisar(true);
+    avisar(false);
+    assert!(
+        scheduled_retries().is_empty(),
+        "la ventana destruida no se reintenta: {:?}",
+        scheduled_retries()
     );
 }
