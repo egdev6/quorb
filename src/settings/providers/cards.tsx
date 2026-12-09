@@ -1,5 +1,5 @@
-import type { Ref } from 'react';
-import { Badge, Button, Cluster, Field, FieldMessage, Heading, Icon, IconButton, Input, Panel, PanelBody, PanelHeader, Select, Text } from '@egdev/ui';
+import { type Ref, useId } from 'react';
+import { Badge, Button, Cluster, Field, FieldMessage, Heading, Icon, IconButton, Input, Panel, PanelBody, PanelHeader, Select, Stack, Text } from '@egdev/ui';
 import { ProviderLogo } from '../../components/ProviderLogo';
 import { t, type MessageKey } from '../../i18n';
 import { accountReady, accountsOf } from '../../lib/accounts';
@@ -141,42 +141,50 @@ export function ProvidersCard({
   );
   const title = t(locale, 'settings.nav.providers');
   const refreshLabel = `${t(locale, 'settings.providers.refreshEvery')} ${t(locale, 'settings.providers.refreshUnit')}`;
+  // The hint sits beside the selector (not under it), so it is linked by id.
+  const sessionHintId = useId();
   return (
     <section aria-label={title}>
       <Panel variant="banded">
         <PanelHeader>
-          <Cluster alignItems="start" gap={4}>
-            <Heading variant="compact" className="flex-1">
-              {title}
-            </Heading>
-            <Field label={refreshLabel} className="w-[var(--space-24)] max-w-full">
-              <Input type="number" min={1} max={120} value={cfg.refreshMinutes} onChange={(e) => onRefreshMinutes(Number(e.target.value) || 1)} />
-            </Field>
-            {platform === 'windows' && (
-              <>
-                <Field label={t(locale, 'settings.providers.sessionEnv')} hint={t(locale, 'settings.providers.sessionEnvHint')} className="w-full max-w-64">
-                  <Select
-                    options={[
-                      { value: 'host', label: t(locale, 'settings.providers.sessionHost') },
-                      { value: 'wsl', label: 'WSL' },
-                    ]}
-                    value={cfg.sessionEnv}
-                    onValueChange={(v) => onSessionEnv(v as 'host' | 'wsl')}
-                  />
-                </Field>
-                {/* WSL sin distro se resuelve como HOST (config.rs, #92/#248). */}
-                {cfg.sessionEnv === 'wsl' && (
-                  <Field
-                    label={t(locale, 'settings.providers.wslDistro')}
-                    hint={t(locale, cfg.wslDistro.trim() === '' ? 'settings.providers.wslDistroMissing' : 'settings.providers.wslDistroHint')}
-                    className="w-full max-w-64"
-                  >
-                    <Input type="text" value={cfg.wslDistro} placeholder="Ubuntu-22.04" onChange={(e) => onWslDistro(e.target.value)} />
-                  </Field>
-                )}
-              </>
-            )}
-          </Cluster>
+          {/* El título va en su fila y los campos debajo: en la misma fila competian por
+              el ancho y la etiqueta del intervalo se partía en dos líneas. */}
+          <Stack gap={3}>
+            <Heading variant="compact">{title}</Heading>
+            <Cluster alignItems="start" gap={4}>
+              <Field label={refreshLabel} className="w-[calc(var(--space-24)*2)] max-w-full">
+                <Input type="number" min={1} max={120} value={cfg.refreshMinutes} onChange={(e) => onRefreshMinutes(Number(e.target.value) || 1)} />
+              </Field>
+              {platform === 'windows' && (
+                <>
+                  <Cluster alignItems="end" gap={3}>
+                    <Field label={t(locale, 'settings.providers.sessionEnv')} className="w-full max-w-64">
+                      <Select
+                        aria-describedby={sessionHintId}
+                        options={[
+                          { value: 'host', label: t(locale, 'settings.providers.sessionHost') },
+                          { value: 'wsl', label: 'WSL' },
+                        ]}
+                        value={cfg.sessionEnv}
+                        onValueChange={(v) => onSessionEnv(v as 'host' | 'wsl')}
+                      />
+                    </Field>
+                    <FieldMessage id={sessionHintId}>{t(locale, 'settings.providers.sessionEnvHint')}</FieldMessage>
+                  </Cluster>
+                  {/* WSL sin distro se resuelve como HOST (config.rs, #92/#248). */}
+                  {cfg.sessionEnv === 'wsl' && (
+                    <Field
+                      label={t(locale, 'settings.providers.wslDistro')}
+                      hint={t(locale, cfg.wslDistro.trim() === '' ? 'settings.providers.wslDistroMissing' : 'settings.providers.wslDistroHint')}
+                      className="w-full max-w-64"
+                    >
+                      <Input type="text" value={cfg.wslDistro} placeholder="Ubuntu-22.04" onChange={(e) => onWslDistro(e.target.value)} />
+                    </Field>
+                  )}
+                </>
+              )}
+            </Cluster>
+          </Stack>
         </PanelHeader>
         <PanelBody>
           <Text variant="eyebrow">{t(locale, 'settings.providers.subscriptions')}</Text>

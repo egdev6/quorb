@@ -71,6 +71,7 @@ export function MomentEffect({
           />
         </Field>
         <Button
+          size="sm"
           variant="neutral"
           disabled={effect === 'none' || (effect === 'custom' && !media)}
           onClick={() => testEffect(effect, moment, alerts, onPersist).catch((e) => onError(String(e)))}
@@ -84,6 +85,7 @@ export function MomentEffect({
             <Input type="text" readOnly value={fileName(media) ?? ''} placeholder={t(locale, 'settings.alerts.noFile')} title={media ?? ''} />
           </Field>
           <Button
+            size="sm"
             variant="neutral"
             onClick={async () => {
               const file = await openDialog({ multiple: false, directory: false, filters: mediaFilters(locale) });
@@ -93,7 +95,7 @@ export function MomentEffect({
             {t(locale, 'settings.alerts.choose')}
           </Button>
           {media && (
-            <Button variant="neutral" onClick={() => onMedia(null)}>
+            <Button size="sm" variant="neutral" onClick={() => onMedia(null)}>
               {t(locale, 'settings.common.remove')}
             </Button>
           )}

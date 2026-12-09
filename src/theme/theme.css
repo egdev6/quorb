@@ -269,6 +269,8 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 
 .q-section h2 { margin: 0; font: 800 20px/1.1 var(--font-display); text-transform: uppercase; color: var(--color-fg-default); }
 .q-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 24px; align-items: start; }
+/* Apariencia: «Anillos» ocupa dos filas para que «Tira» e «Idioma» se apilen a su derecha. */
+.q-grid-2--lead > .q-section:first-child { grid-row: span 2; }
 .q-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; }
 
 /* fila con interruptor: texto a la izquierda, switch a la derecha */
@@ -298,35 +300,11 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 }
 .q-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Los inputs de Ajustes toman el aspecto de Field del DS sin repetir la clase en cada uno. */
-.eg-field :is(input[type='text'], input[type='number'], input[type='email'], input[type='password'], input:not([type]), select) {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  padding: 10px var(--space-3);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-control);
-  background: var(--color-surface-0);
-  box-shadow: var(--shadow-well);
-  font: 500 15px/1.4 var(--font-sans);
-  color: var(--color-fg-default);
-  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-base) var(--ease-out);
-}
-.eg-field select:not([multiple]) {
-  appearance: none;
-  padding-right: 40px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23CCCCCC' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-}
-.eg-field :is(input, select):hover { border-color: var(--color-fg-muted); }
-.eg-field :is(input, select):focus { outline: none; border-color: var(--color-border-brand-strong); box-shadow: var(--shadow-well), var(--shadow-ring-brand); }
-.eg-field input[readonly] { color: var(--color-fg-secondary); }
 .eg-field code, .q-section code { font-family: var(--font-mono); font-size: 0.9em; color: var(--color-primitive-red-200); }
 .eg-field__hint a, .q-note a { color: var(--color-fg-brand-hover); }
 .q-inline { display: flex; align-items: flex-end; gap: 8px; }
 .q-inline > :first-child { flex: 1; min-width: 0; }
-.q-inline > .eg-btn { flex: none; min-height: 44px; }
+.q-inline > .eg-btn { flex: none; }
 .q-note { margin: 0; color: var(--color-fg-secondary); font-size: 14px; line-height: 1.5; }
 .q-link { padding: 0; border: 0; background: none; color: var(--color-fg-brand-hover); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
 .q-details summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; cursor: pointer; color: var(--color-fg-secondary); font-weight: 600; }
@@ -381,6 +359,7 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
   .q-settings__content { padding: 20px 18px; }
   .q-foot { padding: 12px 18px; }
   .q-grid-2 { grid-template-columns: 1fr; }
+  .q-grid-2--lead > .q-section:first-child { grid-row: auto; }
 }
 
 /* ───────── 6 · panel lateral de configuración del proveedor ───────── */

@@ -81,9 +81,9 @@ const WIDGET: &str = "widget";
 /// Selector de idioma del primer arranque (#235). Ventana aparte de la tira.
 const LOCALE_PICKER: &str = "locale";
 const SETTINGS: &str = "settings";
-/// Escala de la ventana de Ajustes (1.0 = 100 %).
-const SETTINGS_ZOOM: f64 = 0.85;
-/// Alto inicial de Ajustes (px lógicos): Proveedores entero sin scroll a escala 85 %.
+/// Alto inicial de Ajustes (px lógicos), limitado a la pantalla; si el contenido
+/// no cabe, la sección se desplaza. Ajustes va a escala 1 (#390): los componentes
+/// y tokens del design system ya vienen compactados.
 const SETTINGS_HEIGHT: f64 = 920.0;
 const OVERLAY: &str = "overlay";
 const DETAIL: &str = "detail";
@@ -1277,7 +1277,7 @@ fn show_settings(app: &AppHandle) -> tauri::Result<()> {
         .flatten()
         .map(|m| m.size().height as f64 / m.scale_factor() - 96.0)
         .map_or(SETTINGS_HEIGHT, |max| SETTINGS_HEIGHT.min(max).max(520.0));
-    let win = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("index.html".into()))
+    WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("index.html".into()))
         .title(i18n::settings_title(
             current_locale(app),
             channel::current().name,
@@ -1286,9 +1286,6 @@ fn show_settings(app: &AppHandle) -> tauri::Result<()> {
         .min_inner_size(480.0, 520.0)
         .center()
         .build()?;
-    // Ajustes se ve a escala 85 % (como el zoom del navegador): textos, tarjetas y
-    // controles más compactos sin tocar el CSS, y cabe más contenido en la ventana.
-    let _ = win.set_zoom(SETTINGS_ZOOM);
     Ok(())
 }
 

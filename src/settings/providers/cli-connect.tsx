@@ -299,7 +299,7 @@ export function CliConnectView({
           {extra && t(locale, 'settings.providers.cliConnect.extraNote')}
         </span>
         <span className="q-steps__actions">
-          <Button variant={connected ? 'secondary' : 'primary'} disabled={busy || cliMissing || health.saving} onClick={onConnect}>
+          <Button size="sm" variant={connected ? 'secondary' : 'primary'} disabled={busy || cliMissing || health.saving} onClick={onConnect}>
             {connected
               ? t(locale, 'settings.providers.cliConnect.reopenLogin')
               : effectivePersisted(persisted, health.dirty)

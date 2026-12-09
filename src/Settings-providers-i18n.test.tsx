@@ -708,3 +708,17 @@ describe('Provider cards: aria-current and aria-expanded follow the selection (S
     expect(html).not.toContain('Distro WSL');
   });
 });
+
+describe('ProvidersCard: session-environment hint sits beside the selector', () => {
+  it('keeps the hint described by the selector trigger after moving it out of the Field', () => {
+    const host = document.createElement('div');
+    host.innerHTML = card('es');
+    const hint = 'Host usa las credenciales de Windows; WSL, las de la distro.';
+    const trigger = [...host.querySelectorAll('button[aria-describedby]')].find((el) =>
+      (el.getAttribute('aria-describedby') ?? '').split(/\s+/).some((id) => host.querySelector(`[id="${id}"]`)?.textContent?.includes(hint)),
+    );
+    expect(trigger, 'the selector trigger must reference the hint').toBeDefined();
+    // Exactly one copy of the hint is rendered (no leftover Field hint below the control).
+    expect(host.textContent?.split(hint).length).toBe(2);
+  });
+});
