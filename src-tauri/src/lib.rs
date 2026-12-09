@@ -5,6 +5,8 @@ mod codex_setup;
 // todos los sistemas; sólo Linux tiene compositor.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod compositor;
+#[cfg(test)]
+mod compositor_test;
 mod config;
 mod config_transaction;
 mod detail_geometry;

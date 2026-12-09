@@ -133,6 +133,44 @@ pub fn frame() -> Box<dyn CompositorFrame> {
     Box::new(Unavailable)
 }
 
+/// Bound on each compositor query: placement waits on it, so a compositor
+/// that does not answer in time counts as "no compositor" (#314).
+pub(crate) const HYPRCTL_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(750);
+
+/// Runs a compositor query with a hard time bound (the same runner as the
+/// tray probes in `wm_compat`); any failure or timeout is `None`.
+pub(crate) fn run_bounded(
+    program: &str,
+    args: &[&str],
+    timeout: std::time::Duration,
+) -> Option<String> {
+    let output = crate::cli_process::run_inherited_env(program, args, timeout).ok()?;
+    (output.code == 0).then_some(output.stdout)
+}
+
+/// What the rule needs from the compositor for one decision.
+pub(crate) struct Observation {
+    pub monitors: Option<Vec<Monitor>>,
+    pub window_position: Option<(i32, i32)>,
+}
+
+/// Reads the compositor frame off the async workers (`spawn_blocking`): the
+/// queries block, even if bounded.
+pub(crate) async fn observe(window_size: Option<(u32, u32)>) -> Observation {
+    tauri::async_runtime::spawn_blocking(move || {
+        let frame = frame();
+        Observation {
+            monitors: frame.monitors(),
+            window_position: window_size.and_then(|(w, h)| frame.window_position(APP_CLASS, w, h)),
+        }
+    })
+    .await
+    .unwrap_or(Observation {
+        monitors: None,
+        window_position: None,
+    })
+}
+
 /// La implementación de referencia para Linux: Hyprland (`hyprctl monitors -j`
 /// y `hyprctl clients -j`).
 mod hyprland {
@@ -160,14 +198,7 @@ mod hyprland {
     }
 
     fn run(args: &[&str]) -> Option<String> {
-        let out = std::process::Command::new("hyprctl")
-            .args(args)
-            .output()
-            .ok()?;
-        if !out.status.success() {
-            return None;
-        }
-        String::from_utf8(out.stdout).ok()
+        super::run_bounded("hyprctl", args, super::HYPRCTL_TIMEOUT)
     }
 
     fn monitors() -> Option<Vec<Monitor>> {

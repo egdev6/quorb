@@ -558,16 +558,13 @@ struct RuleInputs {
 #[cfg(target_os = "linux")]
 async fn rule_inputs(window: &tauri::WebviewWindow) -> Option<RuleInputs> {
     let system = system_monitors(window)?;
-    let frame = crate::compositor::frame();
-    let compositor_monitors = frame.monitors();
     let current = read_window_rect(window).await;
-    let compositor_position =
-        current.and_then(|c| frame.window_position(crate::compositor::APP_CLASS, c.w, c.h));
+    let observation = crate::compositor::observe(current.map(|c| (c.w, c.h))).await;
     Some(RuleInputs {
         system,
-        compositor_monitors,
+        compositor_monitors: observation.monitors,
         current,
-        compositor_position,
+        compositor_position: observation.window_position,
     })
 }
 

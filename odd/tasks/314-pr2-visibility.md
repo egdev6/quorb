@@ -54,6 +54,15 @@
 - **S22** (contributor, de la revisión interna): el intento **se reprograma solo**: la cadena no depende de que pase un evento externo.
   - Aceptación: un intento que no puede actuar (enfriamiento, ventana moviéndose, lectura fallida) deja el siguiente programado; y si hay un intento más reciente, ése manda y no hay dos cadenas.
 
+- **S23** (owner, ronda 4, bloqueante): «**`hyprctl` puede colgar la colocación.** `src-tauri/src/compositor.rs:163` lo ejecuta con `std::process::Command::output()`, sin límite de tiempo, en un camino que llega a `place()` de la tira, al detalle y a cada `Moved`. Si `hyprctl` no responde, la colocación se queda colgada con él. Usa el patrón que ya tiene el repo: `spawn_blocking` y una sonda con límite (`wm_compat.rs:843-873`, `providers/claude.rs:78`). Si no contesta a tiempo, se comporta como «sin compositor».»
+  - Aceptación: cada consulta al compositor tiene un límite de tiempo y corre fuera de los workers async; vencido el límite, la regla decide como sin compositor.
+- **S24** (owner, ronda 4, bloqueante): «**Tamaño.** Para PR1 aceptamos unas +916 líneas de producción y ahora son **+2379** (más +2708 de tests).» / «Comentarios: deja el *porqué* imprescindible y saca el resto al documento ODD.» / «Si `MoveWatch` (reintentos y backoff) no es imprescindible para que la regla funcione en PR1, sepáralo en su propia PR, encadenada a esta.» / «Objetivo orientativo: volver a la cifra acordada para producción. Si crees que no se puede, cuéntame qué no se puede quitar y por qué antes de recortar.»
+  - Aceptación: los comentarios de producción dicen sólo el porqué; los reintentos y el retroceso salen a la PR 1.2; la PR dice qué queda por encima de la cifra y por qué.
+- **S25** (owner, ronda 4, mejora): «**Identificadores en inglés en Rust** (`monitor_elegido`, `contain_elegido`, `Destino`, `Recuperacion`, `Paso`, `la_regla_manda_en`, `registra_movimiento`, `no_supo`…): el resto del crate está en inglés, como pedí para `Widget.tsx`. Los comentarios pueden seguir en español.»
+- **S26** (owner, ronda 4, mejora): «**Efectos laterales en funciones de decisión:** `dragging()` limpia el plazo y lanza `retry_watched_windows()`, y lo llaman `decide_visible_bounds` y `decide_despues_del_movimiento`. Separa la consulta del efecto, para que las funciones `decide_*` sean puras.»
+- **S27** (owner, ronda 4, mejora): «**Código muerto:** `compositor::window_owner` con `#[allow(dead_code)]`, y `decide_after_move`, que solo existe para tests. Quítalos o úsalos.»
+- **S28** (owner, ronda 4, mejora): «**Evidencia:** el log muestra solo la tira (x 2343 → 1772). Añade el detalle recuperado y que el arrastre con el compositor ya no inunda el log (punto 1 de la ronda 3).» / «**DPI mixto con Hyprland:** el JSON de `hyprctl` puede mezclar coordenadas lógicas y tamaños físicos, y `window_position` compara el `size` del cliente con el read-back físico. Si no lo has probado en vivo con escalas distintas, decláralo en la PR.»
+
 ## Decisiones
 
 - **D1**: la regla es una función pura de números, sin SO, sin frames y sin GDK (`src-tauri/src/visibility.rs`). El proveedor de monitores y la traducción de marcos viven afuera: lo que cambia entre sistemas es de dónde salen los números, nunca la cuenta.
@@ -79,6 +88,10 @@
 - **D20**: una ventana movida **sólo durante el gesto** se registra en la vigilancia (sin anotar la posición): el desarme y la caducidad del plazo la encuentran.
 - **D21**: el reintento por «no supe»: si la ventana **no está visible** el ciclo **para** (una ventana oculta no está fuera de pantalla; al volver a estar visible, el recálculo lo pide la colocación); si está visible pero no se pudo decidir, se reintenta con el retroceso creciente y con un **tope por episodio** (6 intentos). Ese tope es de la cadena de «no supe»: la de rechazos no se abandona, y los dos contadores son independientes.
 - **D22**: en el **vacío**, el destino es el monitor elegido si es alcanzable y, si no, el de más solape con un desempate estable por nombre: el destino no puede depender del orden de la lista del compositor (que es el orden crudo del proveedor).
+- **D23** (S23): cada consulta a `hyprctl` pasa por `cli_process::run_inherited_env` con 750 ms (el mismo límite que las sondas de bandeja) y la observación del compositor se lee en `spawn_blocking`. Vencido el límite o fallida la consulta, el marco es `Unavailable`.
+- **D24** (S24): en PR1 la corrección por movimiento es **un intento diferido**: cada `Moved` (y el desarme de la puerta) programa un intento a `MOVE_STILL_FOR`; sólo el más reciente actúa, así que actúa cuando la ventana lleva quieta ese tiempo, y antes de corregir mira la puerta. Un rechazo se avisa una vez por episodio y **no** se reintenta: lo reintenta el siguiente `Moved` o el siguiente desarme. Pasan a la **PR 1.2** (encadenada a esta): el enfriamiento y su crecimiento, el reintento tras un rechazo, el reintento al caducar la puerta, la cadena de «no supe» con su tope y el intento que se reprograma solo (S17, S18 en su parte de reintentos, S21, S22; D7 en su parte de enfriamiento, D17, D21).
+- **D25** (S26): `dragging()` es una consulta pura (no limpia el plazo ni programa nada); la puerta la miran los caminos async que van a mover la ventana, y las funciones `decide_*` reciben sólo valores.
+- **D26** (S27): `window_owner` sale (vuelve con PR2, T40) y la decisión de la recuperación de tres estados es la que usan a la vez la producción y las pruebas.
 
 Límites conocidos (después de D15-D18, que cerraron los de la ronda anterior):
 
@@ -233,6 +246,12 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T39 | S19-S22 | inline | hecho | `82a68a7` — «no supe» no cierra el episodio; la ventana del gesto también se vigila; la ventana oculta para el ciclo y el «no supe» tiene retroceso y tope; en el vacío el destino es el monitor elegido con desempate estable. Y los cuatro menores: el camino de la recuperación decide sólo en X11/XWayland, `Superseded` es cancelación, el detalle se recupera sin anclaje y una ventana destruida no vuelve a la vigilancia.
 - T40 | S19 | inline | pendiente | — — **alcance futuro**: la capacidad del compositor gana una suscripción a sus cambios (el socket de eventos de Hyprland) para que la recuperación no espere al retroceso. Es el trabajo de PR2 (T9: el backend vigila las pantallas y avisa por evento) y encaja en `compositor.rs`, junto a `window_owner()` (la pantalla dueña), que hoy está escrito pero sin uso en producción.
 - T41 | S14 | inline | pendiente | — — **PR2**: la reconciliación del config. Cuando la persona arrastra la tira con el compositor, el backend escribe `dockMonitor` (la pantalla dueña) → el config sigue a la realidad y el panel de detalle va con la tira. Es el punto 1 del owner («el config solo cambia cuando la persona arrastra o elige otra pantalla») y la pieza que hoy falta para que la tira y su panel no se separen.
+- T42 | S23, D23 | inline | hecho | — — `hyprctl` con límite de tiempo y fuera de los workers async, con su prueba.
+- T43 | S24, D24 | worker | pendiente | — — los reintentos y el retroceso salen a la PR 1.2; queda el intento diferido.
+- T44 | S26, S27, D25, D26 | worker | pendiente | — — `dragging()` puro, `decide_*` puras y el código muerto fuera.
+- T45 | S25 | worker | pendiente | — — identificadores de Rust en inglés (producción y pruebas).
+- T46 | S24 | worker | pendiente | — — comentarios de producción reducidos al porqué; lo demás, a este documento.
+- T47 | S28 | contributor | pendiente | — — la evidencia en vivo del detalle recuperado y del arrastre del compositor sin ruido en el log; el DPI mixto se declara no probado si no se prueba.
 
 ## Riesgo
 
