@@ -1,4 +1,4 @@
-<!-- Generated from EGDEV design system 5eb3e85; regenerate: `egdev-system-md --write`. -->
+<!-- Generated from EGDEV design system 6f389f6; regenerate: `egdev-system-md --write`. -->
 
 ## Composition guide
 
@@ -20,8 +20,8 @@ See Typography roles for source-derived font families and sizes; display heading
 Schema: 1.0.0 (schemaVersion)
 | Package | Version | Source |
 | --- | --- | --- |
-| @egdev/tokens | 0.15.0 | packages[] · packages/tokens/package.json |
-| @egdev/ui | 0.30.0 | packages[] · packages/ui/package.json |
+| @egdev/tokens | 0.16.0 | packages[] · packages/tokens/package.json |
+| @egdev/ui | 0.31.0 | packages[] · packages/ui/package.json |
 Re-run: `pnpm exec egdev-system-md --write`
 
 ## Typography roles
@@ -134,7 +134,7 @@ Representative source recipes, not a computed cascade; unresolved means no token
 | --color-surface-1 | var(--color-primitive-graphite-900) | theme | Elevated surface | tokens[] · packages/tokens/src/theme.css |
 | --color-surface-2 | var(--color-primitive-graphite-850) | theme | Overlay | tokens[] · packages/tokens/src/theme.css |
 | --color-surface-3 | var(--color-primitive-graphite-750) | theme |  | tokens[] · packages/tokens/src/theme.css |
-| --color-surface-overlay | rgba(35, 36, 40, 0.84) | theme | Overlay | tokens[] · packages/tokens/src/theme.css |
+| --color-surface-overlay | var(--color-surface-2) | theme | Overlay | tokens[] · packages/tokens/src/theme.css |
 
 ## Typography
 
@@ -211,6 +211,10 @@ Representative source recipes, not a computed cascade; unresolved means no token
 | --text-meta--font-weight | 600 | theme |  | tokens[] · packages/tokens/src/theme.css |
 | --text-meta--letter-spacing | 0.08em | theme |  | tokens[] · packages/tokens/src/theme.css |
 | --text-meta--line-height | 1.3 | theme |  | tokens[] · packages/tokens/src/theme.css |
+| --text-micro | 10px | theme |  | tokens[] · packages/tokens/src/theme.css |
+| --text-micro--font-weight | 600 | theme |  | tokens[] · packages/tokens/src/theme.css |
+| --text-micro--letter-spacing | -0.08em | theme |  | tokens[] · packages/tokens/src/theme.css |
+| --text-micro--line-height | 1.2 | theme |  | tokens[] · packages/tokens/src/theme.css |
 | --text-nav-count | 11.5px | theme |  | tokens[] · packages/tokens/src/theme.css |
 | --text-nav-group | 14px | theme |  | tokens[] · packages/tokens/src/theme.css |
 | --text-nav-group--letter-spacing | 0.14em | theme |  | tokens[] · packages/tokens/src/theme.css |
@@ -366,7 +370,6 @@ Keep level 1 as the solid card fallback; use the alpha fill only on approved con
 | `--color-surface-1` | `#200C12` | `var(--color-primitive-graphite-900)` | tokenScopes[] · packages/tokens/src/theme.css |
 | `--color-surface-2` | `#2C1119` | `var(--color-primitive-graphite-850)` | tokenScopes[] · packages/tokens/src/theme.css |
 | `--color-surface-3` | `#381822` | `var(--color-primitive-graphite-750)` | tokenScopes[] · packages/tokens/src/theme.css |
-| `--color-surface-overlay` | `color-mix(in srgb, var(--color-surface-2) 90%, transparent)` | `rgba(35, 36, 40, 0.84)` | tokenScopes[] · packages/tokens/src/theme.css |
 | `--color-surface-pulso-card` | `color-mix(in srgb, var(--color-surface-1) 92%, transparent)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--color-surface-pulso-dock` | `rgba(10, 10, 10, .86)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
 | `--color-surface-pulso-dock-list` | `rgba(10, 10, 10, .92)` | No default | tokenScopes[] · packages/tokens/src/theme.css |
@@ -451,7 +454,7 @@ Keep level 1 as the solid card fallback; use the alpha fill only on approved con
 ## Material rules
 
 - Elevated surface: Tonal raised surface with sheen, edge light and two-layer elevation. --color-surface-1: var(--color-primitive-graphite-900), --gradient-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0) 42%), --color-border-hairline: rgba(255, 255, 255, 0.08), --shadow-edge: inset 0 1px 0 rgba(255, 255, 255, 0.07), --shadow-elev-1: 0 1px 2px rgba(0, 0, 0, 0.7), 0 4px 14px -2px rgba(0, 0, 0, 0.55) (materialRecipes[] · docs/MATERIAL.md; tokens[] · packages/tokens/src/theme.css)
-- Overlay: Translucent floating surface with solid reduced-transparency fallback. --color-surface-overlay: rgba(35, 36, 40, 0.84), --blur-overlay: 20px, --color-border-hairline-strong: rgba(255, 255, 255, 0.14), --shadow-edge-strong: inset 0 1px 0 rgba(255, 255, 255, 0.13), --shadow-elev-3: 0 4px 10px rgba(0, 0, 0, 0.7), 0 28px 70px -10px rgba(0, 0, 0, 0.9), --color-surface-2: var(--color-primitive-graphite-850) (materialRecipes[] · docs/MATERIAL.md; tokens[] · packages/tokens/src/theme.css)
+- Overlay: Translucent floating surface with solid reduced-transparency fallback. --color-surface-overlay: var(--color-surface-2), --blur-overlay: 20px, --color-border-hairline-strong: rgba(255, 255, 255, 0.14), --shadow-edge-strong: inset 0 1px 0 rgba(255, 255, 255, 0.13), --shadow-elev-3: 0 4px 10px rgba(0, 0, 0, 0.7), 0 28px 70px -10px rgba(0, 0, 0, 0.9), --color-surface-2: var(--color-primitive-graphite-850) (materialRecipes[] · docs/MATERIAL.md; tokens[] · packages/tokens/src/theme.css)
 - Well: Recessed fill. --color-surface-0: var(--color-primitive-graphite-950), --shadow-well: inset 0 1px 2px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.28) (materialRecipes[] · docs/MATERIAL.md; tokens[] · packages/tokens/src/theme.css)
 
 ## Components
@@ -620,6 +623,10 @@ catalog[] · docs/catalog.json · @egdev/ui · organism · — (Move menu, no dr
   - Visual anatomy (source classes; unresolved is not a guessed value):
     - calendarGridAddVariants base: rounded-md → --radius-md
     - calendarGridAddVariants base: focus-visible:shadow-focus → --shadow-focus
+    - calendarGridAddVariants base: forced-colors:focus-visible:outline-solid →
+    - calendarGridAddVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - calendarGridAddVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - calendarGridAddVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - calendarGridDayNumberVariants base: font-display → --font-display
     - calendarGridDayNumberVariants base: text-heading-small → --text-heading-small
     - calendarGridDayVariants base: gap-2 → --spacing-2
@@ -634,6 +641,10 @@ catalog[] · docs/catalog.json · @egdev/ui · organism · — (Move menu, no dr
     - calendarGridHeaderVariants base: pb-2 → --spacing-2
     - calendarGridLinkVariants base: rounded-sm → --radius-sm
     - calendarGridLinkVariants base: focus-visible:shadow-focus → --shadow-focus
+    - calendarGridLinkVariants base: forced-colors:focus-visible:outline-solid →
+    - calendarGridLinkVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - calendarGridLinkVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - calendarGridLinkVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - calendarGridListVariants base: p-0 → --spacing-0
     - calendarGridListVariants base: gap-2 → --spacing-2
     - calendarGridMetaVariants base: text-label-default → --text-label-default
@@ -1025,6 +1036,10 @@ catalog[] · docs/catalog.json · @egdev/ui · organism · — (native navigatio
     - tabBarLinkVariants base: text-label-default → --text-label-default
     - tabBarLinkVariants base: aria-[current=page]:before:rounded-full → --radius-full
     - tabBarLinkVariants base: focus-visible:shadow-focus → --shadow-focus
+    - tabBarLinkVariants base: forced-colors:focus-visible:outline-solid →
+    - tabBarLinkVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - tabBarLinkVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - tabBarLinkVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - tabBarListVariants base: p-0 → --spacing-0
     - tabBarVariants base: pt-1.5 → --spacing
     - tabBarVariants base: px-2 → --spacing-2
@@ -1281,6 +1296,10 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · Dialog (native D4 com
     - paletteField base: py-1.5 → --spacing
     - paletteInput base: font-sans → --font-sans
     - paletteInput base: text-body-default → --text-body-default
+    - paletteInput base: forced-colors:focus-visible:outline-solid →
+    - paletteInput base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - paletteInput base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - paletteInput base: forced-colors:focus-visible:outline-[color:Highlight] →
     - paletteList base: py-1.5 → --spacing
     - paletteMessage base: p-3 → --spacing-3
     - paletteMessage base: text-body-default → --text-body-default
@@ -1523,6 +1542,10 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · DropdownMenu
     - menuItemVariants base: py-2.25 → --spacing
     - menuItemVariants base: rounded-md → --radius-md
     - menuItemVariants base: text-label-default → --text-label-default
+    - menuItemVariants base: forced-colors:focus-visible:outline-solid →
+    - menuItemVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - menuItemVariants base: forced-colors:focus-visible:-outline-offset-(--focus-width) → --focus-width
+    - menuItemVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - menuLabelVariants base: px-3 → --spacing-3
     - menuLabelVariants base: pt-2 → --spacing-2
     - menuLabelVariants base: pb-1 → --spacing-1
@@ -1605,8 +1628,10 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · —
     - moduleCardVariants base: data-[variant=banded]:p-0 → --spacing-0
     - moduleCardVariants base: data-[state=stopped]:shadow-none → unresolved
     - surfaceVariants({             tone: effectiveTone === 'overlay' ? 'surface-1' : 'surface-0',             elevation: 0,             padding: 'none',             radius: 'none'           }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
-    - surfaceVariants({             tone: effectiveTone === 'overlay' ? 'surface-3' : 'surface-2',             elevation: 0,             padding: 'none',             radius: 'none'           }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
-    - surfaceVariants({           tone: effectiveTone,           ...(effectiveTone === 'surface-1' ? { elevation: 1 } : {}),           padding: 'none',           radius: 'xl'         }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
+    - surfaceVariants({ tone: 'overlay', padding: 'none', radius: 'xl' }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
+    - surfaceVariants({ tone: 'surface-1', elevation: 1, padding: 'none', radius: 'xl' }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
+    - surfaceVariants({ tone: 'surface-2', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
+    - surfaceVariants({ tone: 'surface-3', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
   - actions: ReactNode; One or two supplied Button/Link controls. Absent/null/boolean omits the wrapper. One or two meaningful recovery Button/Link elements; null/boolean/empty fragments are unsupported. One or two meaningful Start/enable/details controls; null/boolean/empty fragments are unsupported. (components[] · packages/ui/src/molecules/module-card/types.ts)
   - children: ReactNode; Meaningful free body; error content explains the problem. Consumers own figures and related controls. (components[] · packages/ui/src/molecules/module-card/types.ts)
   - footer: ReactNode; Supplementary metadata and at most one utility control; never the primary actions. Omitted when absent/null/boolean. (components[] · packages/ui/src/molecules/module-card/types.ts)
@@ -1880,6 +1905,10 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · RadioGroup.Item / Tog
     - control base: rounded-lg → --radius-lg
     - control base: p-0 → --spacing-0
     - control base: focus-visible:shadow-focus → --shadow-focus
+    - control base: forced-colors:focus-visible:outline-solid →
+    - control base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - control base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - control base: forced-colors:focus-visible:outline-[color:Highlight] →
     - fallback base: text-cta-label → --text-cta-label
     - fallback base: font-sans → --font-sans
     - label base: text-cta-label → --text-cta-label
@@ -1907,7 +1936,8 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · RadioGroup.Item / Tog
 catalog[] · docs/catalog.json · @egdev/ui · molecule · — (native buttons)
 - ShortcutRecorder (components[] · packages/ui/src/molecules/shortcut-recorder/types.ts): A settings control for recording or clearing one application-managed keyboard shortcut.
   - Visual anatomy (source classes; unresolved is not a guessed value):
-    - shortcutRecorderActionsVariants base: gap-3 → --spacing-3
+    - shortcutRecorderActionsVariants size=sm: gap-4 → --spacing-4
+    - shortcutRecorderActionsVariants size=md: gap-3 → --spacing-3
     - shortcutRecorderKeysVariants base: gap-1 → --spacing-1
     - shortcutRecorderStatusVariants base: gap-2 → --spacing-2
     - shortcutRecorderVariants base: gap-4 → --spacing-4
@@ -1915,6 +1945,7 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · — (native buttons)
   - error: string; Consumer validation text for the record button; empty or omitted means no local error. (components[] · packages/ui/src/molecules/shortcut-recorder/types.ts)
   - messages: Partial<ShortcutRecorderMessages>; Optional text and keycap formatter overrides; omitted entries use the English defaults. (components[] · packages/ui/src/molecules/shortcut-recorder/types.ts)
   - onValueChange: ((value: ShortcutRecorderValue \| null) => void); Receives each successful capture or null on clear, never a prop update or canceled attempt. (components[] · packages/ui/src/molecules/shortcut-recorder/types.ts)
+  - size: enum (md, sm); Use sm for compact record and clear controls and tighter keycaps. md keeps the original appearance. (components[] · packages/ui/src/molecules/shortcut-recorder/types.ts)
   - value: ShortcutRecorderValue \| null; Controlled normalized shortcut; null means none. Omit for an uncontrolled recorder. (components[] · packages/ui/src/molecules/shortcut-recorder/types.ts)
 ### SocialLinks
 catalog[] · docs/catalog.json · @egdev/ui · molecule · — (native anchors; atom-owned Slot + AccessibleIcon)
@@ -1935,10 +1966,10 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · — (native anchors; 
 catalog[] · docs/catalog.json · @egdev/ui · molecule · ScrollArea
 - Table (components[] · packages/ui/src/molecules/table/types.ts): Generic native table with optional local sorting and multiple selection.
   - Visual anatomy (source classes; unresolved is not a guessed value):
-    - captionVariants base: text-label-default → --text-label-default
-    - captionVariants base: text-start → unresolved
-    - captionVariants base: px-4 → --spacing-4
-    - captionVariants base: py-3 → --spacing-3
+    - captionVariants hideLabel=false: text-label-default → --text-label-default
+    - captionVariants hideLabel=false: text-start → unresolved
+    - captionVariants hideLabel=false: px-4 → --spacing-4
+    - captionVariants hideLabel=false: py-3 → --spacing-3
     - cellVariants base: text-label-default → --text-label-default
     - cellVariants base: [font-weight:var(--text-body-default--font-weight)] → --text-body-default--font-weight
     - cellVariants size=md: py-3 → --spacing-3
@@ -1972,7 +2003,7 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · ScrollArea
   - columns: TableColumn<TableRow>[]; Ordered column definitions. (components[] · packages/ui/src/molecules/table/types.ts)
   - defaultSort: TableSort \| null; Initial sort. (components[] · packages/ui/src/molecules/table/types.ts)
   - defaultValue: string[]; Initial selected IDs. (components[] · packages/ui/src/molecules/table/types.ts)
-  - hideLabel: boolean; Hide the caption visually. (components[] · packages/ui/src/molecules/table/types.ts)
+  - hideLabel: boolean; Remove the caption from visual layout while keeping it available to assistive technology. (components[] · packages/ui/src/molecules/table/types.ts)
   - label: string; Caption and accessible name. (components[] · packages/ui/src/molecules/table/types.ts)
   - maxHeight: enum (lg, md, sm); Optional scroll viewport cap. (components[] · packages/ui/src/molecules/table/types.ts)
   - messages: Partial<TableMessages>; Localized labels. (components[] · packages/ui/src/molecules/table/types.ts)
@@ -1984,6 +2015,7 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · ScrollArea
   - sort: TableSort \| null; Controlled sort. (components[] · packages/ui/src/molecules/table/types.ts)
   - value: string[]; Controlled selected IDs. (components[] · packages/ui/src/molecules/table/types.ts)
   - variant: enum (data, details); Presentation. (components[] · packages/ui/src/molecules/table/types.ts)
+  - verticalAlign: enum (center, top); Vertical alignment of populated body cells. A column can override it for its own cells. (components[] · packages/ui/src/molecules/table/types.ts)
 ### Tabs
 catalog[] · docs/catalog.json · @egdev/ui · molecule · Tabs
 - Tabs (components[] · packages/ui/src/molecules/tabs/types.ts): Data-driven horizontal sibling views with Radix-owned selection, focus and panel relationships.
@@ -2006,17 +2038,29 @@ catalog[] · docs/catalog.json · @egdev/ui · molecule · Tabs
     - tabsTriggerVariants base: text-label-default → --text-label-default
     - tabsTriggerVariants variant=underline: after:rounded-full → --radius-full
     - tabsTriggerVariants variant=underline: data-[state=active]:after:shadow-[var(--shadow-state-indicator)] → --shadow-state-indicator
+    - tabsTriggerVariants variant=underline: forced-colors:focus-visible:outline-solid →
+    - tabsTriggerVariants variant=underline: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - tabsTriggerVariants variant=underline: forced-colors:focus-visible:-outline-offset-(--focus-width) → --focus-width
+    - tabsTriggerVariants variant=underline: forced-colors:focus-visible:outline-[color:Highlight] →
     - tabsTriggerVariants variant=segmented: px-3 → --spacing-3
     - tabsTriggerVariants variant=segmented: rounded-[calc(var(--radius-md)---spacing(0.75))] → --radius-md, --spacing
     - tabsTriggerVariants variant=segmented: data-[state=active]:shadow-[var(--shadow-edge-strong),var(--shadow-elev-1)] → --shadow-edge-strong, --shadow-elev-1
     - tabsTriggerVariants variant=segmented: data-[state=active]:before:rounded-[inherit] → unresolved
     - tabsTriggerVariants variant=segmented: focus-visible:shadow-focus → --shadow-focus
     - tabsTriggerVariants variant=segmented: data-[state=active]:focus-visible:shadow-focus → --shadow-focus
+    - tabsTriggerVariants variant=segmented: forced-colors:focus-visible:outline-solid →
+    - tabsTriggerVariants variant=segmented: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - tabsTriggerVariants variant=segmented: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - tabsTriggerVariants variant=segmented: forced-colors:focus-visible:outline-[color:Highlight] →
     - tabsTriggerVariants variant=outline: px-3 → --spacing-3
     - tabsTriggerVariants variant=outline: rounded-[calc(var(--radius-md)---spacing(0.75))] → --radius-md, --spacing
     - tabsTriggerVariants variant=outline: data-[state=active]:shadow-[var(--shadow-edge-strong)] → --shadow-edge-strong
     - tabsTriggerVariants variant=outline: focus-visible:shadow-focus → --shadow-focus
     - tabsTriggerVariants variant=outline: data-[state=active]:focus-visible:shadow-focus → --shadow-focus
+    - tabsTriggerVariants variant=outline: forced-colors:focus-visible:outline-solid →
+    - tabsTriggerVariants variant=outline: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - tabsTriggerVariants variant=outline: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - tabsTriggerVariants variant=outline: forced-colors:focus-visible:outline-[color:Highlight] →
     - tabsTriggerVariants {"variant":"underline","size":"md"}: px-3 → --spacing-3
     - tabsTriggerVariants {"variant":"underline","size":"sm"}: px-2 → --spacing-2
     - tabsTriggerVariants {"variant":"['segmented', 'outline']","labelWrap":"true"}: text-start → unresolved
@@ -2116,13 +2160,14 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · Avatar
 - AppIcon (components[] · packages/ui/src/atoms/app-icon/types.ts): Passive application identity with Radix-managed image fallback.
   - Visual anatomy (source classes; unresolved is not a guessed value):
     - appIconFallbackVariants base: font-sans → --font-sans
+    - appIconFallbackVariants size=xs: text-micro → --text-micro
     - appIconFallbackVariants size=sm: text-label-default → --text-label-default
     - appIconFallbackVariants size=md: text-body-default → --text-body-default
     - appIconFallbackVariants size=lg: text-body-default → --text-body-default
     - surfaceVariants({ tone: 'surface-1', elevation: 0, radius: 'md', padding: 'none' }) · packages/ui/src/atoms/app-icon/useAppIcon.ts; see Surface anatomy
   - label: string; Accessible app name. An absent or blank label makes the icon decorative. (components[] · packages/ui/src/atoms/app-icon/types.ts)
-  - monogram: string; Consumer-supplied app initials, rendered exactly as provided when the image is unavailable. Supply one or two meaningful grapheme clusters. (components[] · packages/ui/src/atoms/app-icon/types.ts)
-  - size: enum (lg, md, sm); Square frame size. (components[] · packages/ui/src/atoms/app-icon/types.ts)
+  - monogram: string; Consumer-supplied app initials, rendered exactly as provided when the image is unavailable. Supply one or two meaningful grapheme clusters, or three at size xs. (components[] · packages/ui/src/atoms/app-icon/types.ts)
+  - size: enum (lg, md, sm, xs); Square frame size. The xs preset is 20px in Grafito and Pulso. (components[] · packages/ui/src/atoms/app-icon/types.ts)
   - src: string; Identity image source. Empty or whitespace-only values show the monogram instead. (components[] · packages/ui/src/atoms/app-icon/types.ts)
 ### Avatar
 catalog[] · docs/catalog.json · @egdev/ui · atom · Avatar
@@ -2157,6 +2202,10 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · Slot
     - buttonVariants base: rounded-md → --radius-md
     - buttonVariants base: font-sans → --font-sans
     - buttonVariants base: focus-visible:[box-shadow:var(--shadow-focus)] → --shadow-focus
+    - buttonVariants base: forced-colors:focus-visible:outline-solid →
+    - buttonVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - buttonVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - buttonVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - buttonVariants base: data-disabled:shadow-none → unresolved
     - buttonVariants variant=primary: [box-shadow:var(--shadow-btn-primary)] → --shadow-btn-primary
     - buttonVariants variant=primary: [&:not([aria-disabled=true]):not(:active):not(:focus-visible):hover]:[box-shadow:var(--shadow-btn-primary-hover)] → --shadow-btn-primary-hover
@@ -2209,6 +2258,10 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · Checkbox
     - checkboxVariants base: focus-visible:shadow-[var(--shadow-focus)] → --shadow-focus
     - checkboxVariants base: data-[state=checked]:focus-visible:shadow-[var(--shadow-focus)] → --shadow-focus
     - checkboxVariants base: data-[state=indeterminate]:focus-visible:shadow-[var(--shadow-focus)] → --shadow-focus
+    - checkboxVariants base: forced-colors:focus-visible:outline-solid →
+    - checkboxVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - checkboxVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - checkboxVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
   - checked: CheckboxCheckedState; Controlled state. When omitted, Radix manages state internally. (components[] · packages/ui/src/atoms/checkbox/types.ts)
   - defaultChecked: CheckboxCheckedState; Initial state for an uncontrolled checkbox. (components[] · packages/ui/src/atoms/checkbox/types.ts)
   - disabled: boolean; Prevents focus and activation without replacing the checked state. (components[] · packages/ui/src/atoms/checkbox/types.ts)
@@ -2289,6 +2342,10 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · —
     - dropzoneVariants base: font-sans → --font-sans
     - dropzoneVariants base: text-center → unresolved
     - dropzoneVariants base: focus-visible:shadow-focus → --shadow-focus
+    - dropzoneVariants base: forced-colors:focus-visible:outline-solid →
+    - dropzoneVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - dropzoneVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - dropzoneVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - dropzoneVariants variant=default: gap-1.5 → --spacing
     - dropzoneVariants variant=inline: gap-2.5 → --spacing
   - accept: string; Native picker filter only; dropped and pasted files are never silently rejected. (components[] · packages/ui/src/atoms/dropzone/types.ts)
@@ -2371,6 +2428,10 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · Slot + AccessibleIcon
   - Visual anatomy (source classes; unresolved is not a guessed value):
     - iconButtonVariants base: p-0 → --spacing-0
     - iconButtonVariants base: focus-visible:shadow-focus → --shadow-focus
+    - iconButtonVariants base: forced-colors:focus-visible:outline-solid →
+    - iconButtonVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - iconButtonVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - iconButtonVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - iconButtonVariants variant=ghost: rounded-md → --radius-md
     - iconButtonVariants variant=ghost: shadow-none → unresolved
     - iconButtonVariants variant=ghost: [&:not([data-disabled]):active:not(:focus-visible)]:shadow-btn-pressed → --shadow-btn-pressed
@@ -2423,6 +2484,10 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · —
     - inputControlVariants base: shadow-[var(--shadow-well)] → --shadow-well
     - inputControlVariants base: font-sans → --font-sans
     - inputControlVariants base: focus-visible:shadow-[var(--shadow-well),var(--shadow-focus)] → --shadow-well, --shadow-focus
+    - inputControlVariants base: forced-colors:focus-visible:outline-solid →
+    - inputControlVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - inputControlVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - inputControlVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - inputControlVariants size=md: px-3 → --spacing-3
     - inputControlVariants size=md: py-2 → --spacing-2
     - inputControlVariants size=md: text-body-default → --text-body-default
@@ -2444,12 +2509,17 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · —
 - Kbd (components[] · packages/ui/src/atoms/kbd/types.ts): One keyboard key or shortcut glyph; symbol keys may carry a spoken label.
   - Visual anatomy (source classes; unresolved is not a guessed value):
     - kbdVariants base: rounded-sm → --radius-sm
-    - kbdVariants base: px-1.5 → --spacing
-    - kbdVariants base: py-0.5 → --spacing
-    - kbdVariants base: font-sans → --font-sans
-    - kbdVariants base: text-label-default → --text-label-default
+    - kbdVariants size=sm: px-1 → --spacing-1
+    - kbdVariants size=sm: py-0 → --spacing-0
+    - kbdVariants size=sm: font-sans → --font-sans
+    - kbdVariants size=sm: text-label-default → --text-label-default
+    - kbdVariants size=md: px-1.5 → --spacing
+    - kbdVariants size=md: py-0.5 → --spacing
+    - kbdVariants size=md: font-sans → --font-sans
+    - kbdVariants size=md: text-label-default → --text-label-default
   - children: string; Short key text, for example `⌘K`, `Ctrl` or `Esc`. Plain text only; it never wraps. (components[] · packages/ui/src/atoms/kbd/types.ts)
   - label: string; Spoken key name for symbol keys, for example `Command K`. When set, the visible glyph is hidden from assistive technology and this name is read instead. When omitted or empty, the children are read as-is. (components[] · packages/ui/src/atoms/kbd/types.ts)
+  - size: enum (md, sm); Keycap density. Use sm for tighter padding without shrinking the key text. (components[] · packages/ui/src/atoms/kbd/types.ts)
 ### Link
 catalog[] · docs/catalog.json · @egdev/ui · atom · Slot + VisuallyHidden
 - Link (components[] · packages/ui/src/atoms/link/types.ts): Standalone navigation link with an optional decorative arrow and new-tab notice.
@@ -2459,6 +2529,10 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · Slot + VisuallyHidden
     - linkVariants base: text-label-default → --text-label-default
     - linkVariants base: focus-visible:[box-shadow:var(--shadow-focus)] → --shadow-focus
     - linkVariants base: focus-visible:rounded-sm → --radius-sm
+    - linkVariants base: forced-colors:focus-visible:outline-solid →
+    - linkVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - linkVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - linkVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - linkVariants variant=plain: pb-0 → --spacing-0
     - linkVariants variant=underlined: pb-0 → --spacing-0
     - linkVariants variant=quiet: pb-0 → --spacing-0
@@ -2468,7 +2542,7 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · Slot + VisuallyHidden
   - external: boolean; Open in a new tab with safe rel tokens and a hidden notice; the arrow still points right. (components[] · packages/ui/src/atoms/link/types.ts)
   - href: string; Native destination, required unless asChild is true. Not available with asChild: the child supplies its destination. (components[] · packages/ui/src/atoms/link/types.ts)
   - newTabText: string; Localized screen-reader notice appended only when external is true. (components[] · packages/ui/src/atoms/link/types.ts)
-  - variant: enum (plain, quiet, underlined); Appearance axis. plain is the default treatment: link-coloured text with a text underline at rest that is removed on hover, where the arrow still moves and the colour stays. quiet is for links inside cards and footer navigation: neutral text with a brand-coloured underline at rest, removed on hover the same way; not for inline prose. `underlined` is deprecated: it is an alias that renders exactly like plain, kept so existing consumers do not break, and it will be removed in a later major. Omit the prop instead of requesting underlined. (components[] · packages/ui/src/atoms/link/types.ts)
+  - variant: enum (plain, quiet, underlined); Appearance axis. plain is the default treatment: link-coloured text with a text underline at rest that is removed on hover, where the arrow still moves. The ink changes on hover only on an overlay to `--color-link-hover`. quiet is for links inside cards and footer navigation: neutral text with a brand-coloured underline at rest, removed on hover the same way; not for inline prose. `underlined` is deprecated: it is an alias that renders exactly like plain, kept so existing consumers do not break, and it will be removed in a later major. Omit the prop instead of requesting underlined. (components[] · packages/ui/src/atoms/link/types.ts)
 ### Logo
 catalog[] · docs/catalog.json · @egdev/ui · atom · —
 - Logo (components[] · packages/ui/src/atoms/logo/types.ts): The egdev brand logo: the isotype or the wordmark, as a named image or a named native link.
@@ -2573,6 +2647,10 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · RadioGroup
     - radioGroupItemVariants base: data-[state=checked]:shadow-[var(--shadow-state-selected)] → --shadow-state-selected
     - radioGroupItemVariants base: focus-visible:shadow-[var(--shadow-focus)] → --shadow-focus
     - radioGroupItemVariants base: data-[state=checked]:focus-visible:shadow-[var(--shadow-focus)] → --shadow-focus
+    - radioGroupItemVariants base: forced-colors:focus-visible:outline-solid →
+    - radioGroupItemVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - radioGroupItemVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - radioGroupItemVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - radioGroupRootVariants orientation=vertical: gap-1 → --spacing-1
     - radioGroupRootVariants orientation=horizontal: gap-x-6 → --spacing-6
     - radioGroupRootVariants orientation=horizontal: gap-y-1 → --spacing-1
@@ -2600,6 +2678,10 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · —
     - searchTriggerVariants base: text-label-default → --text-label-default
     - searchTriggerVariants base: font-[var(--text-body-default--font-weight)] → --text-body-default--font-weight
     - searchTriggerVariants base: focus-visible:shadow-focus → --shadow-focus
+    - searchTriggerVariants base: forced-colors:focus-visible:outline-solid →
+    - searchTriggerVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - searchTriggerVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - searchTriggerVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - searchTriggerVariants base: [:root[data-eg-register=pulso]_.eg-topbar_&]:shadow-none → unresolved
     - searchTriggerVariants base: [:root[data-eg-register=pulso]_.eg-topbar_&]:focus-visible:shadow-focus → --shadow-focus
     - searchTriggerVariants base: forced-colors:[:root[data-eg-register=pulso]_.eg-topbar_&]:text-[color:ButtonText] → unresolved
@@ -2624,12 +2706,20 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · Select
     - selectItemVariants base: pr-8 → --spacing-8
     - selectItemVariants base: font-sans → --font-sans
     - selectItemVariants base: text-body-default → --text-body-default
+    - selectItemVariants base: forced-colors:focus-visible:outline-solid →
+    - selectItemVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - selectItemVariants base: forced-colors:focus-visible:-outline-offset-(--focus-width) → --focus-width
+    - selectItemVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - selectTriggerVariants base: shadow-[var(--shadow-well)] → --shadow-well
     - selectTriggerVariants base: rounded-md → --radius-md
     - selectTriggerVariants base: font-sans → --font-sans
     - selectTriggerVariants base: text-left → unresolved
     - selectTriggerVariants base: focus-visible:shadow-[var(--shadow-well),var(--shadow-focus)] → --shadow-well, --shadow-focus
     - selectTriggerVariants base: data-[state=open]:shadow-[var(--shadow-well),var(--shadow-focus)] → --shadow-well, --shadow-focus
+    - selectTriggerVariants base: forced-colors:focus-visible:outline-solid →
+    - selectTriggerVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - selectTriggerVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - selectTriggerVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - selectTriggerVariants size=md: pl-3 → --spacing-3
     - selectTriggerVariants size=md: pr-10 → --spacing-10
     - selectTriggerVariants size=md: py-2 → --spacing-2
@@ -2655,6 +2745,10 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · Slider
     - sliderThumbVariants base: rounded-full → --radius-full
     - sliderThumbVariants base: shadow-[var(--shadow-elev-1)] → --shadow-elev-1
     - sliderThumbVariants base: focus-visible:shadow-[var(--shadow-focus)] → --shadow-focus
+    - sliderThumbVariants base: forced-colors:focus-visible:outline-solid →
+    - sliderThumbVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - sliderThumbVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - sliderThumbVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - sliderTrackVariants base: rounded-full → --radius-full
     - sliderTrackVariants base: shadow-[var(--shadow-well)] → --shadow-well
   - defaultValue: number; Initial value when uncontrolled, clamped to [min, max]. Falls back to min when omitted. (components[] · packages/ui/src/atoms/slider/types.ts)
@@ -2729,6 +2823,10 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · Switch
     - switchVariants base: data-[state=checked]:shadow-[var(--shadow-state-selected)] → --shadow-state-selected
     - switchVariants base: focus-visible:shadow-[var(--shadow-focus)] → --shadow-focus
     - switchVariants base: data-[state=checked]:focus-visible:shadow-[var(--shadow-focus)] → --shadow-focus
+    - switchVariants base: forced-colors:focus-visible:outline-solid →
+    - switchVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - switchVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - switchVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
   - checked: boolean; Controlled on/off state. When omitted the switch is uncontrolled and starts from defaultChecked. (components[] · packages/ui/src/atoms/switch/types.ts)
   - defaultChecked: boolean; Initial on/off state when uncontrolled. (components[] · packages/ui/src/atoms/switch/types.ts)
   - disabled: boolean; Removes the switch from the Tab order and blocks toggling; dims it to 45% opacity. (components[] · packages/ui/src/atoms/switch/types.ts)
@@ -2742,6 +2840,10 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · —
 - Textarea (components[] · packages/ui/src/atoms/textarea/types.ts): Bare multi-line plain-text control; the ref targets the native textarea.
   - Visual anatomy (source classes; unresolved is not a guessed value):
     - textareaVariants base: rounded-md → --radius-md
+    - textareaVariants base: forced-colors:focus-visible:outline-solid →
+    - textareaVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - textareaVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - textareaVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - textareaVariants variant=default: px-3 → --spacing-3
     - textareaVariants variant=default: py-2 → --spacing-2
     - textareaVariants variant=default: shadow-[var(--shadow-well)] → --shadow-well
@@ -2774,6 +2876,10 @@ catalog[] · docs/catalog.json · @egdev/ui · atom · Toggle + AccessibleIcon
     - toggleVariants base: data-[state=on]:[box-shadow:var(--shadow-edge-strong),var(--shadow-elev-1)] → --shadow-edge-strong, --shadow-elev-1
     - toggleVariants base: focus-visible:[box-shadow:var(--shadow-focus)] → --shadow-focus
     - toggleVariants base: data-[state=on]:focus-visible:[box-shadow:var(--shadow-focus)] → --shadow-focus
+    - toggleVariants base: forced-colors:focus-visible:outline-solid →
+    - toggleVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - toggleVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - toggleVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - toggleVariants size=sm: px-2 → --spacing-2
     - toggleVariants size=md: px-3 → --spacing-3
     - toggleVariants size=lg: px-3 → --spacing-3
@@ -2867,6 +2973,10 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · native button / Slot
     - pressableVariants base: shadow-none → unresolved
     - pressableVariants base: text-inherit → unresolved
     - pressableVariants base: focus-visible:[box-shadow:var(--shadow-focus)] → --shadow-focus
+    - pressableVariants base: forced-colors:focus-visible:outline-solid →
+    - pressableVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - pressableVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - pressableVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - pressableVariants radius=md: rounded-md → --radius-md
     - pressableVariants radius=full: rounded-full → --radius-full
   - asChild: boolean; Merge onto one compatible host through Radix Slot instead of rendering a native button. (components[] · packages/ui/src/primitives/pressable/types.ts)
@@ -2948,8 +3058,10 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · Slot
     - surfaceVariants({ tone: 'surface-1', elevation: 1, padding: 'none', radius: 'full' }) · packages/ui/src/molecules/menu/types.ts; see Surface anatomy
     - surfaceVariants({ tone: 'overlay', padding: 'none', radius: 'xl' }) · packages/ui/src/molecules/menu/useMenu.ts; see Surface anatomy
     - surfaceVariants({             tone: effectiveTone === 'overlay' ? 'surface-1' : 'surface-0',             elevation: 0,             padding: 'none',             radius: 'none'           }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
-    - surfaceVariants({             tone: effectiveTone === 'overlay' ? 'surface-3' : 'surface-2',             elevation: 0,             padding: 'none',             radius: 'none'           }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
-    - surfaceVariants({           tone: effectiveTone,           ...(effectiveTone === 'surface-1' ? { elevation: 1 } : {}),           padding: 'none',           radius: 'xl'         }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
+    - surfaceVariants({ tone: 'overlay', padding: 'none', radius: 'xl' }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
+    - surfaceVariants({ tone: 'surface-1', elevation: 1, padding: 'none', radius: 'xl' }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
+    - surfaceVariants({ tone: 'surface-2', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
+    - surfaceVariants({ tone: 'surface-3', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-2', elevation: 0, padding: 'none', radius: 'md' }) · packages/ui/src/molecules/nav-list/useNavList.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-1', elevation: 1, padding: 'none', radius: 'lg' }) · packages/ui/src/molecules/notice/types.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-0', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/molecules/now-card/useNowCard.ts; see Surface anatomy
@@ -3543,6 +3655,10 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · VisuallyHidden
     - liveBandVodPlayVariants base: forced-colors:text-[color:CanvasText] → unresolved
     - liveBandVodVariants base: focus-visible:shadow-focus → --shadow-focus
     - liveBandVodVariants base: [:root[data-eg-register=pulso]_&:not(:focus-visible)]:[box-shadow:none] → unresolved
+    - liveBandVodVariants managed=true: forced-colors:focus-visible:outline-solid →
+    - liveBandVodVariants managed=true: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - liveBandVodVariants managed=true: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - liveBandVodVariants managed=true: forced-colors:focus-visible:outline-[color:Highlight] →
     - surfaceVariants({ padding: 'none' }) · packages/ui/src/organisms/live-band/useLiveBand.ts; see Surface anatomy
     - surfaceVariants({ padding: 'none' }) · packages/ui/src/organisms/live-band/useLiveBand.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-2', elevation: 0, padding: 'none', radius: 'full' }) · packages/ui/src/organisms/live-band/useLiveBand.ts; see Surface anatomy
@@ -3592,6 +3708,10 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · VisuallyHidden
     - panelBodyVariants base: gap-4 → --spacing-4
     - panelBodyVariants base: p-4 → --spacing-4
     - panelBodyVariants base: rounded-none → --radius-none
+    - panelBodyVariants fill=true: forced-colors:focus-visible:outline-solid →
+    - panelBodyVariants fill=true: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - panelBodyVariants fill=true: forced-colors:focus-visible:-outline-offset-(--focus-width) → --focus-width
+    - panelBodyVariants fill=true: forced-colors:focus-visible:outline-[color:Highlight] →
     - surfaceVariants({ tone: bandTone, elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/molecules/panel/usePanel.ts; see Surface anatomy
 ### PanelFooter
 - PanelFooter (components[] · packages/ui/src/molecules/panel/types.ts · @egdev/ui): Supplied supplementary metadata/utility zone, not a footer landmark.
@@ -3613,6 +3733,10 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · VisuallyHidden
   - Visual anatomy (source classes; unresolved is not a guessed value):
     - popoverButtonVariants base: rounded-md → --radius-md
     - popoverButtonVariants base: focus-visible:shadow-[var(--shadow-focus)] → --shadow-focus
+    - popoverButtonVariants base: forced-colors:focus-visible:outline-solid →
+    - popoverButtonVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - popoverButtonVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - popoverButtonVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
 ### PopoverContent
 - PopoverContent (components[] · packages/ui/src/molecules/popover/types.ts · @egdev/ui): Internally portalled named dialog on the existing Surface overlay treatment.
   - Visual anatomy (source classes; unresolved is not a guessed value):
@@ -3623,6 +3747,10 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · VisuallyHidden
   - Visual anatomy (source classes; unresolved is not a guessed value):
     - popoverButtonVariants base: rounded-md → --radius-md
     - popoverButtonVariants base: focus-visible:shadow-[var(--shadow-focus)] → --shadow-focus
+    - popoverButtonVariants base: forced-colors:focus-visible:outline-solid →
+    - popoverButtonVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - popoverButtonVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - popoverButtonVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
 ### ProjectCardBackdrop
 - ProjectCardBackdrop (components[] · packages/ui/src/molecules/project-card/types.ts · @egdev/ui): Decorative backdrop; supply a single image with empty alt.
   - Visual anatomy (source classes; unresolved is not a guessed value):
@@ -3675,8 +3803,10 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · VisuallyHidden
     - surfaceVariants({ tone: 'surface-1', elevation: 1, padding: 'none', radius: 'full' }) · packages/ui/src/molecules/menu/types.ts; see Surface anatomy
     - surfaceVariants({ tone: 'overlay', padding: 'none', radius: 'xl' }) · packages/ui/src/molecules/menu/useMenu.ts; see Surface anatomy
     - surfaceVariants({             tone: effectiveTone === 'overlay' ? 'surface-1' : 'surface-0',             elevation: 0,             padding: 'none',             radius: 'none'           }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
-    - surfaceVariants({             tone: effectiveTone === 'overlay' ? 'surface-3' : 'surface-2',             elevation: 0,             padding: 'none',             radius: 'none'           }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
-    - surfaceVariants({           tone: effectiveTone,           ...(effectiveTone === 'surface-1' ? { elevation: 1 } : {}),           padding: 'none',           radius: 'xl'         }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
+    - surfaceVariants({ tone: 'overlay', padding: 'none', radius: 'xl' }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
+    - surfaceVariants({ tone: 'surface-1', elevation: 1, padding: 'none', radius: 'xl' }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
+    - surfaceVariants({ tone: 'surface-2', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
+    - surfaceVariants({ tone: 'surface-3', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/molecules/module-card/useModuleCard.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-2', elevation: 0, padding: 'none', radius: 'md' }) · packages/ui/src/molecules/nav-list/useNavList.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-1', elevation: 1, padding: 'none', radius: 'lg' }) · packages/ui/src/molecules/notice/types.ts; see Surface anatomy
     - surfaceVariants({ tone: 'surface-0', elevation: 0, padding: 'none', radius: 'none' }) · packages/ui/src/molecules/now-card/useNowCard.ts; see Surface anatomy
@@ -3739,6 +3869,10 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · VisuallyHidden
     - toastViewportVariants base: gap-2 → --spacing-2
     - toastViewportVariants base: p-0 → --spacing-0
     - toastViewportVariants base: focus-visible:shadow-[var(--shadow-focus)] → --shadow-focus
+    - toastViewportVariants base: forced-colors:focus-visible:outline-solid →
+    - toastViewportVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - toastViewportVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - toastViewportVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - toastViewportVariants base: rounded-lg → --radius-lg
 ### TopBarBrand
 - TopBarBrand (components[] · packages/ui/src/organisms/top-bar/types.ts · @egdev/ui): Consumer-supplied leading identity; a home link is customary but not required.
@@ -3865,6 +3999,10 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · VisuallyHidden
     - dropzoneVariants base: font-sans → --font-sans
     - dropzoneVariants base: text-center → unresolved
     - dropzoneVariants base: focus-visible:shadow-focus → --shadow-focus
+    - dropzoneVariants base: forced-colors:focus-visible:outline-solid →
+    - dropzoneVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - dropzoneVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - dropzoneVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - dropzoneVariants variant=default: gap-1.5 → --spacing
     - dropzoneVariants variant=inline: gap-2.5 → --spacing
 ### footerHeadingVariants
@@ -3921,6 +4059,10 @@ catalog[] · docs/catalog.json · @egdev/ui · primitive · VisuallyHidden
     - radioGroupItemVariants base: data-[state=checked]:shadow-[var(--shadow-state-selected)] → --shadow-state-selected
     - radioGroupItemVariants base: focus-visible:shadow-[var(--shadow-focus)] → --shadow-focus
     - radioGroupItemVariants base: data-[state=checked]:focus-visible:shadow-[var(--shadow-focus)] → --shadow-focus
+    - radioGroupItemVariants base: forced-colors:focus-visible:outline-solid →
+    - radioGroupItemVariants base: forced-colors:focus-visible:outline-(length:--focus-width) → --focus-width
+    - radioGroupItemVariants base: forced-colors:focus-visible:outline-offset-(--focus-offset) → --focus-offset
+    - radioGroupItemVariants base: forced-colors:focus-visible:outline-[color:Highlight] →
     - radioGroupRootVariants orientation=vertical: gap-1 → --spacing-1
     - radioGroupRootVariants orientation=horizontal: gap-x-6 → --spacing-6
     - radioGroupRootVariants orientation=horizontal: gap-y-1 → --spacing-1
@@ -4133,7 +4275,7 @@ Not exported:
 - interaction-pose-change: onPoseChange; approved; ; Notification of a user-driven decorative-effect pose change, reported in component-specific units. (propNaming[] · skills/_shared/prop-naming.json)
 - interactive-value-change: onValueChange; approved; AttachmentField, Carousel, ChipGroup, ColorSwatchGroup, RadioGroup, Select, SelectTile, ShortcutRecorder, Slider, Table, Tabs; Notification of a user-driven value change in an interactive component. (propNaming[] · skills/_shared/prop-naming.json)
 - isotipo-placement: isotipoPlacement; approved; ; Select whether HomeTemplate travels between measured isotipo slots or keeps the mark in the selected slot with a scroll-independent base pose. (propNaming[] · skills/_shared/prop-naming.json)
-- item-presentation-status: status; approved; CalendarGridEntry, ListItem, ModuleCard; Consumer-selected lifecycle or availability presentation of a content item, expressed through data-state and accompanied by readable status content. (propNaming[] · skills/_shared/prop-naming.json)
+- item-presentation-status: status; approved; CalendarGridEntry, ListItem, ModuleCard; Data state of the represented entity, such as lifecycle or availability. (propNaming[] · skills/_shared/prop-naming.json)
 - keyboard-shortcut-hint: shortcut; approved; CommandPaletteItem, MenuEntry, SearchTrigger; Display-only text showing a keyboard combination associated with an action; it does not register or parse a binding. (propNaming[] · skills/_shared/prop-naming.json)
 - label-layout: layout; approved; Field; Arrangement of a control and its label: label stacked above the control, or the control beside its label in one row. (propNaming[] · skills/_shared/prop-naming.json)
 - layer-opacity: opacity; approved; ; The opacity of a decorative effect layer, a number from 0 to 1. (propNaming[] · skills/_shared/prop-naming.json)
@@ -4145,7 +4287,7 @@ Not exported:
 - leading-status-presentation: statusPresentation; approved; NowCard; How a heading-owning card presents its leading status slot: the supplied node at its content width, or a full-width status band that the card paints around it. (propNaming[] · skills/_shared/prop-naming.json)
 - line-particle-direction: lineDirection; approved; ; Screen-space movement direction of the line particle family. (propNaming[] · skills/_shared/prop-naming.json)
 - live-presentation: live; approved; SelectTileOption; Marks the represented option as currently on air, independently of whether it is selected, with a required readable live-state annotation. (propNaming[] · skills/_shared/prop-naming.json)
-- localized-messages: messages; approved; AppShell, AttachmentField, CalendarGrid, Carousel, CommandPalette, DetailHeader, MeterRow, ModuleCard, Pagination, ShortcutRecorder, Sidebar, TabBar, Table, Timeline, WebTemplate; Component-specific dictionary of localizable built-in interface text and text formatters, with documented defaults for omitted entries. (propNaming[] · skills/_shared/prop-naming.json)
+- localized-messages: messages; approved; AppShell, AttachmentField, CalendarGrid, Carousel, CommandPalette, DetailHeader, MeterRow, ModuleCard, Pagination, ShortcutRecorder, Sidebar, TabBar, Table, Timeline, WebTemplate; Optional, component-specific overrides for localizable built-in text and text formatters. (propNaming[] · skills/_shared/prop-naming.json)
 - main-axis-distribution: justifyContent; approved; Cluster, Stack; Distribution of a layout container's children along its main axis when free space is available. (propNaming[] · skills/_shared/prop-naming.json)
 - max-file-bytes: maxFileBytes; approved; AttachmentField; Largest allowed size, in bytes, of one file accepted by a file field; a file of exactly this size is accepted. (propNaming[] · skills/_shared/prop-naming.json)
 - max-file-count: maxFiles; approved; AttachmentField; Largest number of files a file field holds at once, counting those already attached; further files are rejected. (propNaming[] · skills/_shared/prop-naming.json)
@@ -4172,7 +4314,7 @@ Not exported:
 - pending-activity: loading; approved; Button, Input; The control has started an operation that is still pending; it stays focusable but cannot be activated again. (propNaming[] · skills/_shared/prop-naming.json)
 - pointer-tilt: pointerTilt; approved; ; Whether a decorative effect may apply a bounded pointer-relative tilt when its motion and input policy permits it. (propNaming[] · skills/_shared/prop-naming.json)
 - portal-container: container; approved; AlertDialogContent, DialogContent, Portal; The DOM node that a component's portalled content is rendered into instead of the document body. (propNaming[] · skills/_shared/prop-naming.json)
-- preset-dimensions: size; approved; AppIcon, Avatar, Button, ColorSwatchGroup, Countdown, DialogContent, Gauge, GaugeGroup, Icon, IconButton, Indicator, Input, ListItem, Logo, Notice, NowCard, ProgressBar, ProjectCard, Prose, Select, Skeleton, SocialLinks, Spinner, Stat, Switch, Table, Tabs, Timeline, Toggle; Component-specific dimensions through supported presets or custom dimensions. (propNaming[] · skills/_shared/prop-naming.json)
+- preset-dimensions: size; approved; AppIcon, Avatar, Button, ColorSwatchGroup, Countdown, DialogContent, Gauge, GaugeGroup, Icon, IconButton, Indicator, Input, Kbd, ListItem, Logo, Notice, NowCard, ProgressBar, ProjectCard, Prose, Select, ShortcutRecorder, Skeleton, SocialLinks, Spinner, Stat, Switch, Table, Tabs, Timeline, Toggle; Component-specific dimensions from the shared SizeScale preset scale: 'xs' \| 'sm' \| 'md' \| 'lg' \| 'xl'. (propNaming[] · skills/_shared/prop-naming.json)
 - pressed-change: onPressedChange; approved; Chip, Toggle; Notification of a user-driven change of a toggle control's pressed state, with the next boolean. (propNaming[] · skills/_shared/prop-naming.json)
 - pressed-state: pressed; approved; Chip, Toggle; Controlled on/off pressed state of a toggle control, exposed as aria-pressed. (propNaming[] · skills/_shared/prop-naming.json)
 - preview-thumbnail: thumb; approved; SelectTileOption; Decorative preview image data for a selectable option whose identity is already supplied by its visible label. (propNaming[] · skills/_shared/prop-naming.json)
@@ -4186,6 +4328,7 @@ Not exported:
 - render-mode: mode; approved; Chip; The semantic role and rendered element of a component whose behavior differs per role, when the role is not a visual treatment. (propNaming[] · skills/_shared/prop-naming.json)
 - results-busy: busy; approved; CommandPalette; The consumer is refreshing a collection's results; the component shows its loading message, marks the collection aria-busy and announces the pending state. (propNaming[] · skills/_shared/prop-naming.json)
 - ring-density: density; proposed; GaugeGroup; Selects the radial spacing between concentric measurement rings without changing the diagram diameter or stroke. (propNaming[] · skills/_shared/prop-naming.json)
+- root-element-ref: ref; approved; ; React 19 ref prop attached to a component's root element. (propNaming[] · skills/_shared/prop-naming.json)
 - row-selection: selectable; approved; Table; Enables the component-owned multiple row selection controls of a data collection, including a select-all control. (propNaming[] · skills/_shared/prop-naming.json)
 - rule-reference: rule; approved; ; Short code or letter of the review rule that flagged a piece of content, shown next to it. (propNaming[] · skills/_shared/prop-naming.json)
 - safe-area-guide: safeArea; approved; PreviewFrame; Whether a fixed-ratio preview canvas shows a decorative inset rectangle marking the area safe from edge cropping on output devices. (propNaming[] · skills/_shared/prop-naming.json)
@@ -4209,8 +4352,9 @@ Not exported:
 - square-particle-direction: squareDirection; approved; ; Screen-space movement direction of the square particle family. (propNaming[] · skills/_shared/prop-naming.json)
 - step-count: steps; approved; StepMeter; Total number of discrete steps of a stepped scale. (propNaming[] · skills/_shared/prop-naming.json)
 - surface-elevation: elevation; approved; Surface; The elevation treatment of a material surface. (propNaming[] · skills/_shared/prop-naming.json)
-- surface-material-tone: tone; approved; AlertDialogContent, Badge, Countdown, FieldMessage, Heading, Indicator, MenuEntry, ModuleCard, NavList, Notice, Panel, PreviewFrame, Prose, PullQuote, SectionHeader, Surface, Tabs, TerminalCardRow, Text, Timeline, Toast; A component's color tone: a semantic status family or a material surface tone; values are component-specific. (propNaming[] · skills/_shared/prop-naming.json)
+- surface-material-tone: tone; approved; AlertDialogContent, Badge, Countdown, FieldMessage, Heading, Indicator, MenuEntry, ModuleCard, NavList, Notice, Panel, PreviewFrame, Prose, PullQuote, SectionHeader, Surface, Tabs, TerminalCardRow, Text, Timeline, Toast; A component's color role; supported colors are component-specific. (propNaming[] · skills/_shared/prop-naming.json)
 - tab-list-full-width: fullWidth; approved; Tabs; Whether a segmented tab list fills available width and distributes triggers equally. (propNaming[] · skills/_shared/prop-naming.json)
+- table-cell-vertical-alignment: verticalAlign; proposed; Table; Vertical position of content within native table body cells. (propNaming[] · skills/_shared/prop-naming.json)
 - table-columns: columns; approved; Table; Ordered column definitions of a data table, each with a stable id, header text and an accessor that renders the cell for a consumer-defined row; the column shape is component-specific. (propNaming[] · skills/_shared/prop-naming.json)
 - table-rows: rows; approved; Table; Consumer-defined row records of a data table, each identified by a stable unique id; the component reads only the id and the column accessors, never the product schema. (propNaming[] · skills/_shared/prop-naming.json)
 - table-sort: sort; approved; Table; Controlled sort state of a collection: the sorted column id and direction, or null for the supplied order. (propNaming[] · skills/_shared/prop-naming.json)
@@ -4232,7 +4376,7 @@ Not exported:
 - value-context: delta; approved; Stat; Short secondary text that gives context to a displayed figure, such as its latest change or why it is unavailable. (propNaming[] · skills/_shared/prop-naming.json)
 - value-readout: readout; approved; Field; Visible text of a control's current value shown next to its label in an output element linked to the control. (propNaming[] · skills/_shared/prop-naming.json)
 - viewport-max-height: maxHeight; approved; Table; Preset maximum block size of a component's own scroll viewport; content beyond it scrolls inside the component, and absence means no cap. (propNaming[] · skills/_shared/prop-naming.json)
-- visual-treatment: variant; approved; Badge, Button, ButtonGroup, Carousel, DialogContent, Dropzone, Heading, IconButton, Indicator, Input, Label, Link, ListItem, Logo, MeterRow, ModuleCard, Panel, PhotoFrame, PreviewFrame, ProgressBar, ProjectCard, PullQuote, SectionHeader, SectionPanel, SelectTile, Skeleton, SocialLinks, Table, Tabs, Text, Textarea, Timeline, TipCard; Visual treatment within a component's responsibility. (propNaming[] · skills/_shared/prop-naming.json)
+- visual-treatment: variant; approved; Badge, Button, ButtonGroup, Carousel, DialogContent, Dropzone, Heading, IconButton, Indicator, Input, Label, Link, ListItem, Logo, MeterRow, ModuleCard, Panel, PhotoFrame, PreviewFrame, ProgressBar, ProjectCard, PullQuote, SectionHeader, SectionPanel, SelectTile, Skeleton, SocialLinks, Table, Tabs, Text, Textarea, Timeline, TipCard; A structural alternative within a component's responsibility. (propNaming[] · skills/_shared/prop-naming.json)
 - visually-hidden-label: hideLabel; approved; Field, LanguageSwitcher, Table; Hides a required visible label visually while keeping it in the accessibility tree as the control's name. (propNaming[] · skills/_shared/prop-naming.json)
 - visually-hidden-list: hideList; approved; GaugeGroup; Visually hides a passive reading list while preserving it and its per-reading semantics in the accessibility tree. (propNaming[] · skills/_shared/prop-naming.json)
 - visually-hidden-value: hideValue; proposed; ColorSwatchGroup; Visually hides a current-value output while preserving it and its live announcement in the accessibility tree. (propNaming[] · skills/_shared/prop-naming.json)
