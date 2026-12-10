@@ -50,6 +50,10 @@ export function installTauriMock({ label, responses }) {
           const { x, y, w, h } = args.bounds;
           return { status: 'applied', bounds: { x, y, w, h }, reason: null, read_back: true };
         }
+        case 'drag_session_seq':
+          // La semilla de la secuencia del arrastre (#314): un número fijo,
+          // para que la captura no dependa del reloj.
+          return 1_700_000_000_000;
         default:
           if (Object.hasOwn(responses, command)) return structuredClone(responses[command]);
           unknown.add(command);

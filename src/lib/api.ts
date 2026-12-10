@@ -107,6 +107,16 @@ export const api = {
   setWidgetBounds: (placement: WidgetPlacementRequest) => invoke<WidgetPlacementReport>('set_widget_bounds', { bounds: placement }),
   /** Cancela la colocación pendiente: el usuario empezó a arrastrar la tira (#179). */
   cancelWidgetPlacement: () => invoke<void>('cancel_widget_placement'),
+  /**
+   * Avisa al backend de que la persona está arrastrando la tira, o de que ya no
+   * (#314). `seq` es la secuencia del aviso, creciente en cada llamada.
+   */
+  setDragActive: (active: boolean, seq: number) => invoke<void>('set_drag_active', { active, seq }),
+  /**
+   * Pide al backend la semilla de la secuencia del arrastre (#314, S16): el
+   * contador del front se reinicia con el webview y el del backend no.
+   */
+  dragSessionSeq: () => invoke<number>('drag_session_seq'),
   setSurfaceClip: (clip: SurfaceClip, backdrop = true) => invoke<void>('set_surface_clip', { clip, backdrop }),
   setTrayTooltip: (text: string) => invoke<void>('set_tray_tooltip', { text }),
   getHistory: (provider: string, hours: number) => invoke<Sample[]>('get_history', { provider, hours }),

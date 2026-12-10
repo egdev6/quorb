@@ -112,6 +112,106 @@ async function resolveGeo(name: string | null): Promise<Geo | null> {
   return m ? geoOf(m) : null;
 }
 
+/**
+ * Avisa al backend de que la persona está arrastrando la tira (#314): el
+ * backend no corrige nada mientras dura.
+ */
+function notifyDragActive(active: boolean): void {
+  dragGate.seq = nextDragSeq(dragGate.seq, dragSeqBase);
+  void api.setDragActive(active, dragGate.seq).catch((e) => {
+    console.warn('quorb: no se pudo avisar al backend del arrastre', e);
+  });
+}
+
+/**
+ * El número del siguiente aviso del arrastre (#314, S16): **sólo crece**.
+ */
+export function nextDragSeq(current: number, base: number): number {
+  return Math.max(current + 1, base);
+}
+
+/**
+ * La puerta del arrastre (#314): una **bandera global** del backend.
+ */
+const dragGate = { armed: false, pointer: -1, timer: 0, seq: 0 };
+
+/**
+ * La base de la secuencia del arrastre (#314, S16): aquí se guarda **el máximo**
+ * de las semillas.
+ */
+let dragSeqBase = Date.now() + 1000;
+
+/**
+ * Pide al backend la semilla de la secuencia del arrastre (#314, S16): el front
+ * se reinicia con el webview y el backend no.
+ */
+function dragSeqSeed() {
+  let mounted = true;
+  void api
+    .dragSessionSeq()
+    .then((seed) => {
+      // Una semilla que no sea un número no puede envenenar la base.
+      if (mounted && Number.isFinite(seed)) dragSeqBase = Math.max(dragSeqBase, seed);
+    })
+    .catch(() => {
+      // La red (#314, S16): la base del módulo (el reloj del sistema) sigue en pie.
+    });
+  return () => {
+    mounted = false;
+  };
+}
+
+/**
+ * Cada cuánto se renueva la puerta (#314). El backend la caduca a los 10 s:
+ * si expirara a mitad de un arrastre, corregiría con la persona arrastrándola.
+ */
+const DRAG_GATE_RENEW_MS = 3000;
+
+function armDragGate(pointerId: number): void {
+  dragGate.armed = true;
+  dragGate.pointer = pointerId;
+  notifyDragActive(true);
+  window.clearInterval(dragGate.timer);
+  dragGate.timer = window.setInterval(() => notifyDragActive(true), DRAG_GATE_RENEW_MS);
+}
+
+function disarmDragGate(): void {
+  // El renewal se para **antes** de desarmar: si no, un aviso en vuelo volvería a armarla.
+  window.clearInterval(dragGate.timer);
+  dragGate.timer = 0;
+  if (!dragGate.armed) return;
+  dragGate.armed = false;
+  notifyDragActive(false);
+}
+
+/**
+ * La red de seguridad de la puerta (#314): el `pointerup` puede no llegar al grip.
+ */
+function dragGateLifecycle() {
+  const disarm = (event?: Event) => {
+    const pointer = (event as { pointerId?: number } | undefined)?.pointerId;
+    if (pointer !== undefined && pointer !== dragGate.pointer) return;
+    disarmDragGate();
+  };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('pointerup', disarm);
+    document.addEventListener('pointercancel', disarm);
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('blur', disarm);
+  }
+  return () => {
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('pointerup', disarm);
+      document.removeEventListener('pointercancel', disarm);
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('blur', disarm);
+    }
+    disarmDragGate();
+  };
+}
+
 /** Campos que, si cambian, obligan a volver a pedir datos. */
 
 // Pequeñas preferencias locales del widget (no críticas).
@@ -917,14 +1017,18 @@ export function Widget() {
   // pointermove is the reliable release signal the webview still sees after
   // the grab ends. Compositor-only: the native branch owns its release
   // pipeline in onGripUp and must not be bypassed.
-  useEffect(() => {
+  const compositorReleaseNet = () => {
     if (!dragging || currentDragMode() !== 'compositor') return;
     const release = (e: { buttons: number }) => {
-      if (e.buttons === 0) setDragging(false);
+      if (e.buttons !== 0) return;
+      setDragging(false);
+      // El gesto terminó sin `pointerup`: la puerta se desarma aquí.
+      disarmDragGate();
     };
     window.addEventListener('pointermove', release);
     return () => window.removeEventListener('pointermove', release);
-  }, [dragging]);
+  };
+  useEffect(compositorReleaseNet, [dragging]);
 
   // The detail window owns its dimensions; hovering never mutates widget geometry.
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentional dependency list; adding the reported values would change when this hook re-runs.
@@ -1354,6 +1458,11 @@ export function Widget() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentional dependency list; adding the reported values would change when this hook re-runs.
   useEffect(dragMountLifecycle, []);
 
+  useEffect(dragGateLifecycle, []);
+
+  // La semilla de la secuencia del arrastre (#314, S16).
+  useEffect(dragSeqSeed, []);
+
   // La red de seguridad (mostrar la ventana a los 2,5 s si sigue pendiente)
   // vive en `useWidgetStartup` (#271): el hook llama `onReadyToShow` y aquí se
   // respeta la visibilidad del usuario (#179). La colocación normal también
@@ -1373,6 +1482,7 @@ export function Widget() {
     const mode = currentDragMode();
     if (mode == null) return;
     e.preventDefault();
+    armDragGate(e.pointerId);
     if (mode === 'compositor') {
       // Compositor branch: the drag is delegated to the compositor via the
       // xdg-shell move gesture. startDragging() consumes the pointerdown
@@ -1387,6 +1497,8 @@ export function Widget() {
         .catch((err) => {
           setError(String(err));
           setDragging(false);
+          // El gesto no llegó a empezar: la puerta se desarma.
+          disarmDragGate();
         });
       return;
     }
@@ -1448,16 +1560,20 @@ export function Widget() {
     // position, so this is minimal cleanup only — mirror of the `finally`
     // below, minus the native snap/persist work: no outerPosition(), no
     // nearestEdge(), no patchConfig(), no resolveGeo(). In this mode we set
-    // up no pointer capture, no rAF and no `drag.current`, so there is
-    // genuinely nothing else to release; a persisted edge computed from
-    // untrustworthy coordinates would corrupt the config.json that X11
-    // sessions also read.
+    // up no pointer capture, no rAF and no `drag.current`: un edge calculado
+    // con coordenadas no fiables corrompería el config.json.
     if (currentDragMode() === 'compositor') {
       setDragging(false);
+      // El arrastre terminó: el backend vuelve a decidir (#314).
+      disarmDragGate();
       return;
     }
     const d = drag.current;
-    if (!d || d.ending || e.pointerId !== d.pointerId) return;
+    if (!d || d.ending || e.pointerId !== d.pointerId) {
+      // No hay un gesto que cerrar: la puerta no puede quedar armada (#314).
+      if (!d || d.ending) disarmDragGate();
+      return;
+    }
     d.ending = true;
     const current = () => dragMounted.current && drag.current === d;
     const grip = (e.target as HTMLElement).closest('.strip__grip')?.getBoundingClientRect();
@@ -1501,6 +1617,9 @@ export function Widget() {
         drag.current = null;
         setDragging(false);
       }
+      // Si el componente se desmonta a mitad del arrastre, el `current()` es
+      // falso: la puerta se desarma igual, o quedaría armada para siempre.
+      disarmDragGate();
     }
   };
 

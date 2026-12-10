@@ -1,5 +1,5 @@
 import widget from '../Widget.tsx?raw';
-import { Widget } from '../Widget';
+import { Widget, nextDragSeq } from '../Widget';
 import { createElement, isValidElement, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import hook from './useDockReveal.ts?raw';
@@ -159,6 +159,14 @@ const widgetEffects = vi.hoisted(() => ({
   patch: vi.fn(),
   stateWrite: vi.fn(),
   cancel: vi.fn(async () => {}),
+  // La puerta del arrastre (#314): el backend tiene que saber si la persona
+  // arrastra.
+  drag: vi.fn(async (_active: boolean, _seq: number) => {}),
+  // La semilla de la secuencia del arrastre (#314, S16): el backend dice por
+  // dónde sigue contando el front.
+  dragSeq: vi.fn(async (): Promise<number> => 0),
+  // El gesto del compositor (#180/#314): `startDragging` delega el movimiento.
+  startDragging: vi.fn(async () => {}),
   listeners: new Map<string, ((event?: { payload?: unknown }) => void)[]>(),
   // Hook results isolated from the useState slots: text scale (#228) and reveal phase.
   textScale: undefined as number | undefined,
@@ -224,6 +232,8 @@ vi.mock('./api', () => ({
     setSurfaceClip: widgetEffects.clip,
     patchConfig: widgetEffects.patch,
     cancelWidgetPlacement: widgetEffects.cancel,
+    setDragActive: widgetEffects.drag,
+    dragSessionSeq: widgetEffects.dragSeq,
     getConfig: widgetEffects.getConfig,
     openSettings: widgetEffects.openSettings,
   },
@@ -234,6 +244,7 @@ vi.mock('@tauri-apps/api/window', () => ({
     innerSize: widgetEffects.innerSize,
     outerPosition: widgetEffects.outerPosition,
     setPosition: widgetEffects.setPosition,
+    startDragging: widgetEffects.startDragging,
   }),
   availableMonitors: widgetEffects.monitors,
 }));
@@ -715,7 +726,11 @@ describe('Widget effect mutation ordering', () => {
     let releasePosition!: () => void;
     const frames = new Map<number, FrameRequestCallback>();
     let frameId = 0;
-    vi.stubGlobal('window', { clearTimeout: vi.fn() });
+    vi.stubGlobal('window', {
+      clearTimeout: vi.fn(),
+      setInterval: vi.fn(() => 0),
+      clearInterval: vi.fn(),
+    });
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       frames.set(++frameId, callback);
       return frameId;
@@ -825,7 +840,11 @@ describe('Widget effect mutation ordering', () => {
     let position = { x: 760, y: 0 };
     const frames = new Map<number, FrameRequestCallback>();
     let frameId = 0;
-    vi.stubGlobal('window', { clearTimeout: vi.fn() });
+    vi.stubGlobal('window', {
+      clearTimeout: vi.fn(),
+      setInterval: vi.fn(() => 0),
+      clearInterval: vi.fn(),
+    });
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       frames.set(++frameId, callback);
       return frameId;
@@ -1373,6 +1392,280 @@ describe('Widget effect mutation ordering', () => {
     // La apertura pendiente se cancela: el panel no se abre.
     await vi.advanceTimersByTimeAsync(2000);
     expect(widgetEffects.states[SLOT.panel]).toEqual({ providerId: null, anchored: false });
+  });
+
+  // ───── la puerta del arrastre (#314) ─────
+  //
+  // Estos tests fijan que la puerta se arma al empezar el arrastre y que
+  // **todos** los caminos de salida la desarman.
+
+  it('arms the backend gate on a native drag and disarms it on release (#314)', async () => {
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    expect(widgetEffects.drag, 'la puerta se arma al empezar el arrastre').toHaveBeenCalledWith(true, expect.any(Number));
+    await f.grip.onPointerUp(f.pointer(40));
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'la puerta se desarma al soltar').toBe(false);
+  });
+
+  it('disarms the gate even when the component is already gone (#314)', async () => {
+    // El desarme no puede depender del guard `current()`: la puerta es una
+    // bandera global del backend, no un estado del componente. Aquí la suelta
+    // empieza y el componente se va mientras el gesto acaba.
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    expect(widgetEffects.drag, 'la puerta se arma al empezar el arrastre').toHaveBeenCalledWith(true, expect.any(Number));
+    const suelta = f.grip.onPointerUp(f.pointer(40));
+    if (typeof f.unmount === 'function') f.unmount();
+    await suelta;
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'la puerta se desarma aunque el componente ya no esté montado').toBe(false);
+  });
+
+  it('sends an increasing sequence with every gate notice (#314)', async () => {
+    // El comando es asíncrono: una renovación en vuelo puede llegar al backend
+    // después del desarme. La secuencia es lo que le permite descartar el aviso
+    // viejo y no volver a armar la puerta.
+    vi.useFakeTimers();
+    const f = dragFixture();
+    vi.stubGlobal('window', {
+      clearTimeout: globalThis.clearTimeout,
+      setTimeout: globalThis.setTimeout,
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
+    });
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    vi.advanceTimersByTime(3000);
+    await f.grip.onPointerUp(f.pointer(40));
+    const secuencias = widgetEffects.drag.mock.calls.map((c) => c[1] as number);
+    expect(secuencias.length, 'hay armado, renovación y desarme').toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < secuencias.length; i++) {
+      expect(secuencias[i], 'la secuencia crece con cada aviso').toBeGreaterThan(secuencias[i - 1]);
+    }
+    // El desarme es el aviso más nuevo: el backend lo aplica aunque llegue
+    // después de una renovación.
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0]).toBe(false);
+    expect(secuencias.at(-1), 'el desarme es el aviso más nuevo').toBe(Math.max(...secuencias));
+  });
+
+  it('disarms the gate when the compositor drag ends without a pointerup (#314)', async () => {
+    // El fallback del modo compositor: bajo el agarre del compositor el
+    // `pointerup` puede no llegar nunca, y el primer `pointermove` sin botones
+    // es la señal de que el gesto terminó. Sin desarmar aquí, el front seguiría
+    // renovando la puerta cada 3 s y la regla quedaría muda hasta el siguiente
+    // clic.
+    vi.useFakeTimers();
+    setDragMode('compositor');
+    widgetEffects.startDragging.mockResolvedValue(undefined);
+    const red = stubRedDeSeguridad();
+    // Un render con el gesto en curso: el efecto se monta con `dragging` true.
+    const { grip } = renderWidget(true);
+    const montar = widgetEffects.effects.find((e) => e.name === 'dragMountLifecycle')!;
+    montar.run();
+    grip.onPointerDown({
+      button: 0,
+      pointerId: 40,
+      preventDefault: vi.fn(),
+    } as unknown as ReactPointerEvent<HTMLSpanElement>);
+    await flush();
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'la puerta se arma al empezar el gesto').toBe(true);
+    const efecto = widgetEffects.effects.find((e) => e.name === 'compositorReleaseNet');
+    expect(efecto, 'la red del compositor está montada').toBeDefined();
+    const cleanup = efecto?.run();
+    red.disparar('pointermove', { buttons: 0 });
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'el gesto terminó: la puerta se desarma').toBe(false);
+    // Y el renewal se detiene: sin esto, el front volvería a armar la puerta.
+    const avisos = widgetEffects.drag.mock.calls.length;
+    vi.advanceTimersByTime(10000);
+    expect(widgetEffects.drag.mock.calls.length, 'el renewal se detiene').toBe(avisos);
+    // Un `pointermove` con el botón pulsado no es el final del gesto.
+    red.disparar('pointermove', { buttons: 1 });
+    expect(widgetEffects.drag.mock.calls.length, 'con el botón pulsado el gesto sigue').toBe(avisos);
+    if (typeof cleanup === 'function') cleanup();
+  });
+
+  it('disarms the gate when the compositor cannot start the drag (#314)', async () => {
+    // Si `startDragging()` falla, el gesto no llegó a empezar y el `pointerup`
+    // no va a llegar: la puerta se desarma aquí o queda armada para siempre.
+    setDragMode('compositor');
+    widgetEffects.startDragging.mockRejectedValue(new Error('sin gesto'));
+    stubRedDeSeguridad();
+    const { grip } = renderWidget(false);
+    const montar = widgetEffects.effects.find((e) => e.name === 'dragMountLifecycle')!;
+    montar.run();
+    grip.onPointerDown({
+      button: 0,
+      pointerId: 40,
+      preventDefault: vi.fn(),
+    } as unknown as ReactPointerEvent<HTMLSpanElement>);
+    await flush();
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'el fallo del gesto desarma la puerta').toBe(false);
+  });
+
+  // La red de seguridad de la puerta: listeners a nivel de documento. El
+  // entorno de test no tiene DOM, así que se stubbea lo justo.
+  const stubRedDeSeguridad = () => {
+    const oyentes = new Map<string, ((event?: unknown) => void)[]>();
+    const add = (name: string, fn: (event?: unknown) => void) => {
+      oyentes.set(name, [...(oyentes.get(name) ?? []), fn]);
+    };
+    const remove = (name: string, fn: (event?: unknown) => void) => {
+      oyentes.set(
+        name,
+        (oyentes.get(name) ?? []).filter((f) => f !== fn),
+      );
+    };
+    vi.stubGlobal('document', { addEventListener: add, removeEventListener: remove });
+    vi.stubGlobal('window', {
+      clearTimeout: globalThis.clearTimeout,
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
+      addEventListener: add,
+      removeEventListener: remove,
+    });
+    return {
+      disparar: (name: string, event?: unknown) => {
+        for (const fn of oyentes.get(name) ?? []) fn(event);
+      },
+    };
+  };
+
+  it('the safety net disarms the gate when the release never reaches the grip (#314)', async () => {
+    // Si el `pointerup` no llega al grip, la puerta no puede quedar armada:
+    // la red de seguridad la desarma.
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    expect(widgetEffects.drag, 'la puerta se arma al empezar el arrastre').toHaveBeenCalledWith(true, expect.any(Number));
+    const red = stubRedDeSeguridad();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragGateLifecycle');
+    expect(efecto, 'la red de seguridad está montada').toBeDefined();
+    const cleanup = efecto?.run();
+    red.disparar('pointerup', { pointerId: 7 });
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'la red desarma la puerta').toBe(false);
+    if (typeof cleanup === 'function') cleanup();
+  });
+
+  it('renews the backend gate while the gesture is active and stops on release (#314)', async () => {
+    // El backend caduca la puerta a los 10 s si el front deja de avisar: si
+    // expirara a mitad de un arrastre largo, el backend empezaría a corregir
+    // la ventana con la persona arrastrándola. El renewal la renueva.
+    vi.useFakeTimers();
+    const f = dragFixture();
+    vi.stubGlobal('window', {
+      clearTimeout: globalThis.clearTimeout,
+      setTimeout: globalThis.setTimeout,
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
+    });
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    const armada = widgetEffects.drag.mock.calls.filter((c) => c[0] === true).length;
+    expect(armada, 'la puerta se arma al empezar el arrastre').toBeGreaterThan(0);
+    // El renewal renueva la puerta antes de que caduque.
+    vi.advanceTimersByTime(3000);
+    expect(widgetEffects.drag.mock.calls.filter((c) => c[0] === true).length, 'la puerta se renueva mientras dura el gesto').toBeGreaterThan(armada);
+    // Al soltar, el renewal se detiene: un desarme fallido no puede dejar la
+    // puerta armada para siempre.
+    await f.grip.onPointerUp(f.pointer(40));
+    const llamadas = widgetEffects.drag.mock.calls.length;
+    vi.advanceTimersByTime(10000);
+    expect(widgetEffects.drag.mock.calls.length, 'el renewal se detiene al soltar').toBe(llamadas);
+  });
+
+  it('stops renewing the gate when the component unmounts (#314)', async () => {
+    // El desmontaje desarma la puerta y para el renewal: si el desarme se
+    // pierde, la puerta caduca sola en el backend, pero el front deja de
+    // renovarla.
+    vi.useFakeTimers();
+    const f = dragFixture();
+    stubRedDeSeguridad();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    expect(widgetEffects.drag.mock.calls.filter((c) => c[0] === true).length).toBeGreaterThan(0);
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragGateLifecycle');
+    expect(efecto, 'la red de seguridad está montada').toBeDefined();
+    const cleanup = efecto?.run();
+    if (typeof cleanup === 'function') cleanup();
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'al desmontar, la puerta queda desarmada').toBe(false);
+    const llamadas = widgetEffects.drag.mock.calls.length;
+    vi.advanceTimersByTime(10000);
+    expect(widgetEffects.drag.mock.calls.length, 'el renewal se detiene al desmontar').toBe(llamadas);
+  });
+
+  it('the gate is disarmed when the window loses the focus (#314)', async () => {
+    // La ventana que pierde el foco deja de ser la de la persona: la puerta
+    // se desarma, o la regla quedaría muerta para el resto de la sesión.
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    const red = stubRedDeSeguridad();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragGateLifecycle');
+    expect(efecto, 'la red de seguridad está montada').toBeDefined();
+    const cleanup = efecto?.run();
+    red.disparar('blur');
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'la red desarma la puerta').toBe(false);
+    if (typeof cleanup === 'function') cleanup();
+  });
+
+  // ───── la semilla de la secuencia (#314, S16) ─────
+  //
+  // El contador del front se reinicia con cada carga del webview y el del
+  // backend no: la semilla que da el backend es la base con la que el front
+  // sigue contando. Estos tests van **antes** del de la semilla buena: la
+  // base del módulo es estado compartido y, una vez elevada, ya no distingue
+  // al fallback del reloj.
+  const SECUENCIA_ALTA = 1_000_000_000;
+
+  it('the drag sequence only grows (#314, S16)', () => {
+    // Dentro de una sesión los números suben de a uno (así una renovación
+    // tardía se sigue descartando) y la base los pone por encima de lo que el
+    // backend ya aplicó.
+    expect(nextDragSeq(0, 0)).toBe(1);
+    expect(nextDragSeq(7, 0)).toBe(8);
+    expect(nextDragSeq(3, 100)).toBe(100);
+    expect(nextDragSeq(100, 50)).toBe(101);
+  });
+
+  it('asks the backend for the drag sequence seed when it mounts (#314, S16)', async () => {
+    widgetEffects.dragSeq.mockResolvedValueOnce(0);
+    dragFixture();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragSeqSeed');
+    expect(efecto, 'el front pide la semilla al montar').toBeDefined();
+    efecto?.run();
+    await flush();
+    expect(widgetEffects.dragSeq, 'la semilla se pide al backend').toHaveBeenCalled();
+  });
+
+  it('keeps a valid base when the seed request fails (#314, S16)', async () => {
+    // La red: si el pedido al backend falla, el front sigue con la base del
+    // reloj (nunca cero), así que su primer aviso no lo descarta el backend
+    // como viejo.
+    widgetEffects.dragSeq.mockRejectedValueOnce(new Error('sin backend'));
+    const f = dragFixture();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragSeqSeed');
+    efecto?.run();
+    await flush();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    const seq = widgetEffects.drag.mock.calls.at(-1)?.[1] as number;
+    expect(seq, 'el front no queda con base cero').toBeGreaterThan(SECUENCIA_ALTA);
+  });
+
+  it('uses the seed of the backend as the base of the notices (#314, S16)', async () => {
+    // La semilla manda: es mayor que el reloj del sistema, así que el primer
+    // aviso del front queda por encima de lo que el backend ya aplicó.
+    const semilla = 10_000_000_000_000;
+    widgetEffects.dragSeq.mockResolvedValueOnce(semilla);
+    const f = dragFixture();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragSeqSeed');
+    efecto?.run();
+    await flush();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    const seq = widgetEffects.drag.mock.calls.at(-1)?.[1] as number;
+    expect(seq, 'el aviso lleva la base que dio el backend').toBeGreaterThanOrEqual(semilla);
   });
 });
 
