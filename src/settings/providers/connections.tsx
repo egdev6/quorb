@@ -66,6 +66,7 @@ export function NanConnect({ locale = 'es', connected, onChange, account }: { lo
       <div className="q-inline">
         {step === 'email' ? (
           <Button
+            size="sm"
             variant="primary"
             disabled={busy || !email.includes('@')}
             onClick={() =>
@@ -81,6 +82,7 @@ export function NanConnect({ locale = 'es', connected, onChange, account }: { lo
         ) : (
           <>
             <Button
+              size="sm"
               variant="primary"
               disabled={busy || !link.trim()}
               onClick={() =>
@@ -94,7 +96,7 @@ export function NanConnect({ locale = 'es', connected, onChange, account }: { lo
             >
               {t(locale, 'settings.providers.connect')}
             </Button>
-            <Button variant="neutral" disabled={busy} onClick={() => setStep('email')}>
+            <Button size="sm" variant="neutral" disabled={busy} onClick={() => setStep('email')}>
               {t(locale, 'settings.providers.nanConnect.back')}
             </Button>
           </>
@@ -112,6 +114,7 @@ export function NanProbe({ locale = 'es' }: { locale?: Locale } = {}) {
     <details className="q-details">
       <summary>{t(locale, 'settings.providers.nanProbe.title')}</summary>
       <Button
+        size="sm"
         variant="neutral"
         disabled={busy}
         onClick={async () => {
@@ -189,11 +192,11 @@ export function NineRouterConnect({
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <Button variant="primary" disabled={busy || !password.trim()} onClick={() => save(password)}>
+        <Button size="sm" variant="primary" disabled={busy || !password.trim()} onClick={() => save(password)}>
           {t(locale, 'settings.providers.nineRouterConnect.saveAndTest')}
         </Button>
         {connected && (
-          <Button variant="neutral" disabled={busy} onClick={() => save('')} title={t(locale, 'settings.providers.nineRouterConnect.removeTitle')}>
+          <Button size="sm" variant="neutral" disabled={busy} onClick={() => save('')} title={t(locale, 'settings.providers.nineRouterConnect.removeTitle')}>
             {t(locale, 'settings.providers.nineRouterConnect.remove')}
           </Button>
         )}

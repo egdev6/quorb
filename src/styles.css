@@ -106,32 +106,9 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
 .strip[data-small] .strip__orbs { gap: calc(11px * var(--k)); }
 
 .strip__tools { display: flex; flex-direction: column; gap: 2px; margin-right: 2px; }
-.strip__tools .icon-btn { width: max(16px, calc(22px * var(--k))); height: max(16px, calc(22px * var(--k))); padding: 0; opacity: 0.55; }
-.strip__tools .icon-btn svg { width: max(10px, calc(13px * var(--k))); height: max(10px, calc(13px * var(--k))); }
-.strip:hover .strip__tools .icon-btn { opacity: 1; }
-
-.icon-btn {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-.icon-btn:hover { background: rgb(255 255 255 / 0.08); color: var(--text); }
-.icon-btn:focus-visible { outline: 1px solid var(--red); }
-.icon-btn svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.icon-btn[data-spin] svg { animation: spin 0.9s linear infinite; }
-/* Hay versión nueva: siempre visible, en el color de acento y con un latido suave. */
-.strip__tools .icon-btn--update { opacity: 1; color: var(--ring-1, var(--red)); position: relative; }
-.icon-btn--update::after { content: ''; position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--ring-1, var(--red)); box-shadow: 0 0 6px var(--ring-1, var(--red)); animation: upd-pulse 1.8s ease-in-out infinite; }
-.icon-btn--update[data-spin] svg { animation: upd-bob 0.9s ease-in-out infinite; }
-@keyframes upd-pulse { 50% { opacity: 0.35; } }
-@keyframes upd-bob { 50% { transform: translateY(2px); } }
-@media (prefers-reduced-motion: reduce) { .icon-btn--update::after, .icon-btn--update[data-spin] svg { animation: none; } }
+/* #326: tamaño, color, hover y foco de [data-strip-tool] los pone el DS (IconButton);
+   el selector queda como identificador de colocación, igual que [data-peek]. La pintura
+   del punto de actualización y del giro vive en `.q-strip-tool*` (theme.css). */
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* Estado neutro del arranque de la tira (#271): spinner SIN texto, porque antes
@@ -168,10 +145,10 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
 
 .quorb-ring { position: relative; flex: none; }
 .quorb-ring svg { display: block; overflow: visible; }
-.quorb-ring__track { fill: none; stroke: rgb(255 255 255 / 0.08); }
+.quorb-ring__track { fill: none; stroke: var(--color-alpha-white-08); }
 .quorb-ring__value { fill: none; stroke-linecap: round; transition: stroke-dasharray 0.6s ease; }
 .quorb-ring__value[data-hot] { filter: drop-shadow(0 0 3px currentColor); }
-.quorb-ring[data-muted] .quorb-ring__track { stroke-dasharray: 2 3; stroke: rgb(255 255 255 / 0.2); }
+.quorb-ring[data-muted] .quorb-ring__track { stroke-dasharray: 2 3; stroke: color-mix(in srgb, var(--color-primitive-white) 20%, transparent); }
 .quorb-ring[data-muted] .logo { opacity: 0.45; filter: grayscale(1); }
 .quorb-ring__center { position: absolute; display: grid; place-items: center; border-radius: 50%; }
 
@@ -181,16 +158,17 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #1f1f1f, #0a0a0a 75%);
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--color-primitive-white) 12%, var(--color-primitive-black)), var(--color-primitive-neutral-950) 75%);
   overflow: hidden;
 }
 .logo__img { width: 64%; height: 64%; object-fit: contain; }
-.logo__art { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; color: #fff; }
+.logo__art { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--color-primitive-white); }
 .logo__svg { display: grid; place-items: center; width: 64%; }
 .logo__svg svg { display: block; width: 100%; height: auto; max-height: 100%; }
 .logo__art[data-id='nan'] .logo__svg { width: 80%; }
 .logo__art:has(.logo__tag) .logo__svg { width: 50%; }
-.logo__tag { margin-top: 1px; color: var(--pink); font-family: var(--font-display); font-weight: 700; font-size: max(5px, calc(6px * var(--k, 1))); letter-spacing: 0.14em; line-height: 1; }
+/* Pesos tomados de tokens de otros recipes (--text-label-eyebrow--font-weight = 700, --text-display-stat--font-weight = 800): dan el valor correcto, pero atan el logo a la semántica de esos recipes; no hay token de peso suelto. */
+.logo__tag { margin-top: 1px; color: var(--pink); font-family: var(--font-display); font-weight: var(--text-label-eyebrow--font-weight); font-size: max(5px, calc(6px * var(--k, 1))); letter-spacing: 0.14em; line-height: 1; }
 .card__logo .logo__tag { display: none; }
 .card__logo .logo__art .logo__svg { width: 62%; }
 .logo__mono {
@@ -198,7 +176,7 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
   flex-direction: column;
   align-items: center;
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: var(--text-display-stat--font-weight);
   font-stretch: condensed;
   font-size: calc(13px * var(--k, 1));
   line-height: 0.9;
@@ -236,7 +214,6 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
 .panel .meter__meta, .panel .spend__budget, .panel .card__msg { font-size: max(9px, calc(11px * var(--k))); }
 .panel .meter__swatch { width: max(5px, calc(7px * var(--k))); height: max(5px, calc(7px * var(--k))); margin-right: max(4px, calc(6px * var(--k))); }
 .panel .spend__amount { font-size: max(14px, calc(21px * var(--k))); }
-.panel .card .btn { margin-top: max(6px, calc(8px * var(--k))); padding: max(2px, calc(4px * var(--k))) max(7px, calc(11px * var(--k))); font-size: max(10px, calc(12px * var(--k))); }
 .dock[data-edge='bottom'] .panel { animation-name: panel-in-up; }
 .dock[data-edge='left'] .panel { animation-name: panel-in-right; }
 .dock[data-edge='right'] .panel { animation-name: panel-in-left; }
@@ -254,29 +231,9 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
   font-size: max(9px, calc(10.5px * var(--k)));
 }
 .panel__error { margin: 6px 0 0; color: var(--pink); font-size: max(9px, calc(11px * var(--k))); }
-.btn--sm { padding: 3px 9px; font-size: 11px; }
 
 /* ───────── tarjeta de detalle ───────── */
-.card__logo .logo__mono { font-size: 10px; }
-.card__logo .logo__mono[data-len='3'] { font-size: 8px; }
 .card__logo .logo__mono small { display: none; }
-.card .btn { margin-top: 8px; }
-
-/* ───────── botones ───────── */
-.btn {
-  padding: 5px 11px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--surface-2);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.btn:hover { border-color: #3a3a3a; background: #1c1c1c; }
-.btn:disabled { opacity: 0.45; cursor: default; }
-.btn--accent { border-color: var(--red); background: var(--red); color: #fff; }
-.btn--accent:hover { border-color: var(--red-hover); background: var(--red-hover); }
-.btn:focus-visible { outline: 2px solid var(--red-hover); outline-offset: 2px; }
 
 /* ───────── auto-ocultar: asa semicircular y entrada desde el borde ───────── */
 .dock[data-edge='bottom'] { --reveal-x: 0px; --reveal-y: 100%; --peek-angle: 0deg; }
@@ -290,27 +247,27 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
 .dock[data-reveal='hidden'] .strip, .dock[data-reveal='leaving-handle'] .strip, .dock[data-reveal='preparing'] .strip, .dock[data-reveal='settling'] .strip { visibility: hidden; }
 .dock[data-reveal='opening'] .strip { transform: translate(0, 0); opacity: 1; pointer-events: none; }
 .dock[data-reveal='open'] .strip { transform: translate(0, 0); opacity: 1; }
-.peek {
-  position: absolute; z-index: 3; width: 48px; height: 24px; padding: 0; box-sizing: border-box;
-  display: grid; place-items: center; overflow: hidden; cursor: pointer;
-  border: 1px solid var(--color-border-hairline-strong); color: var(--ring-1); background: rgb(35 36 40 / var(--panel-alpha));
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+/* Colocación del asa: lo único que el DS permite mover desde fuera (DS046).
+   La pintura y el tamaño viven en `.q-peek` (theme.css), markup propio. */
+.dock [data-peek] {
+  position: absolute; z-index: 3;
+  /* La opacidad y su transición se quedan en el host: `onTransitionEnd` espera
+     esa transición en el propio Pressable (excepción aceptada por el mantenedor
+     en #388). Es la única pintura sobre un elemento del DS vía data-*; la guarda
+     DS046 de ui-theme.test.ts la exceptúa expresamente. */
   opacity: 1; transition: opacity 120ms ease;
 }
-.dock[data-edge='bottom'] .peek { left: 50%; bottom: 0; translate: -50% 0; border-bottom: 0; border-radius: 24px 24px 0 0; }
-.dock[data-edge='top'] .peek { left: 50%; top: 0; translate: -50% 0; border-top: 0; border-radius: 0 0 24px 24px; }
-.dock[data-edge='left'] .peek { left: 0; top: 50%; translate: 0 -50%; width: 24px; height: 48px; border-left: 0; border-radius: 0 24px 24px 0; }
-.dock[data-edge='right'] .peek { right: 0; top: 50%; translate: 0 -50%; width: 24px; height: 48px; border-right: 0; border-radius: 24px 0 0 24px; }
-.dock[data-reveal='leaving-handle'] .peek, .dock[data-reveal='preparing'] .peek, .dock[data-reveal='opening'] .peek, .dock[data-reveal='open'] .peek, .dock[data-reveal='closing'] .peek, .dock[data-reveal='settling'] .peek {
+.dock[data-edge='bottom'] [data-peek] { left: 50%; bottom: 0; translate: -50% 0; }
+.dock[data-edge='top'] [data-peek] { left: 50%; top: 0; translate: -50% 0; }
+.dock[data-edge='left'] [data-peek] { left: 0; top: 50%; translate: 0 -50%; }
+.dock[data-edge='right'] [data-peek] { right: 0; top: 50%; translate: 0 -50%; }
+.dock[data-reveal='leaving-handle'] [data-peek], .dock[data-reveal='preparing'] [data-peek], .dock[data-reveal='opening'] [data-peek], .dock[data-reveal='open'] [data-peek], .dock[data-reveal='closing'] [data-peek], .dock[data-reveal='settling'] [data-peek] {
   opacity: 0; pointer-events: none;
 }
-.dock[data-placement-failed]:is([data-reveal='hidden'], [data-reveal='leaving-handle'], [data-reveal='settling'], [data-reveal='preparing']) .peek { opacity: 1; pointer-events: auto; }
-.peek:focus-visible { outline: 2px solid var(--ring-1); outline-offset: -3px; }
-.peek svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; rotate: var(--peek-angle); animation: peek-breathe 1800ms ease-in-out infinite; }
+.dock[data-placement-failed]:is([data-reveal='hidden'], [data-reveal='leaving-handle'], [data-reveal='settling'], [data-reveal='preparing']) [data-peek] { opacity: 1; pointer-events: auto; }
 @keyframes peek-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .dock[data-auto-hide] .strip, .peek { transition: none; }
-  .peek svg { animation: none; }
+  .dock[data-auto-hide] .strip, .dock [data-peek] { transition: none; }
 }
 
 /* ───────── reordenar círculos ───────── */
@@ -357,7 +314,7 @@ html[data-window='overlay'], html[data-window='overlay'] body { background: tran
   position: fixed;
   inset: 0;
   /* «danger»: rojo siempre, con pulsos en los bordes de la pantalla */
-  box-shadow: inset 0 0 0 4px rgb(255 0 54 / 0.9), inset 0 0 80px 18px rgb(255 0 54 / 0.65), inset 0 0 220px 40px rgb(255 0 54 / 0.3);
+  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--color-primitive-red-neon) 90%, transparent), inset 0 0 80px 18px var(--color-alpha-red-65), inset 0 0 220px 40px var(--color-alpha-red-30);
   opacity: 0;
   animation: fx-danger 0.9s ease-in-out 3;
 }
@@ -375,9 +332,6 @@ html[data-window='overlay'], html[data-window='overlay'] body { background: tran
 /* ───────── ajustes ───────── */
 html[data-window='settings'] body { background: var(--bg); }
 
-.s-connected .btn { margin-left: auto; }
-.ptab__logo .logo__mono { font-size: 10px; }
-.ptab__logo .logo__mono[data-len='3'] { font-size: 8px; }
 .ptab__logo .logo__mono small, .ptab__logo .logo__tag { display: none; }
 .ptab__logo .logo__art .logo__svg { width: 62%; }
 .ptab__logo .logo__art[data-id='nan'] .logo__svg { width: 78%; }

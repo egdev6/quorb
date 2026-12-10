@@ -627,7 +627,7 @@ export function Settings() {
           )}
 
           {section === 'look' && (
-            <div className="q-grid-2">
+            <div className="q-grid-2 q-grid-2--lead">
               <LookSection
                 locale={locale}
                 cfg={cfg}

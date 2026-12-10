@@ -11,7 +11,7 @@ Ocho campos, y solo estos:
 |---|---|---|
 | Tamaño del anillo | `orbSize` | 32–80 px |
 | Color base | `accentColor` | `#rgb` o `#rrggbb` |
-| Opacidad de la tira y el panel | `opacity` | 0.3–1.0 |
+| Opacidad de la tira y el panel | `opacity` | 0.77–1.0 (por debajo, el texto pierde el contraste AA sobre escritorios claros, #389) |
 | Círculos pequeños | `compact` | sí/no |
 | Borde | `dockEdge` | `top` \| `bottom` \| `left` \| `right` |
 | Posición en el borde | `dockOffset` | 0.0–1.0 |

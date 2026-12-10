@@ -1,3 +1,4 @@
+import { Pressable } from '@egdev/ui';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { availableMonitors, currentMonitor, cursorPosition, getAllWindows, getCurrentWindow, primaryMonitor, type Monitor } from '@tauri-apps/api/window';
 import { PhysicalPosition } from '@tauri-apps/api/dpi';
@@ -1780,11 +1781,12 @@ export function Widget() {
       }}
     >
       {showHandle && configKnown && (
-        <button
+        <Pressable
           ref={peekRef}
           type="button"
-          className="peek"
-          aria-label={placementFailed ? `${t(locale, 'widget.retryShow')}${placementReasonText ? `: ${placementReasonText}` : ''}` : t(locale, 'widget.show')}
+          data-peek=""
+          radius="full"
+          label={placementFailed ? `${t(locale, 'widget.retryShow')}${placementReasonText ? `: ${placementReasonText}` : ''}` : t(locale, 'widget.show')}
           title={placementFailed ? (placementReasonText ?? undefined) : undefined}
           aria-controls="quorb-strip"
           aria-hidden={(phase === 'open' && !peekFocused) || undefined}
@@ -1799,10 +1801,12 @@ export function Widget() {
             setPlacementRetry((n) => n + 1);
           }}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m6 14 6-6 6 6" />
-          </svg>
-        </button>
+          <span className="q-peek">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 14 6-6 6 6" />
+            </svg>
+          </span>
+        </Pressable>
       )}
 
       <div
