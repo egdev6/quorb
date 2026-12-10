@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-const workflow = () => read('.github/workflows/linux-release.yml');
-const job = (text, name, next) => text.split(`  ${name}:\n`)[1]?.split(next ? `  ${next}:\n` : '\n# end of jobs')[0];
+const workflow = () => read('.github/workflows/release.yml');
+const job = (text, name) => {
+  const part = text.split(`\n  ${name}:\n`)[1]?.split(/\n  [\w-]+:\n/)[0];
+  assert.ok(part, `Missing Release job: ${name}`);
+  return part;
+};
 
 test('manual dispatch accepts only the required version and source SHA', () => {
   const text = workflow();
@@ -23,21 +27,31 @@ test('manual dispatch accepts only the required version and source SHA', () => {
   }
 });
 
-test('all three jobs guard main, and only attach receives write permission', () => {
+test('one trusted main preflight fans out to three read-only builders and only the draft job can write contents', () => {
   const text = workflow();
   assert.match(text, /\npermissions:\n  contents: read\n/);
-  const preflight = job(text, 'preflight', 'build');
-  const build = job(text, 'build', 'attach');
-  const attach = job(text, 'attach');
-  for (const part of [preflight, build, attach]) {
-    assert.ok(part);
-    assert.match(part, /\n    if: github\.ref == 'refs\/heads\/main'\n/);
-    assert.match(part, /\n    runs-on: ubuntu-22\.04\n/);
+  assert.deepEqual([...text.split('\njobs:\n')[1].matchAll(/^  ([\w-]+):$/gm)].map((m) => m[1]), [
+    'preflight', 'build-windows', 'build-macos', 'build-linux', 'draft',
+  ]);
+  const preflight = job(text, 'preflight');
+  const draft = job(text, 'draft');
+  assert.match(preflight, /if: github\.ref == 'refs\/heads\/main'/);
+  assert.match(preflight, /ref: \$\{\{ github\.sha \}\}\n\s+fetch-depth: 0\n\s+persist-credentials: false/);
+  assert.match(preflight, /node scripts\/release-check\.mjs/);
+  for (const name of ['version', 'source_sha']) assert.match(preflight, new RegExp(`${name}: \\$\\{\\{ steps\\.validate\\.outputs\\.${name} \\}\\}`));
+  for (const name of ['build-windows', 'build-macos', 'build-linux']) {
+    const builder = job(text, name);
+    assert.match(builder, /    needs: preflight\n/);
+    assert.match(builder, /if: github\.ref == 'refs\/heads\/main'/);
+    assert.match(builder, /ref: \$\{\{ needs\.preflight\.outputs\.source_sha \}\}\n\s+path: source\n\s+persist-credentials: false/);
+    assert.doesNotMatch(builder, /contents: write|id-token: write|GH_TOKEN:|GITHUB_TOKEN:/);
   }
-  assert.doesNotMatch(preflight + build, /contents: write/);
-  assert.match(attach, /\n    permissions:\n      contents: write\n/);
+  assert.match(draft, /needs: \[preflight, build-windows, build-macos, build-linux\]/);
+  assert.match(draft, /always\(\) && github\.ref == 'refs\/heads\/main' && needs\.build-windows\.result == 'success'/);
+  assert.match(draft, /permissions:\n      contents: write\n      actions: read\n/);
+  assert.match(draft, /ref: \$\{\{ github\.sha \}\}\n\s+fetch-depth: 0\n\s+persist-credentials: false/);
   assert.equal((text.match(/contents: write/g) ?? []).length, 1);
-  assert.doesNotMatch(text, /\$\{\{\s*secrets\./);
+  assert.doesNotMatch(preflight + draft + job(text, 'build-linux'), /\$\{\{\s*secrets\./);
 });
 
 test('each action is SHA pinned, and user input never enters run blocks', () => {
@@ -51,13 +65,12 @@ test('each action is SHA pinned, and user input never enters run blocks', () => 
   assert.doesNotMatch(text, /run:[^\n]*\$\{\{\s*inputs\./);
 });
 
-test('validated exact source is built and clean-container verified before same-run attachment', () => {
+test('validated Linux source is built and clean-container verified before same-run attachment', () => {
   const text = workflow();
-  const preflight = job(text, 'preflight', 'build');
-  const build = job(text, 'build', 'attach');
-  const attach = job(text, 'attach');
-  assert.match(preflight, /scripts\/linux-release-preflight\.mjs/);
-  assert.match(build, /needs: preflight/);
+  const build = job(text, 'build-linux');
+  const draft = job(text, 'draft');
+  assert.match(build, /runs-on: ubuntu-22\.04/);
+  assert.match(build, /ref: \$\{\{ github\.sha \}\}\n\s+persist-credentials: false/);
   assert.match(build, /ref: \$\{\{ needs\.preflight\.outputs\.source_sha \}\}\n\s+path: source/);
   assert.match(build, /working-directory: source\n\s+run: npm ci/);
   assert.match(build, /working-directory: source\n\s+run: npm run app:build/);
@@ -79,13 +92,54 @@ test('validated exact source is built and clean-container verified before same-r
   assert.match(build, /source\/src-tauri\/target\/release\/bundle\/appimage\/Quorb_\$\{RELEASE_VERSION\}_amd64\.AppImage/);
   assert.match(build, /docker build -t quorb-build-verify \.testcontainer/);
   assert.match(build, /docker run --rm -v "\$BUNDLE_DIR:\/artifacts" --platform linux\/amd64 quorb-build-verify/);
+  assert.match(build, /Launch AppImage directly \(FUSE mount path\)/);
+  assert.ok(build.indexOf('docker run --rm') < build.indexOf('sha256sum'));
+  assert.match(build, /sha256sum "\$deb" > "\$deb\.sha256"/);
+  assert.match(build, /sha256sum "\$appimage" > "\$appimage\.sha256"/);
   assert.match(build, /actions\/upload-artifact@[0-9a-f]{40}/);
-  assert.match(attach, /needs: \[preflight, build\]/);
-  assert.match(attach, /actions\/download-artifact@[0-9a-f]{40}/);
-  assert.match(attach, /artifact-ids: \$\{\{ needs\.build\.outputs\.artifact_id \}\}/);
-  assert.match(attach, /run: node scripts\/linux-release-attach\.mjs/);
-  assert.equal((attach.match(/^\s+run:/gm) ?? []).length, 1, 'attach job cannot invoke another publisher');
-  assert.doesNotMatch(text, /gh release|gh api|git tag|git push|\/git\/refs|latest\.json|release body|--clobber|continue-on-error/);
+  assert.match(build, /overwrite: false/);
+  assert.match(build, /linux-release-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/);
+  assert.match(draft, /id: windows[\s\S]+run: node scripts\/release-draft\.mjs windows/);
+  assert.match(draft, /if: needs\.build-linux\.result == 'success'\n[\s\S]+RELEASE_ID: \$\{\{ steps\.windows\.outputs\.release_id \}\}[\s\S]+run: node scripts\/release-draft\.mjs linux/);
+  assert.match(draft, /needs\.build-macos\.result/);
+  assert.match(draft, /needs\.build-linux\.result/);
+  for (const platform of ['windows', 'linux']) {
+    const builder = job(text, `build-${platform}`);
+    assert.match(builder, /artifact_id: \$\{\{ steps\.bundles\.outputs\.artifact-id \}\}/);
+    assert.match(builder, /artifact_digest: \$\{\{ steps\.bundles\.outputs\.artifact-digest \}\}/);
+    assert.match(builder, /artifact_attempt: \$\{\{ github\.run_attempt \}\}/);
+    for (const output of ['artifact_id', 'artifact_digest', 'artifact_attempt']) {
+      assert.ok(draft.includes(`RELEASE_${output.toUpperCase()}: \${{ needs.build-${platform}.outputs.${output} }}`), output);
+    }
+  }
+  assert.equal((draft.match(/run: node scripts\/release-draft\.mjs /g) ?? []).length, 2);
+  assert.doesNotMatch(text, /tauri-apps\/tauri-action|gh release|gh api|git tag|git push|\/git\/refs|--clobber|continue-on-error/);
+});
+
+test('Windows tests and Tauri updater signing finish before retaining four installers/signatures without publishing', () => {
+  const build = job(workflow(), 'build-windows');
+  assert.match(build, /runs-on: windows-latest/);
+  assert.match(build, /working-directory: source\n\s+run: npm ci/);
+  assert.match(build, /working-directory: source\n\s+run: npm test/);
+  assert.match(build, /working-directory: source\/src-tauri\n\s+run: cargo test --locked/);
+  assert.match(build, /TAURI_SIGNING_PRIVATE_KEY: \$\{\{ secrets\.TAURI_SIGNING_PRIVATE_KEY \}\}/);
+  assert.match(build, /TAURI_SIGNING_PRIVATE_KEY_PASSWORD: \$\{\{ secrets\.TAURI_SIGNING_PRIVATE_KEY_PASSWORD \}\}/);
+  assert.match(build, /run: npm run app:release/);
+  assert.match(build, /Quorb_\$\{RELEASE_VERSION\}_x64-setup\.exe/);
+  assert.match(build, /Quorb_\$\{RELEASE_VERSION\}_x64_en-US\.msi/);
+  assert.ok(build.indexOf('cargo test --locked') < build.indexOf('TAURI_SIGNING_PRIVATE_KEY:'));
+  assert.ok(build.indexOf('npm run app:release') < build.indexOf('actions/upload-artifact@'));
+  assert.match(build, /overwrite: false/);
+  const config = JSON.parse(read('src-tauri/tauri.release.conf.json'));
+  assert.equal(config.bundle.createUpdaterArtifacts, true);
+  assert.equal(JSON.parse(read('package.json')).scripts['app:release'], 'tauri build --config src-tauri/tauri.release.conf.json');
+});
+
+test('the former Linux dispatch cannot build or publish a release', () => {
+  const text = read('.github/workflows/linux-release.yml');
+  assert.match(text, /\non:\n  workflow_call:\n/);
+  assert.match(text, /\npermissions: \{\}\n/);
+  assert.doesNotMatch(text, /workflow_dispatch|contents: write|secrets\.|uses:|linux-release-attach|gh release|git push/);
 });
 
 test('Tauri naming configuration and npm test wiring agree with the release contract', () => {

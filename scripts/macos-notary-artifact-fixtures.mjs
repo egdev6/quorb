@@ -46,11 +46,10 @@ export function producerFixture() {
   const submissionId = '12345678-1234-1234-1234-123456789abc';
   const trusted = {
     repository: 'egdev6/quorb',
-    workflowPath: '.github/workflows/macos-release.yml',
+    workflowPath: '.github/workflows/release.yml',
     workflowSha,
     sourceSha,
     version: '0.8.0',
-    releaseId: '42',
     runId: '123',
     runAttempt: '2',
   };
@@ -118,7 +117,7 @@ export function producerFixture() {
   const fetch = async (url, options) => {
     calls.push([url, options]);
     const route = url.replace('https://api.github.com/repos/egdev6/quorb', '');
-    if (route === '/actions/workflows/macos-release.yml') return Response.json({ id: 99, path: trusted.workflowPath });
+    if (route === '/actions/workflows/release.yml') return Response.json({ id: 99, path: trusted.workflowPath });
     if (route === '/actions/runs/123/attempts/2' || route === '/actions/runs/123') return Response.json(run);
     if (route.startsWith('/actions/runs/123/artifacts?')) return Response.json({ artifacts });
     const id = route.match(/^\/actions\/artifacts\/([0-9]+)\/zip$/)?.[1];
