@@ -11,7 +11,32 @@
   /* Las fuentes del DS no van empaquetadas todavía: en Windows caen en Bahnschrift / Segoe UI. */
   --font-display: 'Barlow Condensed', 'Bahnschrift SemiBold Condensed', 'Bahnschrift', 'Arial Narrow', sans-serif;
   --font-sans: 'Barlow', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Barlow', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+
+  /* egdev · negro, blanco y rojo neón (guía visual EGDEV): paleta propia de Quorb (#382). */
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #141414;
+  --line: #262626;
+  --text: #ffffff;
+  --text-2: #cccccc;
+  --muted: #888888;
+  --red: #ff0036;
+  --red-hover: #ff335e;
+  --red-dark: #800c1d;
+  --pink: #ff8fa6;
+  --panel-alpha: 0.94;
+  /* anillos, de fuera a dentro */
+  --ring-1: #ff0036;
+  --ring-2: #ffffff;
+  --ring-3: #ff8fa6;
+
+  color-scheme: dark;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
 }
 html[data-window='settings'] { font-family: var(--font-sans); font-size: 15px; }
 
