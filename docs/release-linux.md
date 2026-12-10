@@ -23,6 +23,9 @@ bundle checksums before attaching `Quorb_<version>_amd64.deb`,
 recommended on Debian/Ubuntu. The AppImage requires FUSE (`libfuse2`) and may
 fail on some desktops even with FUSE installed.
 
+Linux updates are manual: download and install a newer release yourself; there
+is no Linux entry in `latest.json`.
+
 ## Recover a Linux failure
 
 If either Linux or macOS fails, Release still prepares the draft with the

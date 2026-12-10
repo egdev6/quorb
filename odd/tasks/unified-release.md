@@ -17,10 +17,12 @@ Branch: ci/unified-release. Risk: item 2 (signing permissions, environments) and
 - T1 (S5, S6) worker: preflight/resume scripts see and target drafts (macos-release-preflight, linux-release-preflight, resume publish), tests first. Commit: b6767bd.
 - T2 (S2-S4, S6, S7) worker: unified release.yml with parallel jobs and final draft job; fold macos-release/linux-release; update security drafts and workflow contract tests, tests first. Commit: 8019fbe.
 - T3 (S9) worker: docs and operator steps. Commit: 595beef.
-- T4 (S1-S9) gentle-ai-verify: independent verification (Risk items 2, 5). Commit: n/a.
+- T4 (S1-S9) gentle-ai-verify: independent verification (Risk items 2, 5). Done: S1,S3,S4,S7,S8 pass; S5 unproven offline (needs live run); blocker 1 (Linux doc caveats dropped, failing linux-release-workflow test) fixed; blocker 2 resolved as spec-intended (see L6). Commit: n/a.
 
 ## Log
 - L1: Owner (2026-12-10): "podríamos unificar el despliegue de release en quorb como tenemos en antena?"
 - L2: Owner approved the proposal: "si". Proposal: one release.yml (Windows + macOS submit + Linux in parallel, final draft job with write permission, always() so the Windows draft survives, run_attempt gate), resume stays separate and attaches to the draft found by version, owner publishes; keep all current safeguards; updater for macOS/Linux out of scope.
 - L3: Evidence from v0.10.0: macOS preflight failed twice with "Release v0.10.0 must already exist" while the draft existed (contents: read cannot list drafts); the release had to be published before macOS/Linux, leaving it public ~1h without DMG/Linux assets; 5 manual dispatches with copied run IDs.
 - L4: Exploration: workflow contract tests pin whole files by sha256 against .github/security-drafts/*.yml (scripts/macos-release-workflow.test.mjs:11,24-25; macos-release-resume-workflow.test.mjs:13-17); linux-release-preflight.mjs:111 requires the tag; macos-release-preflight.mjs:114-116 has an unreachable draft branch.
+- L5: T4 verifier found two blockers: (1) docs/release-linux.md lost the manual-update and no-`latest.json` caveat, failing scripts/linux-release-workflow.test.mjs:155-171, which release.yml runs via npm test, so a candidate source could not build Windows; fixed by restoring the caveat, focused suite 138/138. (2) macos-release-resume grants contents: write to preflight and resume as well as publish.
+- L6: Parent decision on blocker 2: kept. S5 requires jobs that must see drafts to get contents: write (drafts are invisible to read-only tokens, the v0.10.0 failure in L3); preflight and resume only read and revalidate the pinned draft, and only publish uploads, behind the explicit publish gate and macos-signing. Same pattern as antena macos-release-resume.yml:71,99.
