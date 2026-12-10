@@ -281,7 +281,7 @@ describe('cascade against the layered DS (#322)', () => {
     // A `border` shorthand would reset border-color too, and beat .eg-module-card:hover on every state.
     expect(styles).not.toMatch(/\n\.panel \{[^}]*\bborder:/);
     expect(styles).toMatch(/\n\.panel \{[^}]*border-width: 1px;\s*border-style: solid;/);
-    expect(styles).toContain('.panel:not(:hover, .is-hover) { border-color: rgb(255 255 255 / 0.08); }');
+    expect(styles).toContain('.panel:not(:hover, .is-hover) { border-color: var(--color-alpha-white-08); }');
   });
 });
 

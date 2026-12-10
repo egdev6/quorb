@@ -1,34 +1,6 @@
 @import "@egdev/tokens/tokens.css";
 @import "@egdev/ui/styles.css";
-/* egdev · negro, blanco y rojo neón (guía visual EGDEV) */
-:root {
-  --bg: #000000;
-  --surface: #0a0a0a;
-  --surface-2: #141414;
-  --line: #262626;
-  --text: #ffffff;
-  --text-2: #cccccc;
-  --muted: #888888;
-  --red: #ff0036;
-  --red-hover: #ff335e;
-  --red-dark: #800c1d;
-  --pink: #ff8fa6;
-  --panel-alpha: 0.94;
-  /* anillos, de fuera a dentro */
-  --ring-1: #ff0036;
-  --ring-2: #ffffff;
-  --ring-3: #ff8fa6;
-
-  --font-display: 'Barlow Condensed', 'Bahnschrift', 'Arial Narrow', sans-serif;
-  --font-body: 'Barlow', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
-
-  color-scheme: dark;
-  font-family: var(--font-body);
-  font-size: 13px;
-  color: var(--text);
-  -webkit-font-smoothing: antialiased;
-}
+/* La paleta propia de Quorb (negro/blanco/rojo neón) vive en src/theme/theme.css (#382). */
 
 /* Los resets van en la capa `base`, por debajo de `components` (los paquetes del DS): sin capa,
    `button { font: inherit }` ganaría a la tipografía y al color de `.eg-btn`, `.eg-tabs__item`… */
@@ -69,7 +41,7 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
   gap: calc(6px * var(--k));
   padding: calc(8px * var(--k)) calc(6px * var(--k));
   background: rgb(10 10 10 / var(--panel-alpha));
-  border: 1px solid rgb(255 255 255 / 0.08);
+  border: 1px solid var(--color-alpha-white-08);
   backdrop-filter: blur(14px);
   white-space: nowrap;
 }
@@ -137,7 +109,7 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
   width: max(6px, calc(9px * var(--k, 1)));
   height: max(6px, calc(9px * var(--k, 1)));
   border-radius: 50%;
-  border: 2px solid #0a0a0a;
+  border: 2px solid var(--color-primitive-neutral-950);
   background: var(--red);
   box-shadow: 0 0 6px var(--red);
 }
@@ -200,7 +172,7 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
   animation: panel-in 0.16s ease-out;
 }
 /* El color queda fuera del atajo `border`: el borde más claro al pasar el ratón lo pone el DS (.eg-module-card:hover). */
-.panel:not(:hover, .is-hover) { border-color: rgb(255 255 255 / 0.08); }
+.panel:not(:hover, .is-hover) { border-color: var(--color-alpha-white-08); }
 /* Dentro del panel la tarjeta no lleva marco propio: un único padding. */
 .panel .card { padding: 0; background: none; border: 0; border-radius: 0; }
 .panel .card__head { gap: max(5px, calc(8px * var(--k))); margin-bottom: max(6px, calc(10px * var(--k))); }
@@ -296,12 +268,12 @@ html[data-window='detail'], html[data-window='detail'] body, html[data-window='d
 .pace__txt { color: var(--muted); text-align: right; }
 .pace[data-status='fast'] .pace__txt { color: #fbbf24; }
 .pace[data-status='over'] .pace__txt { color: var(--red-hover); }
-.pace__track { position: relative; height: max(4px, calc(6px * var(--k))); border-radius: 999px; background: rgb(255 255 255 / 0.08); }
+.pace__track { position: relative; height: max(4px, calc(6px * var(--k))); border-radius: 999px; background: var(--color-alpha-white-08); }
 .pace__fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; }
-.pace__now { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6); }
+.pace__now { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--color-primitive-white); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6); }
 
 .hist__svg { display: block; width: 100%; height: max(36px, calc(48px * var(--k))); }
-.hist__grid { stroke: rgb(255 255 255 / 0.07); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.hist__grid { stroke: var(--color-alpha-white-07); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .hist__empty { margin: 0; color: var(--muted); font-size: max(9px, calc(11px * var(--k))); }
 .daily__axis { display: flex; justify-content: space-between; margin-top: 3px; color: var(--muted); font-size: max(8.5px, calc(10px * var(--k))); }
 
