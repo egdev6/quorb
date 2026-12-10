@@ -14,7 +14,7 @@ Branch: ci/unified-release. Risk: item 2 (signing permissions, environments) and
 - S9: Release docs and the operator steps (docs describing how to cut a release) describe the new two-dispatch flow: `Release` → (Apple) → `macOS notarization resume` with `publish` → owner publishes the draft.
 
 ## Tasks
-- T1 (S5, S6) worker: preflight/resume scripts see and target drafts (macos-release-preflight, linux-release-preflight, resume publish), tests first. Commit: pending.
+- T1 (S5, S6) worker: preflight/resume scripts see and target drafts (macos-release-preflight, linux-release-preflight, resume publish), tests first. Commit: b6767bd.
 - T2 (S2-S4, S6, S7) worker: unified release.yml with parallel jobs and final draft job; fold macos-release/linux-release; update security drafts and workflow contract tests, tests first. Commit: pending.
 - T3 (S9) worker: docs and operator steps. Commit: pending.
 - T4 (S1-S9) gentle-ai-verify: independent verification (Risk items 2, 5). Commit: n/a.
