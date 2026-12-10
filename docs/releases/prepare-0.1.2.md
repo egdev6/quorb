@@ -1,5 +1,11 @@
 # Prepare Quorb 0.1.2 without publishing
 
+> **Historical preparation record.** The instructions below describe the
+> workflow at the time. For a new release, follow [the current maintainer procedure](../../CONTRIBUTING.md#releasing-maintainers):
+> run **Release** on `main`, run **macOS notarization resume** with `publish`
+> after Apple accepts, then have the owner review and publish the draft only
+> after the DMG and its checksum are attached.
+
 Release preparation only. This branch raises metadata and bilingual notes; it
 does not publish, tag or run the release workflow.
 
