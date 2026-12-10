@@ -1,23 +1,17 @@
-# Release manual y firmada de Quorb.
-#
-# NO se dispara con push ni con tags: solo `workflow_dispatch` desde `main`.
-# Inputs: `version` (SemVer estable) y `source_sha` (40 hex de un commit ya
-# presente en `origin/main`). El preflight valida inputs, ancestro, versiones,
-# notas, colisión de tag y clave pública del updater ANTES de tocar secretos.
-# El job produce un BORRADOR de release; nada se publica hasta que lo revises.
-# El instalador queda sin firma Authenticode (no configurada); solo la
-# actualización del updater va firmada con minisign.
+# Build all platforms from a validated main ancestor. Only the final job has
+# release write permission; it prepares a draft, never a public release or tag.
+# macOS retains its signed checkpoint for macos-release-resume.yml, not latest.json.
 name: Release
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Versión estable a publicar (SemVer, p. ej. 0.1.1)'
+        description: Stable version (SemVer without v, e.g. 0.10.0)
         required: true
         type: string
       source_sha:
-        description: 'SHA completo (40 hex) del commit a publicar, ancestro de main'
+        description: Full lowercase SHA of the source commit, ancestor of main
         required: true
         type: string
 
@@ -25,109 +19,402 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-windows
+  group: release
   cancel-in-progress: false
 
 jobs:
-  release:
-    # Solo desde main; si se elige otra rama en la UI, el job se omite.
+  preflight:
+    name: Validate release source before building or signing
     if: github.ref == 'refs/heads/main'
-    runs-on: windows-latest
-    # `contents: write` es lo mínimo para que tauri-action cree el tag y el borrador.
-    permissions:
-      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+      source_sha: ${{ steps.validate.outputs.source_sha }}
     steps:
-      - name: Checkout de main con historial y tags completos
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+      - name: Checkout trusted workflow source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
-          fetch-tags: true
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0 (Node 24)
+      - name: Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22
           package-manager-cache: false
 
-      - name: Preflight (inputs, ancestro, versiones, notas, tag y clave)
+      - name: Validate inputs, ancestry, manifests, notes, tag and public updater key
+        id: validate
         env:
           RELEASE_VERSION: ${{ inputs.version }}
           RELEASE_SOURCE_SHA: ${{ inputs.source_sha }}
-        run: node scripts/release-check.mjs
+        run: |
+          node scripts/release-check.mjs
+          printf 'version=%s\nsource_sha=%s\n' "$RELEASE_VERSION" "$RELEASE_SOURCE_SHA" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout de la fuente ya validada
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+  build-windows:
+    name: Build signed Windows updater installers
+    needs: preflight
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    outputs:
+      artifact_id: ${{ steps.bundles.outputs.artifact-id }}
+      artifact_digest: ${{ steps.bundles.outputs.artifact-digest }}
+      artifact_attempt: ${{ github.run_attempt }}
+    env:
+      RELEASE_VERSION: ${{ needs.preflight.outputs.version }}
+    steps:
+      - name: Checkout validated build source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.source_sha }}
-          fetch-depth: 0
+          ref: ${{ needs.preflight.outputs.source_sha }}
+          path: source
           persist-credentials: false
+          fetch-depth: 0
 
-      - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
+      - name: Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Rust stable
+        uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d
         with:
           toolchain: stable
 
-      - uses: swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
-        with:
-          workspaces: src-tauri -> target
-
-      - name: Dependencias del frontend (lockfile estricto)
+      - name: Install locked frontend dependencies
+        working-directory: source
         run: npm ci
 
-      - name: Tests de frontend, scripts y Rust
-        run: |
-          npm test
-          cd src-tauri
-          cargo test --locked
+      - name: Frontend and script tests
+        working-directory: source
+        run: npm test
 
-      - name: Build del frontend
-        run: npm run build
+      - name: Rust tests with locked dependencies
+        working-directory: source/src-tauri
+        run: cargo test --locked
 
-      - name: Comprobar el secreto de firma (falla visible si falta la clave)
+      - name: Require the updater signing key
         shell: bash
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          set -euo pipefail
           if [ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
-            echo "::error::Falta el secreto TAURI_SIGNING_PRIVATE_KEY; no se puede firmar la release."
+            echo '::error::Missing TAURI_SIGNING_PRIVATE_KEY; cannot sign Windows updater installers.'
             exit 1
           fi
-          if [ -z "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}" ]; then
-            echo "::notice::TAURI_SIGNING_PRIVATE_KEY_PASSWORD vacío: se asume una clave sin cifrar. Los valores nunca se imprimen."
-          else
-            echo "Clave y contraseña de firma presentes; sus valores nunca se imprimen. La verificación real de la firma la hace el build."
-          fi
 
-      - name: Cargar notas bilingües del commit validado
-        id: notes
-        shell: bash
+      - name: Build and sign both installers with the Tauri CLI (no release token)
+        working-directory: source
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
-        run: |
-          node --input-type=module - <<'NODE'
-          import fs from 'node:fs';
-          import { randomUUID } from 'node:crypto';
-          const file = `docs/releases/v${process.env.RELEASE_VERSION}.md`;
-          const body = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-          const marker = `QUORB_NOTES_${randomUUID()}`;
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, `body<<${marker}\n${body}\n${marker}\n`);
-          NODE
-
-      - name: Compilar, firmar y crear el borrador de release
-        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run app:release
+
+      - name: Stage exactly the two signed installers and their signatures
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle=source/src-tauri/target/release/bundle
+          exe="$bundle/nsis/Quorb_${RELEASE_VERSION}_x64-setup.exe"
+          msi="$bundle/msi/Quorb_${RELEASE_VERSION}_x64_en-US.msi"
+          dir="$RUNNER_TEMP/quorb-windows"
+          mkdir "$dir"
+          for file in "$exe" "$exe.sig" "$msi" "$msi.sig"; do
+            test -s "$file"
+            cp "$file" "$dir/"
+          done
+
+      - name: Retain Windows bundles and signatures by ID and ZIP digest
+        id: bundles
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          # El tag se crea desde el SHA validado, no desde el ref que lanza el job.
-          releaseCommitish: ${{ inputs.source_sha }}
-          tagName: v${{ inputs.version }}
-          releaseName: Quorb v${{ inputs.version }}
-          releaseBody: ${{ steps.notes.outputs.body }}
-          releaseDraft: true
-          prerelease: false
-          includeUpdaterJson: true
-          args: --config src-tauri/tauri.release.conf.json
+          name: windows-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/quorb-windows/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+          overwrite: false
+
+  build-macos:
+    name: Prepare signed checkpoint and submit once, without waiting
+    # Skip before asking for approval on rerun: Apple may already have the DMG.
+    needs: preflight
+    if: github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    environment: macos-signing
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      RELEASE_VERSION: ${{ needs.preflight.outputs.version }}
+      RELEASE_SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
+    steps:
+      - name: Checkout trusted verification tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout validated build source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.preflight.outputs.source_sha }}
+          path: source
+          persist-credentials: false
+
+      - name: Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Rust stable
+        uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d
+        with:
+          toolchain: stable
+
+      - name: Require native ARM64 toolchains
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(node -p process.arch)" = arm64
+          rustc -vV | grep -Fx 'host: aarch64-apple-darwin'
+
+      - name: Install locked dependencies
+        working-directory: source
+        run: npm ci
+
+      - name: Build and sign without any Tauri notarization credentials
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: node scripts/macos-notary-checkpoint.mjs build
+
+      - name: Verify signed app and signed DMG and create strict checkpoint
+        run: node scripts/macos-notary-checkpoint.mjs stage
+
+      - name: Retain immutable signed DMG and manifest BEFORE private key or submit
+        id: checkpoint
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: macos-notary-checkpoint-${{ github.run_id }}-${{ github.run_attempt }}
+          path: notary-checkpoint/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+          overwrite: false
+
+      - name: Submit retained DMG once and record UUID, never wait or retry
+        env:
+          CHECKPOINT_ARTIFACT_ID: ${{ steps.checkpoint.outputs.artifact-id }}
+          CHECKPOINT_ARTIFACT_DIGEST: ${{ steps.checkpoint.outputs.artifact-digest }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: node scripts/macos-notary-submit.mjs
+
+      - name: Retain submission receipt separately
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: macos-notary-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: notary-receipt/receipt.json
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: false
+
+      - name: Remove private notarization key even on cancellation
+        if: always()
+        run: |
+          node --input-type=module <<'NODE'
+          import { unlinkSync } from 'node:fs';
+          import path from 'node:path';
+          const key = path.join(process.env.RUNNER_TEMP, 'quorb-notary-' + process.env.GITHUB_RUN_ID + '-' + process.env.GITHUB_RUN_ATTEMPT + '.p8');
+          try { unlinkSync(key); }
+          catch (error) { if (error.code !== 'ENOENT') throw new Error('Private key cleanup failed'); }
+          NODE
+
+  build-linux:
+    name: Build and verify Linux bundles
+    needs: preflight
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    outputs:
+      deb_sha256: ${{ steps.fingerprints.outputs.deb_sha256 }}
+      appimage_sha256: ${{ steps.fingerprints.outputs.appimage_sha256 }}
+      artifact_id: ${{ steps.bundles.outputs.artifact-id }}
+      artifact_digest: ${{ steps.bundles.outputs.artifact-digest }}
+      artifact_attempt: ${{ github.run_attempt }}
+    env:
+      RELEASE_VERSION: ${{ needs.preflight.outputs.version }}
+    steps:
+      - name: Set bundle directory
+        run: echo "BUNDLE_DIR=$RUNNER_TEMP/quorb-bundles" >> "$GITHUB_ENV"
+
+      - name: Checkout trusted verification tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Checkout validated build source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.preflight.outputs.source_sha }}
+          path: source
+          persist-credentials: false
+
+      - name: Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Rust stable
+        uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d
+        with:
+          toolchain: stable
+
+      - name: Install Tauri 2 Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            pkg-config \
+            curl \
+            wget \
+            file \
+            patchelf \
+            libwebkit2gtk-4.1-dev \
+            libdbus-1-dev \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libsecret-1-dev \
+            gnome-keyring \
+            libnotify-dev \
+            libfuse2 \
+            xvfb \
+            dbus \
+            dbus-x11
+
+      - name: Install locked frontend dependencies
+        working-directory: source
+        run: npm ci
+
+      - name: Build Linux bundles (deb + AppImage)
+        working-directory: source
+        run: npm run app:build
+
+      - name: Stage exactly the expected bundles
+        run: |
+          mkdir -p "$BUNDLE_DIR"
+          cp "source/src-tauri/target/release/bundle/deb/Quorb_${RELEASE_VERSION}_amd64.deb" "$BUNDLE_DIR/"
+          cp "source/src-tauri/target/release/bundle/appimage/Quorb_${RELEASE_VERSION}_amd64.AppImage" "$BUNDLE_DIR/"
+
+      - name: Launch AppImage directly (FUSE mount path)
+        run: |
+          APPIMAGE="$BUNDLE_DIR/Quorb_${RELEASE_VERSION}_amd64.AppImage"
+          chmod +x "$APPIMAGE"
+          set +e
+          timeout -k 10 60 dbus-run-session -- xvfb-run -a "$APPIMAGE" >/tmp/appimage-launch.log 2>&1
+          code=$?
+          set -e
+          if [ "$code" -ne 124 ]; then
+            echo "AppImage launch failed (code $code)" >&2
+            tail -40 /tmp/appimage-launch.log >&2
+            exit 1
+          fi
+
+      - name: Build build-verify image
+        run: docker build -t quorb-build-verify .testcontainer
+
+      - name: Verify bundles in clean Ubuntu 22.04
+        run: |
+          test -f "$BUNDLE_DIR/Quorb_${RELEASE_VERSION}_amd64.deb"
+          test -f "$BUNDLE_DIR/Quorb_${RELEASE_VERSION}_amd64.AppImage"
+          docker run --rm -v "$BUNDLE_DIR:/artifacts" --platform linux/amd64 quorb-build-verify
+
+      - name: Fingerprint verified bundles and stage their checksums
+        id: fingerprints
+        working-directory: ${{ runner.temp }}/quorb-bundles
+        run: |
+          deb="Quorb_${RELEASE_VERSION}_amd64.deb"
+          appimage="Quorb_${RELEASE_VERSION}_amd64.AppImage"
+          sha256sum "$deb" > "$deb.sha256"
+          sha256sum "$appimage" > "$appimage.sha256"
+          read -r deb_hash _ < "$deb.sha256"
+          read -r appimage_hash _ < "$appimage.sha256"
+          printf 'deb_sha256=%s\nappimage_sha256=%s\n' "$deb_hash" "$appimage_hash" >> "$GITHUB_OUTPUT"
+
+      - name: Retain verified bundles and checksums by ID and ZIP digest
+        id: bundles
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: linux-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/quorb-bundles/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+          overwrite: false
+
+  draft:
+    name: Prepare one draft with verified assets
+    needs: [preflight, build-windows, build-macos, build-linux]
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.build-windows.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    env:
+      RELEASE_VERSION: ${{ needs.preflight.outputs.version }}
+      RELEASE_SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
+    steps:
+      - name: Checkout trusted publication tools, never build source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Surface macOS and Linux outcomes without blocking the Windows draft
+        env:
+          MACOS_RESULT: ${{ needs.build-macos.result }}
+          LINUX_RESULT: ${{ needs.build-linux.result }}
+        run: |
+          printf '### Release prerequisites\n\n- macOS checkpoint/submit: %s\n- Linux build/verification: %s\n' \
+            "$MACOS_RESULT" "$LINUX_RESULT" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify Windows ZIP and create or reuse draft, attach Windows assets without overwrite
+        id: windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ARTIFACT_ID: ${{ needs.build-windows.outputs.artifact_id }}
+          RELEASE_ARTIFACT_DIGEST: ${{ needs.build-windows.outputs.artifact_digest }}
+          RELEASE_ARTIFACT_ATTEMPT: ${{ needs.build-windows.outputs.artifact_attempt }}
+        run: node scripts/release-draft.mjs windows
+
+      - name: Verify Linux ZIP and SHA-256, attach to the same draft without overwrite
+        if: needs.build-linux.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.windows.outputs.release_id }}
+          RELEASE_ARTIFACT_ID: ${{ needs.build-linux.outputs.artifact_id }}
+          RELEASE_ARTIFACT_DIGEST: ${{ needs.build-linux.outputs.artifact_digest }}
+          RELEASE_ARTIFACT_ATTEMPT: ${{ needs.build-linux.outputs.artifact_attempt }}
+          DEB_SHA256: ${{ needs.build-linux.outputs.deb_sha256 }}
+          APPIMAGE_SHA256: ${{ needs.build-linux.outputs.appimage_sha256 }}
+        run: node scripts/release-draft.mjs linux

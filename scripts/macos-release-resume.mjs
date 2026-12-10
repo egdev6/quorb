@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { preflightRelease, validateReleaseInputs } from './macos-release-preflight.mjs';
+import { releaseReader } from './release-draft.mjs';
 import {
   repository,
   workflowPath,
@@ -30,10 +31,28 @@ function inputs(env) {
     throw new Error('Invalid resume inputs');
 }
 
+export async function preflightDraft({ env = process.env, fetch = globalThis.fetch, preflight = preflightRelease } = {}) {
+  const selected = await preflight({ env, fetch });
+  // Keep the existing source/tag/asset checks. Also require this exact release
+  // ID to remain a draft, rather than silently attaching to a public release.
+  try {
+    await releaseReader({ fetch, token: env.GH_TOKEN }).getDraft(selected.releaseId, `v${selected.version}`, selected.sourceSha);
+  } catch {
+    throw new Error('Release is not the selected draft for this source');
+  }
+  return selected;
+}
+
+export async function confirmPinnedDraft({ env = process.env, fetch = globalThis.fetch, preflight = preflightDraft } = {}) {
+  if (!positiveId(env.RELEASE_ID)) throw new Error('Invalid release identity');
+  const release = await preflight({ env, fetch });
+  if (String(release.releaseId) !== env.RELEASE_ID) throw new Error('Release identity changed');
+}
+
 export async function loadCheckpoint({ env = process.env, io = fs, exec = execFileSync, fetch = globalThis.fetch } = {}) {
   inputs(env);
   const api = githubClient({ token: env.GH_TOKEN, fetch });
-  const workflow = await api.json('/actions/workflows/macos-release.yml');
+  const workflow = await api.json(`/actions/workflows/${path.posix.basename(workflowPath)}`);
   const run = validateRun(await api.json(`/actions/runs/${env.SOURCE_RUN_ID}/attempts/${env.SOURCE_RUN_ATTEMPT}`), workflow, {
     runId: env.SOURCE_RUN_ID,
     runAttempt: env.SOURCE_RUN_ATTEMPT,
@@ -64,7 +83,6 @@ export async function loadCheckpoint({ env = process.env, io = fs, exec = execFi
     workflowSha: run.head_sha,
     version: env.RELEASE_VERSION,
     sourceSha: env.RELEASE_SOURCE_SHA,
-    releaseId: env.RELEASE_ID,
     runId: env.SOURCE_RUN_ID,
     runAttempt: env.SOURCE_RUN_ATTEMPT,
   });
@@ -103,7 +121,6 @@ export function preparedCheckpoint({ env = process.env, io = fs } = {}) {
     workflowSha: env.PRODUCER_WORKFLOW_SHA,
     version: env.RELEASE_VERSION,
     sourceSha: env.RELEASE_SOURCE_SHA,
-    releaseId: env.RELEASE_ID,
     runId: env.SOURCE_RUN_ID,
     runAttempt: env.SOURCE_RUN_ATTEMPT,
   });
@@ -132,16 +149,16 @@ function emit(result, env = process.env, io = fs) {
 }
 
 export async function resumeNotarization({
-  load = preparedCheckpoint,
-  preflight = preflightRelease,
+  env = process.env,
+  load = () => preparedCheckpoint({ env }),
+  preflight = preflightDraft,
   query = querySubmission,
   key = withNotaryKey,
   verify = stapleAndVerifyDmg,
   output = emit,
 } = {}) {
   const checkpoint = await load();
-  const release = await preflight();
-  if (String(release.releaseId) !== checkpoint.manifest.releaseId) throw new Error('Release identity changed');
+  await confirmPinnedDraft({ env, preflight });
   const result = key((auth) => query(checkpoint.submissionId, checkpoint.manifest.sha256, auth));
   if (result.outcome === 'pending') {
     output({ outcome: 'pending' });
@@ -173,8 +190,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     if (process.argv[2] === 'validate') {
       const result = await loadCheckpoint();
-      const release = await preflightRelease();
-      if (String(release.releaseId) !== result.manifest.releaseId) throw new Error('Release identity changed');
+      await confirmPinnedDraft();
       emit({ producerWorkflowSha: result.manifest.workflowSha, submissionId: result.submissionId });
     } else if (process.argv[2] === 'complete') await resumeNotarization();
     else if (process.argv[2] === 'stage-final') stageFinal();

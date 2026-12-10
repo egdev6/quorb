@@ -207,7 +207,7 @@ La firma Authenticode de Windows y distribución por winget, el modo click-throu
 El port nativo de Linux se entregó con las issues ODD #105–#108 del proyecto `quorb-linux-local-v1`. Desde v0.9.1 el `.deb` y el `.AppImage` se publican en cada release; para desarrollo local:
 
 - Requisitos: Node 22+, Rust y las librerías de sistema habituales de Tauri (`libwebkit2gtk-4.1-dev`, `libdbus-1-dev`, `pkg-config`, `build-essential`, `curl`, `wget`, `file`, `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`). Para ejecutar desde fuente, `npm install` + `npm run hooks:install` + `npm run app:dev`.
-- Los formatos de bundle local instalable ya están decididos: `.deb` para Debian/Ubuntu y `.AppImage` para Arch y el resto (ver [`docs/build-linux.md`](./docs/build-linux.md)). Se construyen y verifican con el workflow manual de Linux (`.github/workflows/linux-ci.yml`, `with_bundle: bundle`) o localmente con `npm run app:build` + los scripts `.testcontainer/verify-*.sh`. Los artefactos del CI quedan privados a cada run; los instaladores públicos se adjuntan a cada release con `.github/workflows/linux-release.yml` (ver [docs/release-linux.md](./docs/release-linux.md)).
+- Los formatos de bundle local instalable ya están decididos: `.deb` para Debian/Ubuntu y `.AppImage` para Arch y el resto (ver [`docs/build-linux.md`](./docs/build-linux.md)). Se construyen y verifican con el workflow manual de Linux (`.github/workflows/linux-ci.yml`, `with_bundle: bundle`) o localmente con `npm run app:build` + los scripts `.testcontainer/verify-*.sh`. Los artefactos del CI quedan privados a cada run; **Release** compila y adjunta los instaladores públicos de Linux al borrador común (ver [docs/release-linux.md](./docs/release-linux.md)).
 - Las limitaciones de sesión y comportamiento dependen del escritorio, y Ajustes las muestra por superficie en el bloque «Sesión de escritorio»:
   - X11: comportamiento completo de siempre-encima, icono de bandeja, atajos globales y transparencia (esta última solo con un compositor).
   - GNOME sobre Wayland: hace falta la extensión AppIndicator para ver el icono de bandeja; siempre-encima y click-through limitados por Mutter; los atajos no son globales (el registro por X11 solo responde si el foco de teclado está en una ventana X11).
@@ -221,9 +221,9 @@ El port nativo de Linux se entregó con las issues ODD #105–#108 del proyecto 
 
 Se aceptan issues y PRs, especialmente nuevas integraciones. Cada proveedor vive en `src-tauri/src/providers/<name>.rs`; hay que conectar también su configuración y sus ajustes en el frontend.
 
-La documentación técnica existente se conserva en la [guía original en inglés](./docs/original-readme.en.md) y la [guía original en español](./docs/original-readme.es.md). Son copias históricas: sus enlaces relativos e instrucciones de releases pueden necesitar actualización antes de reutilizarlas.
+La documentación técnica existente se conserva en la [guía original en inglés](./docs/original-readme.en.md) y la [guía original en español](./docs/original-readme.es.md). Son copias históricas, no la guía vigente de publicación.
 
-Consultad [CONTRIBUTING.md](./CONTRIBUTING.md) para el entorno local, los pasos de integración de proveedores y el flujo de publicación para mantenedores.
+Consultad [CONTRIBUTING.md](./CONTRIBUTING.md) para el entorno local y la integración de proveedores. Para mantenedores, [el procedimiento de publicación](./CONTRIBUTING.md#publicar-mantenedores) empieza con **Release** en `main` y sigue con **macOS notarization resume** con `publish` cuando Apple acepte el DMG. El propietario revisa y publica el borrador solo después de que se adjunten el DMG y su suma.
 
 ## Recursos
 

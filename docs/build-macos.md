@@ -7,7 +7,7 @@ El workflow está en `.github/workflows/macos-ci.yml`, materializado desde
 Las pruebas exigen igualdad exacta entre esa fuente revisada y el workflow.
 No cambia CI de Windows, Rust ni los iconos.
 
-**Estado observado a 2026-10-31:** [v0.8.0](https://github.com/egdev6/quorb/releases/tag/v0.8.0)
+**Evidencia del 2026-10-31, anterior al workflow unificado:** [v0.8.0](https://github.com/egdev6/quorb/releases/tag/v0.8.0)
 publica `Quorb_0.8.0_aarch64.dmg` y `Quorb_0.8.0_aarch64.dmg.sha256`,
 con Developer ID y notarización, para **Apple Silicon (M1+), macOS 15+**.
 El [productor 41067808525](https://github.com/egdev6/quorb/actions/runs/41067808525)
@@ -105,20 +105,28 @@ La guía enlazada describe cómo obtener/verificar/informar sin quitar cuarenten
 
 ## Release macOS reanudable: operación y evidencia
 
-Los workflows [prepare/submit](../.github/workflows/macos-release.yml) y
-[resume](../.github/workflows/macos-release-resume.yml) tienen fuentes revisables
-byte a byte en `.github/security-drafts/`. Solo admiten dispatch manual desde
-`main`, con el Environment existente `macos-signing` (reviewer `egdev6`, rama
-`main`). Esta corrección no cambia ese Environment ni autoriza ejecuciones.
+[Release](../.github/workflows/release.yml) y
+[macOS notarization resume](../.github/workflows/macos-release-resume.yml)
+tienen fuentes revisables byte a byte en `.github/security-drafts/`. Se
+ejecutan manualmente desde `main` y conservan el entorno protegido
+`macos-signing` (reviewer `egdev6`, rama `main`).
 
-### 1. Preparar y enviar una vez
+### 1. Preparar el borrador y enviar una vez
 
-`macos-release.yml` recibe `version` estable y `source_sha` de la release Windows
-`v<version>` existente (borrador permitido). El preflight sigue sin secretos:
-comprueba ref, versión con `git show`, ancestría en `origin/main`, release/tag
-(incluidos tags anotados), ID de release y colisiones de DMG/checksum. Para un
-borrador todavía sin tag exige `target_commitish` igual al SHA completo, no una
-rama. No crea releases/tags ni cambia Windows/updater.
+Ejecuta **Actions → Release** en `main` con `version` estable sin `v` y
+`source_sha` completo (40 caracteres hexadecimales en minúscula) del commit
+fusionado. El preflight valida ancestría en `origin/main`, manifiestos, notas,
+colisión de tag y clave pública del updater de Windows antes de compilar o
+firmar. No crees el tag de antemano.
+
+Windows, macOS y Linux compilan en paralelo. Aprueba `macos-signing` para el
+job de macOS. Si Windows tiene éxito, el job final prepara un único borrador
+`v<version>` ligado al `source_sha` con los instaladores y firmas de Windows y
+`latest.json`. Adjunta también los paquetes Linux verificados y sus `.sha256`
+si Linux tiene éxito. Si macOS o Linux falla, el borrador de Windows se
+prepara igualmente y el fallo queda visible en el run. Para un fallo de Linux,
+[reejecuta los jobs fallidos](./release-linux.md#recover-a-linux-failure)
+con la misma fuente; el reintento no vuelve a enviar el DMG a Apple.
 
 El build ARM64 nativo usa macOS 15, Node 22, Rust stable y mínimo macOS **15.0**.
 Solo recibe certificado, contraseña e identidad Developer ID. El helper elimina
@@ -131,86 +139,112 @@ Tras verificar metadata/ARM64, integridad del DMG y firmas Developer ID de app y
 DMG (team `SRD8T33RU5`), guarda solo DMG firmado + `manifest.json` en
 `macos-notary-checkpoint-<run_id>-<attempt>`. Upload inmutable, retención **14 días**,
 antes de escribir `.p8` o llamar a Apple. El manifiesto liga repositorio, workflow
-path/SHA, source SHA, versión, release ID, run/attempt, nombre, tamaño y SHA256 de
-los bytes enviados. No contiene claves ni certificado privado.
+path/SHA, source SHA, versión, run/attempt, nombre, tamaño y SHA-256 de los bytes
+enviados. No contiene claves ni certificado privado.
 
-Solo después del upload, `notarytool submit` envía ese mismo DMG exterior sin
-`--wait`, sin polling ni retries. Es normal que el workflow **termine aquí**, no
-es una release completada. El UUID se imprime y resume; el artifact separado
-`macos-notary-receipt-<run_id>-<attempt>` guarda UUID, hash DMG y artifact ID/digest
-del checkpoint devueltos por upload. La `.p8` exclusiva `0600` en `RUNNER_TEMP` se
-elimina al salir y mediante cleanup `always()`. No hay permiso `contents: write`.
+Solo después del upload, `notarytool submit` envía ese mismo DMG sin `--wait`,
+sin polling ni reintentos. **Solo ocurre en el intento `1` del run de
+Release**; el job de macOS se omite en reejecuciones. El UUID se registra en el
+resumen y el artefacto separado `macos-notary-receipt-<run_id>-<attempt>`
+guarda UUID, hash del DMG y el ID/digest del checkpoint. La `.p8` exclusiva
+`0600` en `RUNNER_TEMP` se elimina al salir y mediante cleanup `always()`.
+El job de macOS no tiene `contents: write`. Release no espera a Apple ni
+adjunta el checkpoint al borrador.
 
-### 2. Reanudar sin compilar ni volver a enviar
+### 2. Reanudar y adjuntar sin compilar ni volver a enviar
 
-Usar `macos-release-resume.yml` con `source_run_id`, `source_run_attempt`, la misma
-`version` y `source_sha`; normalmente dejar `submission_id` vacío. Requiere nueva
-autorización para consultar Apple. No requiere certificado Developer ID privado,
-solo las tres credenciales API en el step de consulta.
+Cuando Apple indique `Accepted`, ejecuta **Actions → macOS notarization resume**
+en `main` con `source_run_id` y `source_run_attempt` del intento de Release que
+retuvo el checkpoint (`1` aunque se hayan reejecutado otros jobs), la misma
+`version` y el mismo `source_sha`. Marca `publish` y deja `submission_id` vacío
+salvo para recuperación. Aprueba `macos-signing` cuando se solicite para los
+jobs de verificación y adjunto. Resume no requiere el certificado Developer ID
+privado, solo las tres credenciales API en el paso de consulta.
 
-Antes de usar esas credenciales valida el run propio/headrepo, `main`, evento,
-workflow path/ID y SHA ancestro aprobado; exige además bytes del workflow productor
-iguales a la fuente revisada actual. No acepta un productor antiguo/incompatible.
-Resuelve artifacts por run/attempt, nombre único, ID, vínculos API, tiempos de
-intento y expiración; **un run cancelado con checkpoint válido es recuperable**.
-Exige run terminado, no conclusión `success`. Descarga ZIP crudo con API autenticada,
-verifica fatalmente su digest antes de extraer y admite solo archivos esperados:
-sin rutas, symlinks, duplicados, extras, bombas o tamaños excesivos (DMG ≤512 MiB).
-No usa el comportamiento warning-only de download-artifact. Compara manifiesto con
-valores externos de run/preflight, no con sus propias declaraciones.
+El preflight localiza por versión y fija el ID del borrador de GitHub. Debe
+coincidir el `target_commitish` con el SHA exacto y no pueden existir ya el DMG
+ni su checksum. El borrador puede no tener tag; si lo tiene, debe apuntar al
+SHA validado. Los jobs que consultan el borrador necesitan `contents: write`
+para verlo. Una release ya publicada no es un destino válido.
 
-- `In Progress`: outcome **pending**, sin staple ni publicación; consultar después.
-- `Accepted` sin log disponible: **pending**, no release completada.
+Antes de usar credenciales de Apple, resume valida el run propio/headrepo,
+`main`, evento, workflow path/ID y SHA ancestro aprobado; exige además que los
+bytes del workflow productor de Release coincidan con los actuales. No acepta
+un productor antiguo/incompatible. Resuelve artefactos por run/attempt, nombre
+único, ID, vínculos API, tiempos de intento y expiración; **un run cancelado con
+checkpoint válido es recuperable** si se puede vincular al envío. Exige run
+terminado, no conclusión `success`. Descarga el ZIP crudo con API autenticada,
+verifica su digest antes de extraer y admite solo archivos esperados: sin rutas,
+symlinks, duplicados, extras, bombas o tamaños excesivos (DMG ≤512 MiB).
+Compara el manifiesto con valores externos del run, no con sus propias
+declaraciones.
+
+- `In Progress` o `Accepted` sin log disponible: **pending**, no adjunta el
+  DMG; reanuda más tarde con el mismo run e intento.
 - `Invalid`/`Rejected`: muestra issues JSON acotados/saneados y falla; no reenvía.
 - `Accepted`: el log debe contener `jobId` igual al UUID y `sha256` igual al DMG
   **previo** al staple. Ausente o distinto falla cerrado. Además del fixture
-  sintético, el diagnóstico real enlazado arriba confirmó ese campo y el resume
-  verificó el vínculo UUID/hash; nunca omitir el gate para conseguir verde.
+  sintético, el diagnóstico de v0.8.0 confirmó ese campo y resume verificó el
+  vínculo UUID/hash; no se puede omitir esa comprobación.
 
-Después de Accepted grapa **solo el DMG retenido**; Apple procesa tickets de los
-contenedores anidados. No recompila, re-firma, pega tickets a la app ni reempaqueta.
-Verifica firma/ticket del DMG y Gatekeeper; lo monta con `hdiutil attach -readonly
--nobrowse -plist` en un directorio controlado. Analiza plist real, valida entidades
-y solo la `Quorb.app` contenida: rutas/symlinks, Developer ID/team, bundle ID
-`es.egdev.quorb`, versión, ARM64 y mínimo macOS 15.0; exige Gatekeeper de esa app.
-Siempre intenta desmontar. Un error de red/Gatekeeper o cleanup falla cerrado.
+Después de `Accepted` grapa el ticket **solo al DMG retenido**. No recompila,
+re-firma, pega tickets a la app ni reempaqueta. Verifica firma/ticket del DMG
+y Gatekeeper; lo monta con `hdiutil attach -readonly -nobrowse -plist` en un
+directorio controlado. Analiza el plist real y valida la `Quorb.app` contenida:
+rutas/symlinks, Developer ID/team, bundle ID `es.egdev.quorb`, versión, ARM64,
+mínimo macOS 15.0 y Gatekeeper. Siempre intenta desmontar. Un error de
+red/Gatekeeper o cleanup falla cerrado.
 
-### 3. Autorizar publicación por separado
+`publish` es `false` por defecto. Sin marcarlo se retiene el resultado
+verificado como artefacto privado; para adjuntar, ejecuta otro resume con
+`publish` marcado. Solo `publish: true`, un resultado `Accepted` verificado y
+la aprobación del entorno habilitan el adjunto. El job verifica de nuevo el
+ZIP final por ID/digest y el hash final ligado a la salida del job verificador.
+Revalida el ID del borrador y la ausencia de colisiones inmediatamente antes
+de adjuntar `Quorb_<version>_aarch64.dmg` y su `.sha256` sin sobrescribir. Si
+falla la suma, el rollback solo puede borrar el ID del DMG subido por esa
+invocación. Una respuesta ambigua requiere inspeccionar los assets antes de
+reintentar. Son tres hashes distintos: **ZIP del artefacto**, **DMG enviado**
+y **DMG final con ticket**.
 
-Dispatch manual **no basta**: `publish` es `false` por defecto. Solo con
-`publish: true`, outcome Accepted verificado y Environment aprobado puede arrancar
-el job de publicación, único con `contents: write`. Los demás jobs usan lectura.
-Un ZIP final inmutable se vuelve a validar por ID/digest y hash final ligado a
-outputs del job verificador. Revalida release ID y colisiones justo antes de
-adjuntar exclusivamente DMG y `.dmg.sha256`, sin overwrite. Si falla checksum,
-rollback solo puede borrar el ID del DMG subido por esa invocación, nunca un asset
-preexistente. Una respuesta ambigua requiere inspección manual.
+### 3. Revisar y publicar el borrador
 
-Son tres hashes distintos: **ZIP del artifact**, **DMG enviado**, **DMG final con
-ticket**. No toca `latest.json`; **updates macOS siguen manuales**. Una ejecución
-solo de verificación conserva el artifact final, no publica. Para publicar más
-tarde se autoriza otro resume con `publish: true`, repitiendo todas las puertas.
+`publish` solo autoriza adjuntar archivos al borrador; no publica la release.
+**No hagas público el borrador antes de que resume adjunte el DMG y su
+`.sha256`: resume rechaza una release ya publicada.** El propietario revisa
+el conjunto de assets de Windows, Linux y macOS y publica después, según el
+[procedimiento para mantenedores](../CONTRIBUTING.md#publicar-mantenedores).
 
 ### Cancelación, ambigüedad y expiración
 
-Conservar run ID/attempt, checkpoint ID/digest y UUID. Si se interrumpe submit antes
-del recibo, el checkpoint sigue retenido: usar diagnostics/history/info/log para
-investigar, **no rerun/retry de submit** ni asumir vínculo por nombre/fecha. El
-UUID candidato se puede pasar como `submission_id` únicamente para recuperación;
-solo el log Apple con UUID y hash coincidentes puede autorizar continuación.
+Conserva el run ID/attempt, ID/digest del checkpoint y UUID. Si el envío se
+interrumpe antes del recibo pero ya existe el checkpoint, usa
+[macOS notarization diagnostics](#consultar-una-notarización-sin-reenviarla)
+para consultar `history`, `info` y `log`. **No reenvíes el DMG** ni des por
+válido un vínculo por nombre o fecha. Si localizas el UUID, indícalo como
+`submission_id` de recuperación en resume con el run e intento originales.
+Solo un log de Apple con UUID y hash coincidentes autoriza continuar.
 
-Tras **14 días**, o si el artifact fue borrado, resume falla: no reconstruye ni
-sustituye bytes automáticamente. Acordar recuperación por separado. El intento 3
-del run `40949608906`, anterior a este protocolo, esperó en Tauri `Notarizing`
-hasta cancelación y no publicó DMG; no se presume que tenga checkpoint recuperable.
+Si falta el checkpoint (retención de **14 días**) o Apple rechaza el DMG,
+deja el borrador sin publicar. Resume no reconstruye ni sustituye bytes.
+Tras diagnosticar la causa y aclarar el estado del envío con Apple, el
+propietario puede autorizar un nuevo **Release**; reejecutar el run no sirve
+para volver a compilar macOS. No hagas otro envío para resolver un estado
+ambiguo. Si cambia el `source_sha`, prepara una nueva versión en lugar de
+reutilizar el borrador ligado al SHA anterior.
+
+El intento 3 del run `40949608906`, anterior a este protocolo, esperó en
+Tauri `Notarizing` hasta cancelación y no publicó DMG; no se presume que
+tenga un checkpoint recuperable.
 
 Las pruebas Linux con procesos/HTTP/filesystem y ZIP/plist sintéticos se complementan
-con la ejecución nativa enlazada arriba: firma, Apple, artifacts y Gatekeeper en CI.
-Certificado documentado: caduca **2027-11-28**; el éxito de ese run no certifica su
-validez universal o futura. Siguen pendientes primera descarga por navegador,
-cuarentena, instalación y GUI en Mac real de [#118](https://github.com/egdev6/quorb/issues/118),
-sin retirar cuarentena. Esta evidencia no implica secretos nuevos ni cambios de
-Environment; futuras ejecuciones y publicaciones requieren autorización separada.
+con la ejecución nativa de v0.8.0 enlazada arriba: firma, Apple, artefactos y
+Gatekeeper en CI. Certificado documentado: caduca **2027-11-28**; el éxito de
+ese run no certifica su validez universal o futura. Siguen pendientes primera
+descarga por navegador, cuarentena, instalación y GUI en Mac real de
+[#118](https://github.com/egdev6/quorb/issues/118), sin retirar cuarentena.
+Esta evidencia no implica secretos nuevos ni cambios de entorno; futuras
+ejecuciones y publicaciones requieren autorización separada.
 
 ## Consultar una notarización sin reenviarla
 
@@ -219,26 +253,28 @@ Apple sin compilar, firmar, enviar nuevos paquetes ni publicar assets. Solo corr
 en `main`, con `contents: read`, aprobación del Environment `macos-signing` y
 las tres credenciales de API existentes; no recibe el certificado de firma.
 
-1. Una vez integrado, ejecutar **macOS notarization diagnostics** desde Actions
-   sobre `main`, dejando `submission_id` vacío para listar hasta 20 envíos recientes
-   con sus IDs, fechas, nombres y estados. Esto requiere aprobación separada para
-   usar las credenciales; preparar el workflow no autoriza ejecutarlo.
-2. Localizar el envío por nombre y fecha, no asumir que el más reciente es Quorb.
-   Ejecutar de nuevo con su UUID en `submission_id` para consultar `info` y, si
-   terminó (`Accepted`, `Invalid` o `Rejected`), su `log`.
-3. Si sigue `In Progress`, conservar el ID y consultar más tarde, sin reenviar.
-   Si es rechazado, revisar el log antes de cambiar firma o credenciales.
+1. Ejecuta **Actions → macOS notarization diagnostics** en `main`, dejando
+   `submission_id` vacío para listar hasta 20 envíos recientes con sus IDs,
+   fechas, nombres y estados. Requiere aprobación separada para usar las
+   credenciales; preparar el workflow no autoriza ejecutarlo.
+2. Localiza el envío por UUID. Si falta el recibo, usa nombre y fecha solo para
+   buscar un candidato. Ejecuta de nuevo con ese UUID en `submission_id` para
+   consultar `info` y, si terminó (`Accepted`, `Invalid` o `Rejected`), su `log`.
+3. Si sigue `In Progress`, conserva el ID y consulta más tarde, sin reenviar.
+   Si Apple lo acepta, comprueba el UUID y el SHA-256 del log contra el DMG
+   retenido antes de reanudar. Si lo rechaza, revisa el log antes de cambiar
+   firma o credenciales.
 
 Cada consulta tiene un límite de 120 segundos; el job, 10 minutos. La clave `.p8`
 temporal se crea con permisos `0600` y se elimina al salir y en un step de limpieza
 `always()`. No se imprimen credenciales ni stderr crudo de la herramienta. Los
 resultados de Apple quedan en el log del job (visibilidad del repositorio): no
-pegar allí ni en los inputs claves o valores secretos. Un resultado `Accepted`
-solo describe ese envío: no publica el DMG ni reemplaza las verificaciones del
-workflow de release ni Gatekeeper en un Mac real. El diagnóstico enlazado arriba
-sí consultó Apple y confirmó `Accepted` con UUID/hash; la publicación la completó
-el resume, no diagnostics. Los tests locales requieren Python 3 además de Node
-y simulan `notarytool`, sin usar secretos reales ni acceder a la red.
+pegues allí ni en los inputs claves o valores secretos. Un resultado `Accepted`
+solo describe ese envío: no adjunta el DMG ni reemplaza las verificaciones de
+resume ni Gatekeeper en un Mac real. El diagnóstico de v0.8.0 confirmado arriba
+obtuvo `Accepted` con UUID/hash; el resume de aquel run adjuntó el DMG. Los tests
+locales requieren Python 3 además de Node y simulan `notarytool`, sin usar
+secretos reales ni acceder a la red.
 
 ## Ejecución prevista de CI macOS (sin cambios)
 

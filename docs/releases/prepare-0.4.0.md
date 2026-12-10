@@ -1,5 +1,11 @@
 # Prepare Quorb 0.4.0 without publishing
 
+> **Historical preparation record.** The instructions below describe the
+> workflow at the time. For a new release, follow [the current maintainer procedure](../../CONTRIBUTING.md#releasing-maintainers):
+> run **Release** on `main`, run **macOS notarization resume** with `publish`
+> after Apple accepts, then have the owner review and publish the draft only
+> after the DMG and its checksum are attached.
+
 ## Status: `local-prepared`
 
 This document records the preparation snapshot. Remote delivery and the final

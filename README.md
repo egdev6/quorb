@@ -205,7 +205,7 @@ Windows Authenticode signing and winget distribution, click-through mode and NaN
 The native Linux port was delivered through issues #105–#108 of the ODD project `quorb-linux-local-v1`. Since v0.9.1 the `.deb` and `.AppImage` are published in each release; for local development:
 
 - Requirements: Node 22+, Rust, and the usual Linux system libraries of Tauri (`libwebkit2gtk-4.1-dev`, `libdbus-1-dev`, `pkg-config`, `build-essential`, `curl`, `wget`, `file`, `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`). Run from source with `npm install` + `npm run hooks:install` + `npm run app:dev`.
-- Local installable bundles are decided: `.deb` for Debian/Ubuntu and `.AppImage` for Arch and the rest (see [`docs/build-linux.md`](./docs/build-linux.md)). They are built and verified by the manual Linux workflow (`.github/workflows/linux-ci.yml`, `with_bundle: bundle`) or locally with `npm run app:build` + the `.testcontainer/verify-*.sh` scripts. CI artifacts stay private to each run; public installers are attached to each release by `.github/workflows/linux-release.yml` (see [docs/release-linux.md](./docs/release-linux.md)).
+- Local installable bundles are decided: `.deb` for Debian/Ubuntu and `.AppImage` for Arch and the rest (see [`docs/build-linux.md`](./docs/build-linux.md)). They are built and verified by the manual Linux workflow (`.github/workflows/linux-ci.yml`, `with_bundle: bundle`) or locally with `npm run app:build` + the `.testcontainer/verify-*.sh` scripts. CI artifacts stay private to each run; the **Release** workflow builds and attaches the public Linux installers to the shared draft (see [docs/release-linux.md](./docs/release-linux.md)).
 - Session and behaviour limits depend on the desktop session, and Settings shows them per surface in the «Sesión de escritorio» block:
   - X11: complete behaviour of always-on-top, tray icon, global shortcuts and transparency (the last only with a compositing WM).
   - GNOME on Wayland: AppIndicator extension needed to see the tray icon; always-on-top and click-through are limited by Mutter; global shortcuts are not global here (the X11 registration only responds while an X11 window has the keyboard focus).
@@ -219,9 +219,9 @@ The native Linux port was delivered through issues #105–#108 of the ODD projec
 
 Issues and PRs are welcome, especially provider integrations. A provider lives in `src-tauri/src/providers/<name>.rs`; wire its configuration and frontend settings as well.
 
-The existing technical documentation is preserved in the [original English guide](./docs/original-readme.en.md) and [original Spanish guide](./docs/original-readme.es.md). These are historical copies: relative links and release instructions may need updating before reuse.
+The existing technical documentation is preserved in the [original English guide](./docs/original-readme.en.md) and [original Spanish guide](./docs/original-readme.es.md). These are historical copies, not the current release guide.
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for the local setup, the provider integration steps and the maintainer release flow.
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for local setup and provider integration. For maintainers, [the release procedure](./CONTRIBUTING.md#releasing-maintainers) starts with **Release** on `main` and then **macOS notarization resume** with `publish` after Apple accepts. The owner reviews and publishes the draft only after the DMG and its checksum are attached.
 
 ## Resources
 

@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { preflightRelease, validateReleaseInputs } from './macos-release-preflight.mjs';
+import { validateReleaseInputs } from './macos-release-preflight.mjs';
+import { confirmPinnedDraft, preflightDraft } from './macos-release-resume.mjs';
 import { repository, positiveId, hex, hash, MAX_DMG } from './macos-notary-checkpoint.mjs';
 import { githubClient, validateArtifact, downloadZip, extractZip } from './macos-notary-artifact.mjs';
 
@@ -51,13 +52,12 @@ export async function loadFinalArtifact({ env = process.env, io = fs, fetch = gl
 
 const publicationError = (message) => Object.assign(new Error(message), { safePublish: true });
 
-export async function publishFinal({ env = process.env, fetch = globalThis.fetch, load = loadFinalArtifact, preflight = preflightRelease } = {}) {
+export async function publishFinal({ env = process.env, fetch = globalThis.fetch, load = loadFinalArtifact, preflight = preflightDraft } = {}) {
   if (!positiveId(env.RELEASE_ID)) throw new Error('Invalid release identity');
   const { dmgName, files } = await load({ env, fetch });
   // Revalidate the existing release ID, source/tag and both empty asset names
   // immediately before publication. POST never uses clobber or overwrite.
-  const release = await preflight({ env, fetch });
-  if (String(release.releaseId) !== env.RELEASE_ID) throw new Error('Release identity changed');
+  await confirmPinnedDraft({ env, fetch, preflight });
   const headers = { Authorization: `Bearer ${env.GH_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
   const upload = async (name, type) => {
     const response = await fetch(`https://uploads.github.com/repos/${repository}/releases/${env.RELEASE_ID}/assets?name=${name}`, {
