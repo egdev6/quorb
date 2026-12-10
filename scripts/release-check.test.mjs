@@ -191,12 +191,24 @@ function draftFixture({ platform = 'windows', files = platform === 'windows' ? w
   const archive = zipFiles(files);
   env.RELEASE_ARTIFACT_DIGEST = sha256(archive);
   const run = {
-    id: 321, run_attempt: 1, head_sha: env.GITHUB_SHA, head_branch: 'main', event: 'workflow_dispatch', path: '.github/workflows/release.yml',
-    repository: { id: 88, full_name: repo }, head_repository: { id: 88, full_name: repo }, run_started_at: start,
+    id: 321,
+    run_attempt: 1,
+    head_sha: env.GITHUB_SHA,
+    head_branch: 'main',
+    event: 'workflow_dispatch',
+    path: '.github/workflows/release.yml',
+    repository: { id: 88, full_name: repo },
+    head_repository: { id: 88, full_name: repo },
+    run_started_at: start,
   };
   const artifact = {
-    id: 999, name: `${platform}-release-321-1`, digest: `sha256:${sha256(archive)}`, size_in_bytes: archive.length, expired: false,
-    expires_at: '2099-01-01T00:00:00.000Z', created_at: start,
+    id: 999,
+    name: `${platform}-release-321-1`,
+    digest: `sha256:${sha256(archive)}`,
+    size_in_bytes: archive.length,
+    expired: false,
+    expires_at: '2099-01-01T00:00:00.000Z',
+    created_at: start,
     workflow_run: { id: 321, repository_id: 88, head_repository_id: 88, head_sha: run.head_sha, head_branch: 'main' },
   };
   const releases = [...existing];
@@ -231,14 +243,21 @@ function draftFixture({ platform = 'windows', files = platform === 'windows' ? w
     if (url === `${api}/actions/runs/321/artifacts?per_page=100&page=1`) return Response.json({ artifacts: [artifact] });
     if (url === `${api}/actions/artifacts/999/zip`) return new Response(state.archive);
     if (url === `${api}/releases?per_page=100&page=1`) return Response.json(releases);
-    if (url === `${api}/git/ref/tags/v${version}`) return state.hasTag ? Response.json({ object: { type: 'commit', sha: SHA } }) : new Response(null, { status: 404 });
+    if (url === `${api}/git/ref/tags/v${version}`)
+      return state.hasTag ? Response.json({ object: { type: 'commit', sha: SHA } }) : new Response(null, { status: 404 });
     if (url === `${api}/releases/42/assets?per_page=100&page=1`) return Response.json([...stored.values()].map(({ asset }) => asset));
     assert.fail(`Unexpected release URL: ${url}`);
   };
-  const command = (selected = platform) => draft.runDraftCommand({
-    platform: selected, env, fetch, git: fakeGit(manifest(version)),
-    output: (message) => stdout.push(message), error: (message) => stderr.push(message), outputReleaseId: (id) => ids.push(id),
-  });
+  const command = (selected = platform) =>
+    draft.runDraftCommand({
+      platform: selected,
+      env,
+      fetch,
+      git: fakeGit(manifest(version)),
+      output: (message) => stdout.push(message),
+      error: (message) => stderr.push(message),
+      outputReleaseId: (id) => ids.push(id),
+    });
   return { env, run, artifact, releases, stored, calls, stdout, stderr, ids, state, command };
 }
 
@@ -252,7 +271,8 @@ function expectFailure(f, message, { posts = 0, assets = [] } = {}) {
 
 test('draft CLI rejects invalid input with exit 1 and no stdout', () => {
   const result = spawnSync(process.execPath, [fileURLToPath(new URL('./release-draft.mjs', import.meta.url)), 'windows'], {
-    env: { GITHUB_REF: 'refs/heads/main', RELEASE_VERSION: 'malformed' }, encoding: 'utf8',
+    env: { GITHUB_REF: 'refs/heads/main', RELEASE_VERSION: 'malformed' },
+    encoding: 'utf8',
   });
   assert.ifError(result.error);
   assert.equal(result.status, 1);
@@ -269,14 +289,16 @@ test('creates exactly one tagless draft for the validated SHA and a Windows-only
   assert.deepEqual(f.releases, [{ ...release, name: 'Quorb v0.1.1', body: notes }]);
   assert.deepEqual([...f.stored.keys()], [...Object.keys(windows), 'latest.json']);
   assert.deepEqual(JSON.parse(f.stored.get('latest.json').bytes), {
-    version, notes,
+    version,
+    notes,
     platforms: { 'windows-x86_64': updater(msi), 'windows-x86_64-nsis': updater(exe), 'windows-x86_64-msi': updater(msi) },
   });
   for (const [name, bytes] of Object.entries(windows)) assert.equal(f.stored.get(name).bytes.toString(), bytes);
   assert.equal(f.state.posts, 6);
-  assert.deepEqual(f.calls.filter(([, request]) => request.method === 'POST').map(([url]) => url), [
-    `${api}/releases`, ...[...f.stored.keys()].map((name) => `${uploads}?name=${encodeURIComponent(name)}`),
-  ]);
+  assert.deepEqual(
+    f.calls.filter(([, request]) => request.method === 'POST').map(([url]) => url),
+    [`${api}/releases`, ...[...f.stored.keys()].map((name) => `${uploads}?name=${encodeURIComponent(name)}`)],
+  );
   assert.equal(await f.command(), 0, 'rerunning reuses the same draft and skips byte-identical assets');
   assert.equal(f.state.posts, 6);
   assert.equal(f.releases.length, 1);
@@ -301,10 +323,30 @@ test('does not create or mutate a release when a tag, published release, wrong t
 
 test('unauthenticated artifact ID, digest, attempt or ZIP contents cannot reach any draft write', async () => {
   for (const [change, message] of [
-    [(f) => { f.artifact.id++; }, 'Release artifact ID or digest mismatch'],
-    [(f) => { f.artifact.digest = `sha256:${'c'.repeat(64)}`; }, 'Release artifact ID or digest mismatch'],
-    [(f) => { f.run.run_attempt++; }, 'Untrusted release artifact run'],
-    [(f) => { f.state.archive = Buffer.alloc(f.state.archive.length); }, 'Draft assembly failed; inspect the run and existing release assets'],
+    [
+      (f) => {
+        f.artifact.id++;
+      },
+      'Release artifact ID or digest mismatch',
+    ],
+    [
+      (f) => {
+        f.artifact.digest = `sha256:${'c'.repeat(64)}`;
+      },
+      'Release artifact ID or digest mismatch',
+    ],
+    [
+      (f) => {
+        f.run.run_attempt++;
+      },
+      'Untrusted release artifact run',
+    ],
+    [
+      (f) => {
+        f.state.archive = Buffer.alloc(f.state.archive.length);
+      },
+      'Draft assembly failed; inspect the run and existing release assets',
+    ],
   ]) {
     const f = draftFixture();
     change(f);

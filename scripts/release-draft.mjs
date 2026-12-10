@@ -120,16 +120,24 @@ class DraftError extends Error {}
 
 function requireDraft(release, tagName, sourceSha) {
   if (
-    !Number.isSafeInteger(release?.id) || release.id <= 0 || release.draft !== true || release.prerelease !== false ||
-    release.tag_name !== tagName || release.target_commitish !== sourceSha
-  ) throw new DraftError('Release is not the selected draft for this source');
+    !Number.isSafeInteger(release?.id) ||
+    release.id <= 0 ||
+    release.draft !== true ||
+    release.prerelease !== false ||
+    release.tag_name !== tagName ||
+    release.target_commitish !== sourceSha
+  )
+    throw new DraftError('Release is not the selected draft for this source');
 }
 
 async function postJson(url, { fetch, token, body, contentType, timeout }) {
   const signal = AbortSignal.timeout(timeout);
   const response = await fetch(url, {
-    method: 'POST', redirect: 'error', signal,
-    headers: { ...headers(token), 'Content-Type': contentType }, body,
+    method: 'POST',
+    redirect: 'error',
+    signal,
+    headers: { ...headers(token), 'Content-Type': contentType },
+    body,
   });
   return readJson(response, signal, 201);
 }
@@ -144,7 +152,10 @@ async function findOrCreateDraft({ api, token, fetch, version, sourceSha, notes,
     if (platform !== 'windows' || error.message !== `Release ${tagName} must already exist`) throw error;
     if (await api.hasTag(tagName)) throw new DraftError(`Release tag ${tagName} already exists`);
     release = await postJson(`${apiRoot}/releases`, {
-      fetch, token, contentType: 'application/json', timeout: 30_000,
+      fetch,
+      token,
+      contentType: 'application/json',
+      timeout: 30_000,
       body: JSON.stringify({ tag_name: tagName, target_commitish: sourceSha, name: `Quorb v${version}`, body: notes, draft: true, prerelease: false }),
     });
     requireDraft(release, tagName, sourceSha);
@@ -164,12 +175,19 @@ async function loadArtifact({ env, fetch, platform, limits, githubClient, valida
   // reuse a successful build's outputs when only failed jobs are rerun.
   const run = await api.json(`/actions/runs/${runId}/attempts/${attempt}`);
   if (
-    run?.id !== Number(runId) || run.run_attempt !== Number(attempt) || run.head_sha !== env.GITHUB_SHA ||
-    run.head_branch !== 'main' || run.event !== 'workflow_dispatch' || run.path !== releaseWorkflowPath ||
-    run.repository?.id !== Number(env.GITHUB_REPOSITORY_ID) || run.head_repository?.id !== Number(env.GITHUB_REPOSITORY_ID) ||
-    run.repository?.full_name !== releaseRepository || run.head_repository?.full_name !== releaseRepository ||
+    run?.id !== Number(runId) ||
+    run.run_attempt !== Number(attempt) ||
+    run.head_sha !== env.GITHUB_SHA ||
+    run.head_branch !== 'main' ||
+    run.event !== 'workflow_dispatch' ||
+    run.path !== releaseWorkflowPath ||
+    run.repository?.id !== Number(env.GITHUB_REPOSITORY_ID) ||
+    run.head_repository?.id !== Number(env.GITHUB_REPOSITORY_ID) ||
+    run.repository?.full_name !== releaseRepository ||
+    run.head_repository?.full_name !== releaseRepository ||
     !Number.isFinite(Date.parse(run.run_started_at))
-  ) throw new DraftError('Untrusted release artifact run');
+  )
+    throw new DraftError('Untrusted release artifact run');
   const name = `${platform}-release-${runId}-${attempt}`;
   const found = (await api.artifacts(runId)).filter((artifact) => artifact.name === name);
   if (found.length !== 1 || String(found[0].id) !== env.RELEASE_ARTIFACT_ID || found[0].digest !== `sha256:${env.RELEASE_ARTIFACT_DIGEST}`) {
@@ -191,9 +209,17 @@ function windowsManifest({ files, version, notes, exe, msi }) {
   const wix = installer(msi);
   // Keep the generic Windows fallback and explicit package-type slots; never
   // enroll Linux or macOS in the updater. No timestamp means stable reruns.
-  return Buffer.from(`${JSON.stringify({
-    version, notes, platforms: { 'windows-x86_64': wix, 'windows-x86_64-nsis': nsis, 'windows-x86_64-msi': wix },
-  }, null, 2)}\n`);
+  return Buffer.from(
+    `${JSON.stringify(
+      {
+        version,
+        notes,
+        platforms: { 'windows-x86_64': wix, 'windows-x86_64-nsis': nsis, 'windows-x86_64-msi': wix },
+      },
+      null,
+      2,
+    )}\n`,
+  );
 }
 
 async function uploadMissing({ api, fetch, token, releaseId, files, hash }) {
@@ -212,7 +238,11 @@ async function uploadMissing({ api, fetch, token, releaseId, files, hash }) {
     try {
       const type = name.endsWith('.json') ? 'application/json' : /\.(sha256|sig)$/.test(name) ? 'text/plain' : 'application/octet-stream';
       const asset = await postJson(`https://uploads.github.com/repos/${releaseRepository}/releases/${releaseId}/assets?name=${encodeURIComponent(name)}`, {
-        fetch, token, body: bytes, contentType: type, timeout: 120_000,
+        fetch,
+        token,
+        body: bytes,
+        contentType: type,
+        timeout: 120_000,
       });
       if (!Number.isSafeInteger(asset?.id) || asset.id <= 0) throw new Error();
     } catch {
@@ -226,17 +256,26 @@ async function assembleDraft({ platform, env, fetch, git }) {
   // Load these tools lazily: their preflight code also depends on the existing
   // read-only release client above.
   const [{ validateReleaseInputs }, { linuxAssetNames }, { positiveId, hex, hash, MAX_DMG }, artifactTools] = await Promise.all([
-    import('./macos-release-preflight.mjs'), import('./linux-release-preflight.mjs'), import('./macos-notary-checkpoint.mjs'), import('./macos-notary-artifact.mjs'),
+    import('./macos-release-preflight.mjs'),
+    import('./linux-release-preflight.mjs'),
+    import('./macos-notary-checkpoint.mjs'),
+    import('./macos-notary-artifact.mjs'),
   ]);
   try {
     validateReleaseInputs({ ref: env.GITHUB_REF, version, sourceSha });
     if (
-      !['windows', 'linux'].includes(platform) || env.GITHUB_REPOSITORY !== releaseRepository || !validSha(env.GITHUB_SHA) ||
-      typeof token !== 'string' || !token.trim() || /[\r\n]/.test(token) ||
+      !['windows', 'linux'].includes(platform) ||
+      env.GITHUB_REPOSITORY !== releaseRepository ||
+      !validSha(env.GITHUB_SHA) ||
+      typeof token !== 'string' ||
+      !token.trim() ||
+      /[\r\n]/.test(token) ||
       ![env.GITHUB_REPOSITORY_ID, env.GITHUB_RUN_ID, env.GITHUB_RUN_ATTEMPT, env.RELEASE_ARTIFACT_ID, env.RELEASE_ARTIFACT_ATTEMPT].every(positiveId) ||
-      Number(env.RELEASE_ARTIFACT_ATTEMPT) > Number(env.GITHUB_RUN_ATTEMPT) || !hex(env.RELEASE_ARTIFACT_DIGEST, 64) ||
+      Number(env.RELEASE_ARTIFACT_ATTEMPT) > Number(env.GITHUB_RUN_ATTEMPT) ||
+      !hex(env.RELEASE_ARTIFACT_DIGEST, 64) ||
       (platform === 'linux' && (!positiveId(pinnedId) || !hex(env.DEB_SHA256, 64) || !hex(env.APPIMAGE_SHA256, 64)))
-    ) throw new Error();
+    )
+      throw new Error();
   } catch {
     throw new DraftError('Invalid draft publication context');
   }
@@ -253,7 +292,10 @@ async function assembleDraft({ platform, env, fetch, git }) {
     if (!files.get(exe).length || !files.get(msi).length) throw new DraftError('Empty Windows installer');
     files.set('latest.json', windowsManifest({ files, version, notes, exe, msi }));
   } else {
-    for (const [name, expected] of [[names[0], env.DEB_SHA256], [names[2], env.APPIMAGE_SHA256]]) {
+    for (const [name, expected] of [
+      [names[0], env.DEB_SHA256],
+      [names[2], env.APPIMAGE_SHA256],
+    ]) {
       const bytes = files.get(name);
       if (!bytes.length || hash(bytes) !== expected || !files.get(`${name}.sha256`).equals(Buffer.from(`${expected}  ${name}\n`))) {
         throw new DraftError(`Linux bundle checksum mismatch: ${name}`);
@@ -267,8 +309,15 @@ async function assembleDraft({ platform, env, fetch, git }) {
 }
 
 export async function runDraftCommand({
-  platform, env = process.env, fetch = globalThis.fetch, git = createGit(), output = console.log, error = console.error,
-  outputReleaseId = (id) => { if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `release_id=${id}\n`); },
+  platform,
+  env = process.env,
+  fetch = globalThis.fetch,
+  git = createGit(),
+  output = console.log,
+  error = console.error,
+  outputReleaseId = (id) => {
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `release_id=${id}\n`);
+  },
 } = {}) {
   try {
     const releaseId = await assembleDraft({ platform, env, fetch, git });
@@ -283,5 +332,7 @@ export async function runDraftCommand({
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // Let this module finish evaluating before loading the artifact tools.
-  void runDraftCommand({ platform: process.argv[2] }).then((status) => { process.exitCode = status; });
+  void runDraftCommand({ platform: process.argv[2] }).then((status) => {
+    process.exitCode = status;
+  });
 }

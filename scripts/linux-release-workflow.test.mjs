@@ -30,9 +30,10 @@ test('manual dispatch accepts only the required version and source SHA', () => {
 test('one trusted main preflight fans out to three read-only builders and only the draft job can write contents', () => {
   const text = workflow();
   assert.match(text, /\npermissions:\n  contents: read\n/);
-  assert.deepEqual([...text.split('\njobs:\n')[1].matchAll(/^  ([\w-]+):$/gm)].map((m) => m[1]), [
-    'preflight', 'build-windows', 'build-macos', 'build-linux', 'draft',
-  ]);
+  assert.deepEqual(
+    [...text.split('\njobs:\n')[1].matchAll(/^  ([\w-]+):$/gm)].map((m) => m[1]),
+    ['preflight', 'build-windows', 'build-macos', 'build-linux', 'draft'],
+  );
   const preflight = job(text, 'preflight');
   const draft = job(text, 'draft');
   assert.match(preflight, /if: github\.ref == 'refs\/heads\/main'/);
@@ -100,7 +101,10 @@ test('validated Linux source is built and clean-container verified before same-r
   assert.match(build, /overwrite: false/);
   assert.match(build, /linux-release-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/);
   assert.match(draft, /id: windows[\s\S]+run: node scripts\/release-draft\.mjs windows/);
-  assert.match(draft, /if: needs\.build-linux\.result == 'success'\n[\s\S]+RELEASE_ID: \$\{\{ steps\.windows\.outputs\.release_id \}\}[\s\S]+run: node scripts\/release-draft\.mjs linux/);
+  assert.match(
+    draft,
+    /if: needs\.build-linux\.result == 'success'\n[\s\S]+RELEASE_ID: \$\{\{ steps\.windows\.outputs\.release_id \}\}[\s\S]+run: node scripts\/release-draft\.mjs linux/,
+  );
   assert.match(draft, /needs\.build-macos\.result/);
   assert.match(draft, /needs\.build-linux\.result/);
   for (const platform of ['windows', 'linux']) {

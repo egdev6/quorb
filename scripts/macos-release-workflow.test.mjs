@@ -33,7 +33,10 @@ test('unified release retains the prepare/submit gates and is exact, byte-mirror
   const active = read('.github/workflows/release.yml');
   const text = normalize(active.toString()).split('\n  build-macos:\n')[1]?.split('\n  build-linux:\n')[0];
   assert.ok(text, 'Missing macOS producer in Release');
-  assert.match(text, /needs: preflight\n\s+if: github\.ref == 'refs\/heads\/main' && github\.run_attempt == '1'\n\s+environment: macos-signing\n\s+runs-on: macos-15/);
+  assert.match(
+    text,
+    /needs: preflight\n\s+if: github\.ref == 'refs\/heads\/main' && github\.run_attempt == '1'\n\s+environment: macos-signing\n\s+runs-on: macos-15/,
+  );
   assert.match(text, /ref: \$\{\{ github\.sha \}\}\n\s+fetch-depth: 0\n\s+persist-credentials: false/);
   assert.match(text, /ref: \$\{\{ needs\.preflight\.outputs\.source_sha \}\}\n\s+path: source\n\s+persist-credentials: false/);
   assert.doesNotMatch(text, /contents: write|RELEASE_ID:|--wait|stapler staple|gh release|latest\.json|continue-on-error/);
