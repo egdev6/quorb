@@ -8,7 +8,7 @@ const secret = 'SYNTHETIC_TOKEN_MARKER';
 const version = '0.9.0';
 const names = [`Quorb_${version}_amd64.deb`, `Quorb_${version}_amd64.deb.sha256`, `Quorb_${version}_amd64.AppImage`, `Quorb_${version}_amd64.AppImage.sha256`];
 
-function fixture() {
+function fixture({ draft = false, tagged = true } = {}) {
   const calls = [];
   const env = { GITHUB_REF: 'refs/heads/main', GITHUB_REPOSITORY: 'egdev6/quorb', RELEASE_VERSION: version, RELEASE_SOURCE_SHA: sha, GH_TOKEN: secret };
   const files = {
@@ -18,10 +18,10 @@ function fixture() {
     'src-tauri/Cargo.lock': `[[package]]\nname = "quorb"\nversion = "${version}"\n`,
     'src-tauri/tauri.conf.json': JSON.stringify({ productName: 'Quorb', version: '../package.json' }),
   };
-  const release = { id: 42, tag_name: `v${version}`, draft: false, target_commitish: 'main' };
+  const release = { id: 42, tag_name: `v${version}`, draft, target_commitish: draft ? sha : 'main' };
   const routes = {
     '/releases?per_page=100&page=1': [release],
-    [`/git/ref/tags/v${version}`]: { object: { type: 'commit', sha } },
+    [`/git/ref/tags/v${version}`]: tagged ? { object: { type: 'commit', sha } } : new Response(null, { status: 404 }),
     '/releases/42/assets?per_page=100&page=1': [],
   };
   const options = {
@@ -120,25 +120,51 @@ test('rejects non-ancestor and every mismatching or missing version source befor
   }
 });
 
-test('requires one existing release and its actual matching tag, including drafts', async () => {
+test('requires one existing release for the requested version', async () => {
   const missing = fixture();
   missing.routes['/releases?per_page=100&page=1'] = [];
   await rejects(missing, `Release v${version} must already exist`);
   const duplicate = fixture();
   duplicate.routes['/releases?per_page=100&page=1'] = [duplicate.release, duplicate.release];
   await rejects(duplicate, 'Unable to verify release metadata');
-  for (const draft of [true, false]) {
-    const f = fixture();
-    f.release.draft = draft;
-    f.routes[`/git/ref/tags/v${version}`] = new Response('', { status: 404 });
+});
+
+test('finds an untagged draft by version when it targets the exact source SHA', async () => {
+  const f = fixture({ draft: true, tagged: false });
+  assert.deepEqual(await f.run(), { sourceSha: sha, version, releaseId: 42 });
+  assert.deepEqual(
+    f.calls.filter(([kind]) => kind === 'fetch').map(([, url, options]) => [options.method, new URL(url).pathname]),
+    [
+      ['GET', '/repos/egdev6/quorb/releases'],
+      ['GET', `/repos/egdev6/quorb/git/ref/tags/v${version}`],
+      ['GET', '/repos/egdev6/quorb/releases/42/assets'],
+    ],
+  );
+});
+
+test('requires a real matching tag for published releases and validates a draft tag if present', async () => {
+  await rejects(fixture({ tagged: false }), 'Release tag must point at source_sha');
+  assert.deepEqual(await fixture({ draft: true }).run(), { sourceSha: sha, version, releaseId: 42 });
+  for (const draft of [false, true]) {
+    const f = fixture({ draft });
+    f.routes[`/git/ref/tags/v${version}`].object.sha = other;
     await rejects(f, 'Release tag must point at source_sha');
   }
-  const mismatch = fixture();
-  mismatch.routes[`/git/ref/tags/v${version}`].object.sha = other;
-  await rejects(mismatch, 'Release tag must point at source_sha');
-  const draft = fixture();
-  draft.release.draft = true;
-  assert.equal((await draft.run()).releaseId, 42);
+  for (const response of [Response.json(null), new Response(secret, { status: 403 })]) {
+    const f = fixture({ draft: true });
+    f.routes[`/git/ref/tags/v${version}`] = response;
+    await rejects(f, 'Release tag must point at source_sha');
+  }
+});
+
+test('rejects a draft targeting another commit even when an existing tag points at source_sha', async () => {
+  for (const tagged of [false, true]) {
+    for (const target of [other, 'main', `${sha}\n`]) {
+      const f = fixture({ draft: true, tagged });
+      f.release.target_commitish = target;
+      await rejects(f, 'Release tag must point at source_sha');
+    }
+  }
 });
 
 test('resolves annotated tags and rejects cycles and malformed objects', async () => {
@@ -155,11 +181,13 @@ test('resolves annotated tags and rejects cycles and malformed objects', async (
 });
 
 test('checks all four asset names across pages and leaves unrelated release assets intact', async () => {
-  for (const name of names) {
-    const f = fixture();
-    f.routes['/releases/42/assets?per_page=100&page=1'] = Array.from({ length: 100 }, (_, i) => ({ name: `other-${i}` }));
-    f.routes['/releases/42/assets?per_page=100&page=2'] = [{ name }];
-    await rejects(f, `Release already contains ${name}`);
+  for (const draft of [false, true]) {
+    for (const name of names) {
+      const f = fixture({ draft, tagged: !draft });
+      f.routes['/releases/42/assets?per_page=100&page=1'] = Array.from({ length: 100 }, (_, i) => ({ name: `other-${i}` }));
+      f.routes['/releases/42/assets?per_page=100&page=2'] = [{ name }];
+      await rejects(f, `Release already contains ${name}`);
+    }
   }
   const f = fixture();
   f.routes['/releases?per_page=100&page=1'] = Array.from({ length: 100 }, (_, i) => ({ id: i + 1, tag_name: `other-${i}` }));

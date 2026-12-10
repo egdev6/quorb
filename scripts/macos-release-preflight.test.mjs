@@ -5,13 +5,13 @@ import { preflightRelease } from './macos-release-preflight.mjs';
 const sha = 'a'.repeat(40);
 const other = 'b'.repeat(40);
 const token = 'PRIVATE_FIXTURE_MARKER';
-function fixture() {
+function fixture({ draft = false, tagged = true } = {}) {
   const env = { GITHUB_REPOSITORY: 'egdev6/quorb', GITHUB_REF: 'refs/heads/main', RELEASE_VERSION: '0.8.0', RELEASE_SOURCE_SHA: sha, GH_TOKEN: token };
-  const release = { id: 118, tag_name: 'v0.8.0', draft: false, prerelease: false, target_commitish: sha };
+  const release = { id: 118, tag_name: 'v0.8.0', draft, prerelease: false, target_commitish: sha };
   const calls = [];
   const responses = {
     '/releases?per_page=100&page=1': [release],
-    '/git/ref/tags/v0.8.0': { object: { type: 'commit', sha } },
+    '/git/ref/tags/v0.8.0': tagged ? { object: { type: 'commit', sha } } : new Response(null, { status: 404 }),
     '/releases/118/assets?per_page=100&page=1': [],
   };
   const options = {
@@ -37,6 +37,7 @@ async function rejects(f, message, patch = {}) {
     assert.ok(!String(error).includes(token));
     return true;
   });
+  assert.ok(f.calls.filter(([kind]) => kind === 'fetch').every(([, , options]) => options.method === 'GET'));
 }
 
 test('accepts an ancestor, checks package at that SHA and resolves a lightweight tag', async () => {
@@ -119,16 +120,20 @@ test('S4 rejects a missing release with the exact error (drafts are discovered t
 });
 
 test('S4 rejects tag/source mismatch with the exact error even if target_commitish matches', async () => {
-  const f = fixture();
-  f.responses['/git/ref/tags/v0.8.0'].object.sha = other;
-  await rejects(f, 'Release tag must point at source_sha');
+  for (const draft of [false, true]) {
+    const f = fixture({ draft });
+    f.responses['/git/ref/tags/v0.8.0'].object.sha = other;
+    await rejects(f, 'Release tag must point at source_sha');
+  }
 });
 
 test('S4 rejects the target macOS DMG asset with the exact error, including later pages', async () => {
-  const f = fixture();
-  f.responses['/releases/118/assets?per_page=100&page=1'] = Array.from({ length: 100 }, (_, i) => ({ name: `other-${i}` }));
-  f.responses['/releases/118/assets?per_page=100&page=2'] = [{ name: 'Quorb_0.8.0_aarch64.dmg' }];
-  await rejects(f, 'Release already contains Quorb_0.8.0_aarch64.dmg');
+  for (const draft of [false, true]) {
+    const f = fixture({ draft, tagged: !draft });
+    f.responses['/releases/118/assets?per_page=100&page=1'] = Array.from({ length: 100 }, (_, i) => ({ name: `other-${i}` }));
+    f.responses['/releases/118/assets?per_page=100&page=2'] = [{ name: 'Quorb_0.8.0_aarch64.dmg' }];
+    await rejects(f, 'Release already contains Quorb_0.8.0_aarch64.dmg');
+  }
 });
 
 test('accepts nested annotated tags and ignores stale target_commitish when a real tag exists', async () => {
@@ -140,18 +145,36 @@ test('accepts nested annotated tags and ignores stale target_commitish when a re
   assert.equal((await f.run()).sourceSha, sha);
 });
 
-test('accepts a Windows draft without a tag only with an exact SHA target_commitish', async () => {
-  for (const target of [sha, other, 'main', `${sha}\n`]) {
-    const f = fixture();
-    f.release.draft = true;
-    f.release.target_commitish = target;
-    f.responses['/git/ref/tags/v0.8.0'] = new Response('', { status: 404 });
-    if (target === sha) assert.equal((await f.run()).releaseId, 118);
-    else await rejects(f, 'Release tag must point at source_sha');
+test('finds an untagged draft by version when it targets the exact source SHA', async () => {
+  const f = fixture({ draft: true, tagged: false });
+  assert.deepEqual(await f.run(), { sourceSha: sha, version: '0.8.0', releaseId: 118 });
+  assert.deepEqual(
+    f.calls.filter(([kind]) => kind === 'fetch').map(([, url, options]) => [options.method, new URL(url).pathname]),
+    [
+      ['GET', '/repos/egdev6/quorb/releases'],
+      ['GET', '/repos/egdev6/quorb/git/ref/tags/v0.8.0'],
+      ['GET', '/repos/egdev6/quorb/releases/118/assets'],
+    ],
+  );
+});
+
+test('rejects a draft targeting another commit even when an existing tag points at source_sha', async () => {
+  for (const tagged of [false, true]) {
+    for (const target of [other, 'main', `${sha}\n`]) {
+      const f = fixture({ draft: true, tagged });
+      f.release.target_commitish = target;
+      await rejects(f, 'Release tag must point at source_sha');
+    }
   }
-  const f = fixture();
-  f.responses['/git/ref/tags/v0.8.0'] = new Response('', { status: 404 });
-  await rejects(f, 'Release tag must point at source_sha');
+});
+
+test('requires a published release tag and only treats tag HTTP 404 as absent for a draft', async () => {
+  await rejects(fixture({ tagged: false }), 'Release tag must point at source_sha');
+  for (const response of [Response.json(null), new Response(token, { status: 403 })]) {
+    const f = fixture({ draft: true });
+    f.responses['/git/ref/tags/v0.8.0'] = response;
+    await rejects(f, 'Release tag must point at source_sha');
+  }
 });
 
 test('fails closed on malformed, duplicate or prerelease release records and tag objects', async () => {
