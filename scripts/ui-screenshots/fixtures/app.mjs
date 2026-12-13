@@ -150,8 +150,7 @@ const monitorFor = (scaleFactor) => ({
   scaleFactor,
 });
 
-export function makeFixture(locale, view, version) {
-  const scaleFactor = captureDpr(view);
+export function makeFixture(locale, view, version, scaleFactor = captureDpr(view)) {
   const monitor = monitorFor(scaleFactor);
   const cfg = config(locale, view.label);
   const reports = usageReports(locale);
@@ -220,5 +219,60 @@ export function makeFixture(locale, view, version) {
       usageUrl: 'https://claude.ai/settings/usage',
     },
     overlay: { kind: 'confetti', moment: 'exceeded', mediaPath: null, mediaSize: 'medium', mediaSound: false, accent },
+  };
+}
+
+export function desktopResponses(version, area, dockEdge, scaleFactor) {
+  const { responses } = makeFixture('es', { label: 'widget', viewport: area }, version, scaleFactor);
+  const claude = responses.fetch_usage[0];
+  const demo = (id, name, plan, meters, extra = {}) => ({ ...claude, id, name: `${name} · DEMO`, plan, meters, ...extra });
+  const reports = [
+    demo(
+      'nan',
+      'NaN Builders',
+      'plan.premium',
+      [
+        { ...meter('allocation', 'Asignación del periodo', 42, 720 * HOUR, 216 * HOUR), used: 2100, limit: 5000, unit: 'credits' },
+        { ...meter('balance', 'Saldo de packs', null, null, 600 * HOUR), used: 725, unit: 'credits' },
+      ],
+      {
+        breakdown: [
+          { label: 'Modelo Ejemplo A', amount: 1250, unit: 'credits' },
+          { label: 'Modelo Ejemplo B', amount: 850, unit: 'credits' },
+        ],
+      },
+    ),
+    demo('opencode_go', 'OpenCode Go', 'Go Plus', [
+      meter('five_hour', 'Sesión 5 h', 36, 5 * HOUR, 2 * HOUR),
+      meter('weekly', 'Semanal', 58, 168 * HOUR, 72 * HOUR),
+      meter('billing_cycle', 'Ciclo de facturación', 24, 720 * HOUR, 360 * HOUR),
+    ]),
+    demo('antigravity', 'Antigravity', 'Ejemplo', [
+      meter('model_a', 'Ejemplo A', 31, 5 * HOUR, 3 * HOUR),
+      meter('model_b', 'Ejemplo B', 64, 168 * HOUR, 80 * HOUR),
+    ]),
+    demo(claude.id, claude.name, claude.plan, claude.meters),
+  ];
+  const size = { width: area.width * scaleFactor, height: area.height * scaleFactor };
+  const monitor = { ...monitorFor(scaleFactor), size, workArea: { position, size } };
+  return {
+    ...responses,
+    get_config: {
+      ...responses.get_config,
+      dockEdge,
+      orbSize: 60,
+      providerOrder: reports.map(({ id }) => id),
+      nan: { ...responses.get_config.nan, enabled: true },
+      opencodeGo: { enabled: true },
+      antigravity: { enabled: true },
+      codex: { ...responses.get_config.codex, enabled: false },
+      openrouter: { enabled: false },
+    },
+    fetch_usage: reports,
+    get_history: reports.flatMap((report) => history({ ...report, meters: report.meters.filter(({ percent }) => percent !== null) })),
+    cancel_widget_placement: null,
+    'plugin:window|available_monitors': [monitor],
+    'plugin:window|current_monitor': monitor,
+    'plugin:window|primary_monitor': monitor,
   };
 }

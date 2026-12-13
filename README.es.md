@@ -100,6 +100,7 @@ Para compilar un instalador local, ejecutad `npm run app:build`. Los archivos se
 | `npm test` | Tests de Vitest y tests Node de los scripts |
 | `cd src-tauri; cargo test` | Tests de Rust |
 | `npm run check` | Lint y comprobación de formato con Biome (CI ejecuta `npx biome ci`) |
+| `npm run ui:screenshots` | Capturar la matriz de vistas en ambos idiomas; ver los [escenarios de captura](./docs/capture-scenarios.md) |
 | `npm run check:fix` | Aplicar los arreglos seguros y el formato de Biome |
 | `npm run hooks:install` | Instalar el hook `pre-push` de Lefthook (una vez por clon) |
 | `npm run bump x.y.z` | Actualizar la versión |

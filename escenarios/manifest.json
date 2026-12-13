@@ -1,0 +1,112 @@
+{
+  "app": "quorb",
+  "nombre": "Quorb",
+  "version": "0.10.0",
+  "instalar": ["npm", "ci", "--ignore-scripts"],
+  "construir": ["npm", "run", "build"],
+  "escenarios": "../scripts/ui-screenshots/scenarios.mjs",
+  "arrancar": "arrancar",
+  "secciones": [
+    "main",
+    "detail",
+    "overlay",
+    "locale",
+    "settings-providers",
+    "settings-look",
+    "settings-alerts",
+    "settings-shortcuts",
+    "settings-updates",
+    "widget-in-context",
+    "detail-fitted",
+    "settings-menu"
+  ],
+  "condiciones": [
+    "Frontend de producción de Quorb servido en loopback y capturado con Chromium.",
+    "Puente Tauri simulado, reloj fijo, aleatoriedad reproducible y tráfico externo del navegador bloqueado.",
+    "Las vistas del arnés se capturan en español e inglés. Las tomas de escritorio simulado y del menú de Ajustes usan español."
+  ],
+  "no_cubierto": [
+    "Cuentas, credenciales, historiales, persistencia y acceso real a proveedores.",
+    "Backend Rust, instalador, bandeja, notificaciones, WebView2 y gestor de ventanas reales."
+  ],
+  "pantallas": {
+    "widget.tira": {
+      "descripcion": "Tira horizontal con tres proveedores ficticios y los controles de Quorb.",
+      "uso": "Mostrar de un vistazo la capacidad disponible y el acceso a Ajustes.",
+      "condiciones": ["Tira abierta en una ventana de 256 × 72 px CSS."],
+      "no_cubierto": ["Arrastre y ajuste al borde del escritorio."]
+    },
+    "detalle.historial": {
+      "descripcion": "Detalle de Claude con el historial de consumo desplegado.",
+      "uso": "Mostrar porcentajes de uso, reinicios e historial de un proveedor.",
+      "condiciones": ["Cuotas y puntos del gráfico sintéticos; ventana de 330 × 260 px CSS."],
+      "no_cubierto": ["Historial persistente o consulta al proveedor."]
+    },
+    "overlay.confeti": {
+      "descripcion": "Fotograma del efecto de confeti de Quorb sobre fondo transparente.",
+      "uso": "Mostrar la alerta visual al superar un umbral.",
+      "condiciones": ["Monitor de 1920 × 1080 px CSS; el canvas avanza un número fijo de fotogramas."],
+      "no_cubierto": ["Reproducción del efecto, sonido y notificaciones del sistema."]
+    },
+    "inicio.idioma": {
+      "descripcion": "Selector de primer inicio con los botones Español e English.",
+      "uso": "Mostrar la elección inicial del idioma sin seleccionar una opción.",
+      "condiciones": ["Ventana de 420 × 240 px CSS con el primer inicio simulado."],
+      "no_cubierto": ["Instalación, selección persistente y transición entre ventanas."]
+    },
+    "ajustes.proveedores": {
+      "descripcion": "Controles de frecuencia y sesión, tarjetas de suscripciones y tarjetas de API.",
+      "uso": "Mostrar los campos alineados y la lista de proveedores antes y después de desplazarla.",
+      "condiciones": ["Ajustes a escala real en 1040 × 920 px CSS; se simula Windows para mostrar el selector de sesión."],
+      "no_cubierto": ["Inicio de sesión, WSL y conexión real a proveedores."]
+    },
+    "ajustes.apariencia": {
+      "descripcion": "Vista previa del orbe, apariencia de la tira y selección de idioma.",
+      "uso": "Mostrar los controles de apariencia y su distribución, también con el menú plegado.",
+      "condiciones": ["Ajustes a escala real en 1040 × 920 px CSS con valores ficticios."],
+      "no_cubierto": ["Guardado de cambios o posición de una ventana nativa."]
+    },
+    "ajustes.alertas": {
+      "descripcion": "Panel de Alertas con el umbral, los efectos y el estado del correo.",
+      "uso": "Mostrar las opciones de aviso cuando se alcanza un límite o se reinicia una cuota.",
+      "condiciones": ["Direcciones de ejemplo y estado de correo simulado."],
+      "no_cubierto": ["Envío de correos y recepción de notificaciones."]
+    },
+    "ajustes.atajos": {
+      "descripcion": "Panel de Atajos con combinaciones de ejemplo.",
+      "uso": "Mostrar dónde configurar los atajos globales de Quorb.",
+      "condiciones": ["Sin errores de registro en el puente simulado."],
+      "no_cubierto": ["Registro y activación de teclas globales en un escritorio real."]
+    },
+    "ajustes.actualizaciones": {
+      "descripcion": "Panel de Actualizaciones después de pulsar Buscar ahora.",
+      "uso": "Mostrar la versión y el mensaje de que no hay una actualización pendiente.",
+      "condiciones": ["La comprobación devuelve un resultado simulado."],
+      "no_cubierto": ["Descarga, firma e instalación de actualizaciones."]
+    },
+    "widget.orbes": {
+      "descripcion": "Cuatro orbes en la tira superior, junto al detalle de OpenCode Go DEMO.",
+      "uso": "Mostrar la tira en contexto, abriendo el detalle desde el orbe.",
+      "condiciones": ["Monitor simulado de 420 × 540 px CSS; cuatro informes DEMO y ventanas conectadas por el puente simulado."],
+      "no_cubierto": ["Escritorio nativo y consultas reales a proveedores."]
+    },
+    "detalle.panel-ajustado": {
+      "descripcion": "Tira lateral y detalle de NaN Builders DEMO antes y después de abrir Historial.",
+      "uso": "Mostrar cómo el detalle aprovecha el ancho libre y se reajusta al alto sin recortar el pie.",
+      "condiciones": ["Monitor simulado de 364 × 510 px CSS; se aplican los límites calculados por el frontend."],
+      "no_cubierto": ["Posicionamiento por el gestor de ventanas e historiales reales."]
+    },
+    "ajustes.menu-desplegado": {
+      "descripcion": "Menú lateral con marca, iconos, etiquetas y contador de pendientes de Proveedores.",
+      "uso": "Mostrar la navegación completa con un proveedor pendiente ficticio.",
+      "condiciones": ["Encuadre de la parte superior de Ajustes a escala real."],
+      "no_cubierto": ["Validación de credenciales."]
+    },
+    "ajustes.menu-plegado": {
+      "descripcion": "Barra de iconos con indicador de pendientes, antes y después de pasar el puntero por Atajos.",
+      "uso": "Mostrar el plegado del menú y la ayuda al pasar el puntero.",
+      "condiciones": ["Mismo encuadre que el menú desplegado. Se comprueba el umbral de plegado antes de fotografiarlo."],
+      "no_cubierto": ["Persistencia fuera del navegador; no se fotografía el cambio automático de tamaño."]
+    }
+  }
+}

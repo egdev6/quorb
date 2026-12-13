@@ -55,6 +55,43 @@ test('Tauri listen, emit, emit_to and both cleanup calls use the current window 
   assert.deepEqual(json(window.__quorbScreenshot.unknownInvokes()), []);
 });
 
+test('the simulated desktop relays targeted window events and applies frontend bounds at the window scale', async () => {
+  const channels = [];
+  class Channel {
+    constructor() {
+      channels.push(this);
+    }
+    postMessage(data) {
+      for (const peer of channels) if (peer !== this) peer.onmessage({ data: structuredClone(data) });
+    }
+  }
+  function windowAt(label) {
+    const frameElement = { dataset: { captureWindow: label }, style: {} };
+    const window = { structuredClone, frameElement, devicePixelRatio: 2, innerWidth: 1, innerHeight: 1, BroadcastChannel: Channel };
+    runInNewContext(`(${installTauriMock.toString()})`, window)({ responses: {}, desktop: true });
+    return { ...window.__TAURI_INTERNALS__, style: frameElement.style };
+  }
+  const widget = windowAt('widget');
+  const detail = windowAt('detail');
+  const seen = [];
+  for (const window of [widget, detail]) {
+    await window.invoke('plugin:event|listen', { event: 'detail-state', handler: window.transformCallback(({ payload }) => seen.push(payload)) });
+  }
+  await widget.invoke('plugin:event|emit_to', { target: { kind: 'AnyLabel', label: 'detail' }, event: 'detail-state', payload: 42 });
+  assert.deepEqual(seen, [42]);
+  assert.equal(await detail.invoke('plugin:window|is_visible'), false);
+  const bounds = { x: 16, y: 80, w: 200, h: 400 };
+  assert.deepEqual(json(await detail.invoke('set_detail_bounds', { bounds })), { status: 'applied', bounds, reason: null, read_back: true });
+  assert.deepEqual(detail.style, { left: '8px', top: '40px', width: '100px', height: '200px' });
+  assert.deepEqual(json(await detail.invoke('plugin:window|outer_position')), { x: 16, y: 80 });
+  assert.deepEqual(json(await detail.invoke('plugin:window|outer_size')), { width: 200, height: 400 });
+  await detail.invoke('plugin:window|show');
+  assert.equal(await detail.invoke('plugin:window|is_visible'), true);
+  await detail.invoke('plugin:window|hide');
+  assert.equal(await detail.invoke('plugin:window|is_visible'), false);
+  await assert.rejects(detail.invoke('unknown'), { message: 'Unexpected Tauri invoke: unknown' });
+});
+
 test('the manifest has stable order, dimensions read from PNGs and SHA-256 of the exact bytes', () => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWSsAAAAASUVORK5CYII=', 'base64');
   const captures = [

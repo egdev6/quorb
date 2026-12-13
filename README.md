@@ -100,6 +100,7 @@ To build a local installer, run `npm run app:build`. Outputs are written under `
 | `npm test` | Vitest tests plus the scripts' Node tests |
 | `cd src-tauri; cargo test` | Rust tests |
 | `npm run check` | Biome lint + format check (CI runs `npx biome ci`) |
+| `npm run ui:screenshots` | Capture the two-language UI matrix; see [capture scenarios](./docs/capture-scenarios.md) |
 | `npm run check:fix` | Apply Biome safe fixes and formatting |
 | `npm run hooks:install` | Install the Lefthook `pre-push` hook (once per clone) |
 | `npm run bump x.y.z` | Update the version |
