@@ -15,3 +15,8 @@
 /scripts/**/*.md text eol=lf
 /src/**/*.json text eol=lf
 /scripts/**/*.json text eol=lf
+
+# Generated contracts are compared byte for byte with their generator output;
+# keep them LF on Windows checkouts too.
+capabilities.json text eol=lf
+escenarios/*.json text eol=lf
