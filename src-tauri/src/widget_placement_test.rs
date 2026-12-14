@@ -2855,6 +2855,34 @@ fn the_gate_watcher_retries_the_watched_windows_when_the_deadline_passes() {
     );
 }
 
+/// El seam de la destrucción se limpia entre tests (#314).
+///
+/// Si un test lo arma y falla antes de gastarlo, el siguiente hereda una
+/// ventana destruida que no destruyó: los tests se volverían dependientes
+/// del orden.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_destruction_seam_is_cleared_between_tests() {
+    let _guard = GateGuard::take();
+    // El seam queda armado…
+    destroy_the_watch_before_the_wait();
+
+    // …y el estado de las pruebas se limpia.
+    reset_watches();
+
+    // La ventana se vuelve a vigilar (el reset la borró).
+    record_move("widget");
+    let attempt = reserve_attempt("widget");
+
+    // El seam ya no está: el intento ve la ventana viva.
+    let step = prepare_attempt("widget", std::time::Instant::now(), attempt, false);
+    assert_eq!(
+        step,
+        Step::Act,
+        "el seam limpio deja la ventana viva: {step:?}"
+    );
+}
+
 /// Con el compositor delante pero nuestra ventana **no** en él, no se mueve
 /// nada (#314).
 ///

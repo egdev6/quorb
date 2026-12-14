@@ -1195,6 +1195,10 @@ pub(crate) fn reset_watches() {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clear();
+    // El seam de la destrucción también se limpia: un test que lo arma y
+    // falla antes de gastarlo no puede dejarle la ventana muerta al
+    // siguiente.
+    DESTROY_BEFORE_WAIT.store(false, std::sync::atomic::Ordering::SeqCst);
 }
 
 #[cfg(all(test, target_os = "linux"))]
@@ -1203,16 +1207,16 @@ pub(crate) fn reserve_attempt(label: &str) -> u64 {
     watches.entry(label.to_string()).or_default().next_attempt()
 }
 
-/// Si la ventana vigilada está visible, para las pruebas (#314): sin una
-/// ventana real no hay nada que preguntar.
+/// La visibilidad de la ventana vigilada: el seam permite fingirla sin una
+/// ventana real (#314).
 #[cfg(all(test, target_os = "linux"))]
 pub(crate) fn set_visibility(label: &str, visible: bool) {
     let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
     watches.entry(label.to_string()).or_default().visible = Some(visible);
 }
 
-/// Si el episodio de una ventana sigue abierto (para las pruebas): un
-/// episodio cerrado vuelve a avisar del fallo.
+/// Si el episodio de una ventana sigue abierto: un episodio cerrado vuelve a
+/// avisar del fallo.
 #[cfg(all(test, target_os = "linux"))]
 pub(crate) fn episode_open(label: &str) -> bool {
     let watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
@@ -1240,8 +1244,7 @@ fn visibility_guards() -> &'static Mutex<Vec<(bool, bool)>> {
     GUARDS.get_or_init(|| Mutex::new(Vec::new()))
 }
 
-/// Anota una guarda de la pregunta: `before` dice si es la de antes de la
-/// pregunta.
+/// Anota una guarda de la pregunta: hace falta saber si es la de antes.
 #[cfg(all(test, target_os = "linux"))]
 pub(crate) fn note_visibility_sample(before: bool) {
     visibility_guards()
@@ -1250,7 +1253,6 @@ pub(crate) fn note_visibility_sample(before: bool) {
         .push((before, watches_lock_held()));
 }
 
-/// Las guardas de las preguntas de visibilidad.
 #[cfg(all(test, target_os = "linux"))]
 pub(crate) fn visibility_guard_samples() -> Vec<(bool, bool)> {
     visibility_guards()
