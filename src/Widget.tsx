@@ -164,6 +164,9 @@ function dragSeqSeed() {
 /**
  * Cada cuánto se renueva la puerta (#314). El backend la caduca a los 10 s:
  * si expirara a mitad de un arrastre, corregiría con la persona arrastrándola.
+ *
+ * El desarme perdido ya no deja la ventana fuera: al caducar el plazo, el
+ * backend reintenta las ventanas vigiladas (#314, S17).
  */
 const DRAG_GATE_RENEW_MS = 3000;
 
