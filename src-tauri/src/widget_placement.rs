@@ -659,11 +659,22 @@ pub(crate) fn prepare_attempt(label: &str, now: Instant, attempt: u64, gate_arme
             Step::Superseded
         };
     }
+    // La ventana puede morir entre la guarda y la espera: el hilo de UI la
+    // destruye en cualquier momento.
+    #[cfg(all(test, target_os = "linux"))]
+    destroy_watch_before_the_wait(label);
     let wait = {
         let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
-        watches
-            .get_mut(label)
-            .and_then(|watch| watch.wait_until(now))
+        let Some(watch) = watches.get_mut(label) else {
+            // Sin vigilancia no hay nada que hacer: no hay cadena que seguir.
+            return Step::Superseded;
+        };
+        if watch.destroyed() {
+            // La ventana ya no existe: no hay nada que corregir ni que
+            // reintentar.
+            return Step::Superseded;
+        }
+        watch.wait_until(now)
     };
     match wait {
         Some(wait) => {
@@ -676,6 +687,29 @@ pub(crate) fn prepare_attempt(label: &str, now: Instant, attempt: u64, gate_arme
     }
 }
 
+/// La visibilidad de la ventana (#314): un viaje al hilo de UI.
+///
+/// La guarda mira el lock de la vigilancia **antes** y **después** de la
+/// pregunta: si estuviera tomado, el hilo de UI podría pedir el mismo lock y
+/// los dos se esperarían (#314).
+#[cfg(target_os = "linux")]
+fn ask_visibility(window: Option<&tauri::WebviewWindow>, forced: Option<bool>) -> bool {
+    #[cfg(all(test, target_os = "linux"))]
+    note_visibility_sample(true);
+    let visible = match forced {
+        Some(forced) => forced,
+        None => match window {
+            Some(window) => window.is_visible().unwrap_or(true),
+            // Sin ventana que preguntar se asume visible: la consulta que
+            // falla no dice que la ventana esté oculta.
+            None => true,
+        },
+    };
+    #[cfg(all(test, target_os = "linux"))]
+    note_visibility_sample(false);
+    visible
+}
+
 /// Un «no supe» no cierra el episodio (#314, S4): la ventana sigue sin saber
 /// dónde está, así que el intento se reprograma con el retroceso creciente.
 ///
@@ -683,8 +717,8 @@ pub(crate) fn prepare_attempt(label: &str, now: Instant, attempt: u64, gate_arme
 /// ventana oculta no está en ninguna pantalla: su ciclo para.
 #[cfg(target_os = "linux")]
 pub(crate) fn resolve_unknown(label: &str, now: Instant) {
-    // La visibilidad se decide **fuera** del lock: `is_visible` es un viaje al
-    // hilo de UI y el hilo de UI puede pedir el mismo lock (#314).
+    // La pregunta va **fuera** del lock: `is_visible` es un viaje al hilo de
+    // UI y el hilo de UI puede pedir el mismo lock (#314).
     let visible = {
         let (window, forced) = {
             let watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
@@ -693,18 +727,7 @@ pub(crate) fn resolve_unknown(label: &str, now: Instant) {
                 None => (None, None),
             }
         };
-        let visible = match forced {
-            Some(forced) => forced,
-            None => match &window {
-                Some(window) => window.is_visible().unwrap_or(true),
-                // Sin ventana que preguntar se asume visible: la consulta que
-                // falla no dice que la ventana esté oculta.
-                None => true,
-            },
-        };
-        #[cfg(all(test, target_os = "linux"))]
-        note_visibility(visible);
-        visible
+        ask_visibility(window.as_ref(), forced)
     };
     let wait = {
         let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
@@ -918,12 +941,14 @@ pub(crate) fn close_episode(label: &str) {
 #[cfg(target_os = "linux")]
 async fn attempt_correction(window: &tauri::WebviewWindow, attempt: u64) {
     let label = window.label().to_string();
-    // La puerta vencida programa el reintento de las ventanas vigiladas (#314, S2).
+    // Sin desarme no llega ningún `Moved` nuevo: la caducidad de la puerta
+    // programa el reintento de las ventanas vigiladas (#314, S2).
     retry_on_gate_expiry();
     match prepare_attempt(&label, Instant::now(), attempt, dragging()) {
         // La puerta armada u otro intento más reciente: ese manda.
         Step::GateArmed | Step::Superseded => return,
-        // Todavía no es el momento: el intento quedó reprogramado.
+        // El enfriamiento o el «no supe» siguen mandando: el intento quedó
+        // reprogramado.
         Step::Wait(_) => return,
         Step::Act => {}
     }
@@ -1000,7 +1025,8 @@ pub(crate) enum Step {
     GateArmed,
     /// Otro intento es más reciente: ese manda (no habría dos cadenas).
     Superseded,
-    /// Todavía no es el momento: el intento se reprograma dentro de este plazo.
+    /// El enfriamiento o el «no supe» siguen mandando: el intento se
+    /// reprograma dentro del plazo.
     Wait(Duration),
     Act,
 }
@@ -1165,7 +1191,7 @@ pub(crate) fn reset_watches() {
         .clear();
     clear_retries();
     #[cfg(all(test, target_os = "linux"))]
-    visibility_probe()
+    visibility_guards()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clear();
@@ -1196,7 +1222,8 @@ pub(crate) fn episode_open(label: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Si el lock de la vigilancia está tomado ahora mismo (para las pruebas).
+/// Si el lock de la vigilancia está tomado ahora mismo: la pregunta al gestor
+/// no puede hacerse con él.
 #[cfg(all(test, target_os = "linux"))]
 pub(crate) fn watches_lock_held() -> bool {
     matches!(
@@ -1205,31 +1232,54 @@ pub(crate) fn watches_lock_held() -> bool {
     )
 }
 
-/// Las consultas de visibilidad (para las pruebas): la visibilidad preguntada
-/// y si el lock de la vigilancia estaba tomado en ese momento.
+/// Las guardas de la pregunta de visibilidad: si el lock estaba tomado antes
+/// y después de la pregunta.
 #[cfg(all(test, target_os = "linux"))]
-fn visibility_probe() -> &'static Mutex<Vec<(bool, bool)>> {
-    static PROBE: std::sync::OnceLock<Mutex<Vec<(bool, bool)>>> = std::sync::OnceLock::new();
-    PROBE.get_or_init(|| Mutex::new(Vec::new()))
+fn visibility_guards() -> &'static Mutex<Vec<(bool, bool)>> {
+    static GUARDS: std::sync::OnceLock<Mutex<Vec<(bool, bool)>>> = std::sync::OnceLock::new();
+    GUARDS.get_or_init(|| Mutex::new(Vec::new()))
 }
 
-/// Anota la consulta de visibilidad (para las pruebas).
+/// Anota una guarda de la pregunta: `before` dice si es la de antes de la
+/// pregunta.
 #[cfg(all(test, target_os = "linux"))]
-pub(crate) fn note_visibility(visible: bool) {
-    visibility_probe()
+pub(crate) fn note_visibility_sample(before: bool) {
+    visibility_guards()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .push((visible, watches_lock_held()));
+        .push((before, watches_lock_held()));
 }
 
-/// La última consulta de visibilidad (para las pruebas).
+/// Las guardas de las preguntas de visibilidad.
 #[cfg(all(test, target_os = "linux"))]
-pub(crate) fn last_visibility_probe() -> Option<(bool, bool)> {
-    visibility_probe()
+pub(crate) fn visibility_guard_samples() -> Vec<(bool, bool)> {
+    visibility_guards()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .last()
-        .copied()
+        .clone()
+}
+
+/// La ventana vigilada puede morir entre la guarda del intento y su espera
+/// (#314): el hilo de UI la destruye en cualquier momento.
+///
+/// El seam lo reproduce en las pruebas.
+#[cfg(all(test, target_os = "linux"))]
+static DESTROY_BEFORE_WAIT: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Destruye la ventana vigilada entre la guarda del intento y su espera: así
+/// se reproduce la carrera.
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn destroy_the_watch_before_the_wait() {
+    DESTROY_BEFORE_WAIT.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// La ventana puede morir entre la guarda del intento y su espera (#314).
+#[cfg(all(test, target_os = "linux"))]
+fn destroy_watch_before_the_wait(label: &str) {
+    if DESTROY_BEFORE_WAIT.swap(false, std::sync::atomic::Ordering::SeqCst) {
+        forget_window(label);
+    }
 }
 
 /// El anclaje que dice la configuración: la ventana que quedó fuera vuelve pegada al **mismo** borde.

@@ -2715,24 +2715,26 @@ fn the_unknown_cap_is_exactly_six_scheduled_retries() {
 /// (#314, S4).
 ///
 /// La ventana sigue sin saber dónde está: el episodio sigue abierto y el
-/// enfriamiento del rechazo sigue en pie.
+/// enfriamiento del rechazo sigue en pie. Con un enfriamiento más largo que
+/// el retroceso del «no supe», los dos plazos se distinguen.
 #[cfg(target_os = "linux")]
 #[test]
-fn a_failed_read_keeps_the_cooldown_and_the_episode() {
+fn the_failed_read_does_not_reset_a_longer_cooldown() {
     let _guard = GateGuard::take();
     let base = std::time::Instant::now();
-    // Un rechazo deja el enfriamiento anotado y el episodio abierto.
+    // Dos rechazos: el enfriamiento es de 4 s.
+    note_refusal("widget", base);
     note_refusal("widget", base);
     clear_retries();
 
-    // La lectura falla: la ventana sigue sin saber dónde está.
+    // La lectura falla: el retroceso del «no supe» es de 2 s.
     resolve_unknown("widget", base);
     assert!(
         episode_open("widget"),
         "una lectura fallida no cierra el episodio"
     );
 
-    // El enfriamiento sigue en pie: la lectura fallida no lo reinicia.
+    // El enfriamiento de 4 s sigue en pie: la lectura fallida no lo reinicia.
     let attempt = reserve_attempt("widget");
     let step = prepare_attempt(
         "widget",
@@ -2741,15 +2743,18 @@ fn a_failed_read_keeps_the_cooldown_and_the_episode() {
         false,
     );
     assert!(
-        matches!(step, Step::Wait(wait) if wait > MOVE_COOLDOWN - std::time::Duration::from_millis(100)),
-        "el enfriamiento sigue pendiente: {step:?}"
+        matches!(step, Step::Wait(w) if w > MOVE_COOLDOWN * 2 - std::time::Duration::from_millis(100)),
+        "el enfriamiento de 4 s sigue en pie: {step:?}"
     );
 }
 
-/// La visibilidad se pregunta **fuera** del lock de la vigilancia (#314).
+/// La pregunta de visibilidad no se hace con el lock de la vigilancia
+/// tomado (#314).
 ///
-/// Preguntar al gestor es un viaje de ida y vuelta al hilo de UI, y el hilo
-/// de UI puede pedir el mismo lock: con el lock tomado, los dos se esperan.
+/// `is_visible` es un viaje de ida y vuelta al hilo de UI y el hilo de UI
+/// puede pedir el mismo lock: con el lock tomado, los dos se esperan. La
+/// guarda mira el lock **antes** de la pregunta, así que una pregunta
+/// hecha dentro del lock se ve en la muestra de «antes».
 #[cfg(target_os = "linux")]
 #[test]
 fn the_visibility_is_asked_outside_the_watch_lock() {
@@ -2758,11 +2763,74 @@ fn the_visibility_is_asked_outside_the_watch_lock() {
 
     resolve_unknown("widget", std::time::Instant::now());
 
-    let (visible, lock_held) = last_visibility_probe().expect("se consultó la visibilidad");
-    assert!(!visible, "la ventana oculta para el ciclo");
+    let guards = visibility_guard_samples();
+    assert_eq!(
+        guards.len(),
+        2,
+        "la pregunta se guarda por los dos lados: {guards:?}"
+    );
+    assert!(guards[0].0, "la primera guarda es la de antes: {guards:?}");
     assert!(
-        !lock_held,
-        "la visibilidad no se pregunta con el lock de la vigilancia tomado"
+        !guards[0].1,
+        "antes de la pregunta el lock de la vigilancia estaba libre: {guards:?}"
+    );
+    assert!(
+        !guards[1].1,
+        "después de la pregunta el lock de la vigilancia estaba libre: {guards:?}"
+    );
+}
+
+/// La pregunta al gestor vive **dentro** de su guarda (#314).
+///
+/// La guarda es lo que hace segura la pregunta: si alguien sacara la
+/// pregunta de la guarda, el lock podría estar tomado en el momento de la
+/// pregunta y las guardas no lo verían.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_visibility_query_is_bracketed_by_its_guard() {
+    let source = include_str!("widget_placement.rs");
+    let queries = source.matches(".is_visible()").count();
+    assert_eq!(
+        queries, 1,
+        "la pregunta al gestor es una sola, y vive dentro de la guarda: {queries}"
+    );
+    let guard = source
+        .find("fn ask_visibility(")
+        .expect("la guarda de la visibilidad existe");
+    let block = block_that_opens(source, guard);
+    assert!(
+        block.contains(".is_visible()"),
+        "la pregunta vive dentro de la guarda: {block}"
+    );
+}
+
+/// La ventana que muere entre la guarda del intento y su espera no se corrige
+/// (#314).
+///
+/// El hilo de UI destruye la ventana en cualquier momento: si el intento no
+/// lo comprueba otra vez, actuaría sobre una ventana que ya no existe.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_attempt_does_not_act_on_a_window_destroyed_in_between() {
+    let _guard = GateGuard::take();
+    // La ventana vigilada y su intento.
+    record_move("widget");
+    let attempt = reserve_attempt("widget");
+    clear_retries();
+
+    // La ventana muere entre la guarda del intento y su espera.
+    destroy_the_watch_before_the_wait();
+
+    let step = prepare_attempt("widget", std::time::Instant::now(), attempt, false);
+    assert_ne!(
+        step,
+        Step::Act,
+        "una ventana destruida no se corrige: {step:?}"
+    );
+    assert!(
+        scheduled_retries().is_empty(),
+        "una ventana destruida no programa reintentos: {:?}",
+        scheduled_retries()
     );
 }
 
