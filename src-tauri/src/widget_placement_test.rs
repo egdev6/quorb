@@ -3681,3 +3681,25 @@ fn the_decision_is_pure_the_same_with_the_gate_armed_and_disarmed() {
         "con la puerta armada, el intento no puede actuar"
     );
 }
+
+/// Sin rect de la ventana no hay dueña que escribir (#314, S12).
+///
+/// Una lectura fallida no puede fabricar un rectángulo: si lo fabricara,
+/// podría nombrar una pantalla y escribirla en la config.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_failed_window_read_never_names_a_screen() {
+    let system = [crate::visibility::Monitor {
+        name: Some("eDP-1".to_string()),
+        rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+    }];
+    let compositor = [crate::visibility::Monitor {
+        name: Some("HDMI-A-1".to_string()),
+        rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+    }];
+    assert_eq!(
+        observed_owner_screen(&system, Some(&compositor), None, Some((0, 0))),
+        None,
+        "sin rect de la ventana no hay dueña que escribir"
+    );
+}

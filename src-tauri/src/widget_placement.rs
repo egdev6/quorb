@@ -592,9 +592,6 @@ pub(crate) fn observed_owner_screen(
     let frames = crate::compositor::Frames::new(system, compositor_monitors);
     let measured = crate::compositor::Offset::measured((current.x, current.y), (x, y));
     let reachable = frames.reachable(measured);
-    if reachable.is_empty() {
-        return None;
-    }
     let rect = crate::visibility::Rect::new(x, y, current.w, current.h);
     crate::visibility::owner_of(&rect, &reachable).and_then(|monitor| monitor.name.clone())
 }
