@@ -527,6 +527,78 @@ pub(crate) enum Recovery {
     Superseded,
 }
 
+/// La pantalla a la que la config debe seguir (#314, S12/S14).
+///
+/// `None` cuando no hay nada que escribir.
+#[cfg(target_os = "linux")]
+pub(crate) fn decide_config_reconcile(
+    label: &str,
+    observed: Option<&str>,
+    configured: Option<&str>,
+    dragging: bool,
+) -> Option<String> {
+    // Sólo la tira escribe la config (#314, S12): el panel es de la tira.
+    if label != crate::WIDGET {
+        return None;
+    }
+    // En el drop no se observa nada (#314, S14): la persona propone.
+    if dragging {
+        return None;
+    }
+    // Sin observación no hay nada que seguir: el destino es el del config.
+    let observed = observed?;
+    // Ya dice lo mismo: no hay nada que escribir.
+    if Some(observed) == configured {
+        return None;
+    }
+    Some(observed.to_string())
+}
+
+/// La config sigue a la pantalla observada (#314, S12/S14).
+///
+/// La escritura va por la transacción atómica y sale por `config-changed`;
+/// un fallo al escribir no puede romper la colocación.
+#[cfg(target_os = "linux")]
+pub(crate) fn reconcile_owner_monitor<W: FnOnce(&str) -> Result<(), String>>(
+    label: &str,
+    observed: Option<&str>,
+    configured: Option<&str>,
+    dragging: bool,
+    write: W,
+) -> Option<String> {
+    let Some(target) = decide_config_reconcile(label, observed, configured, dragging) else {
+        return None;
+    };
+    if let Err(error) = write(&target) {
+        eprintln!("quorb:#314: no se pudo seguir la pantalla de la tira: {error}");
+    }
+    Some(target)
+}
+
+/// La pantalla que dice la observación (#314, D15): la dueña de la
+/// posición observada, si es una pantalla alcanzable y tiene nombre.
+#[cfg(target_os = "linux")]
+pub(crate) fn observed_owner_screen(
+    system: &[crate::visibility::Monitor],
+    compositor_monitors: Option<&[crate::visibility::Monitor]>,
+    current: Option<crate::visibility::Rect>,
+    compositor_position: Option<(i32, i32)>,
+) -> Option<String> {
+    let compositor_monitors = compositor_monitors?;
+    let (x, y) = compositor_position?;
+    let current = current?;
+    // La dueña tiene que ser alcanzable: si no, el config apuntaría a una
+    // pantalla donde la ventana no puede estar (#314, D15).
+    let frames = crate::compositor::Frames::new(system, compositor_monitors);
+    let measured = crate::compositor::Offset::measured((current.x, current.y), (x, y));
+    let reachable = frames.reachable(measured);
+    if reachable.is_empty() {
+        return None;
+    }
+    let rect = crate::visibility::Rect::new(x, y, current.w, current.h);
+    crate::visibility::owner_of(&rect, &reachable).and_then(|monitor| monitor.name.clone())
+}
+
 #[cfg(target_os = "linux")]
 pub(crate) async fn recover_after_move(
     window: &tauri::WebviewWindow,
@@ -547,6 +619,21 @@ pub(crate) async fn recover_after_move(
     }
     // El monitor preferido de este camino es el del **config**: el respaldo.
     let chosen = dock_monitor(window);
+    // La config sigue a la pantalla observada (#314, S12/S14): sin esto, el
+    // panel se queda en la pantalla anterior y la tira se separa de él.
+    reconcile_owner_monitor(
+        window.label(),
+        observed_owner_screen(
+            &inputs.system,
+            inputs.compositor_monitors.as_deref(),
+            inputs.current,
+            inputs.compositor_position,
+        )
+        .as_deref(),
+        chosen.as_deref(),
+        dragging(),
+        |monitor| crate::write_dock_monitor(tauri::Manager::app_handle(window), monitor),
+    );
     let Some(current) = inputs.current else {
         return Recovery::Unknown;
     };

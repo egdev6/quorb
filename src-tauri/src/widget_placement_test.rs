@@ -1883,6 +1883,26 @@ fn the_rule_wires_are_connected() {
         block.contains("decide_after_move("),
         "la recuperación decide con la regla: {block}"
     );
+    // Y reconcilia la config con la pantalla observada: sin este cable, el
+    // panel se queda en la pantalla anterior y la tira se separa de él.
+    assert!(
+        block.contains("reconcile_owner_monitor("),
+        "la recuperación reconcilia la config: {block}"
+    );
+    // La escritura va por la transacción atómica y avisa: sin estos
+    // cables, la config no se guarda o el front no se entera.
+    let write = source
+        .find("fn write_dock_monitor(")
+        .expect("la escritura de la pantalla de la tira existe");
+    let write_block = block_that_opens(source, write);
+    assert!(
+        write_block.contains("update_config("),
+        "la escritura va por la transacción atómica: {write_block}"
+    );
+    assert!(
+        write_block.contains("config-changed"),
+        "la escritura avisa por `config-changed`: {write_block}"
+    );
     // La puerta se vuelve a mirar **después** de leer: la lectura tarda (el
     // compositor va con límite) y la persona puede agarrar la tira mientras
     // tanto. Sin ventana nativa no se puede observar por efecto, así que el
@@ -2880,6 +2900,136 @@ fn the_destruction_seam_is_cleared_between_tests() {
         step,
         Step::Act,
         "el seam limpio deja la ventana viva: {step:?}"
+    );
+}
+
+/// La config se reconcilia sólo con una observación que difiere (#314, S12/S14).
+///
+/// Sin observación, con la persona arrastrando (en el drop no se observa nada)
+/// o cuando ya dice lo mismo, no hay nada que escribir.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_config_is_reconciled_only_with_an_observation_that_differs() {
+    // (etiqueta, observado, config, arrastrando, esperado): sin observación, con
+    // la persona arrastrando (en el drop no se observa nada), cuando ya dice lo
+    // mismo, cuando difiere (manda la observada) y cuando quien pregunta es el
+    // panel (es de la tira y no escribe).
+    for (label, observed, configured, dragging, expected) in [
+        (crate::WIDGET, None, Some("eDP-1"), false, None),
+        (crate::WIDGET, Some("HDMI-A-1"), Some("eDP-1"), true, None),
+        (crate::WIDGET, Some("eDP-1"), Some("eDP-1"), false, None),
+        (
+            crate::WIDGET,
+            Some("HDMI-A-1"),
+            Some("eDP-1"),
+            false,
+            Some("HDMI-A-1"),
+        ),
+        (crate::DETAIL, Some("HDMI-A-1"), Some("eDP-1"), false, None),
+    ] {
+        assert_eq!(
+            decide_config_reconcile(label, observed, configured, dragging),
+            expected.map(str::to_string),
+            "la decisión no cambia: {label} {observed:?} {configured:?} {dragging}"
+        );
+    }
+}
+
+/// Una observación sin nombre de pantalla no reconcilia nada (#314, S12).
+///
+/// La pantalla sin nombre no se puede escribir: el config guarda el nombre.
+#[cfg(target_os = "linux")]
+#[test]
+fn an_observation_without_a_screen_name_reconciles_nothing() {
+    let system = [crate::visibility::Monitor {
+        name: Some("eDP-1".to_string()),
+        rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+    }];
+    let compositor = [crate::visibility::Monitor {
+        name: None,
+        rect: crate::visibility::Rect::new(0, 0, 1920, 1080),
+    }];
+    assert_eq!(
+        observed_owner_screen(
+            &system,
+            Some(&compositor),
+            Some(crate::visibility::Rect::new(100, 100, 148, 48)),
+            Some((100, 100)),
+        ),
+        None,
+        "una pantalla sin nombre no se puede escribir"
+    );
+}
+
+/// La escritura de la pantalla de la tira (#314, S12).
+///
+/// La escritura va por la transacción atómica y sale por `config-changed`;
+/// aquí se comprueba quién se llama y con qué nombre.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_config_write_follows_the_observed_screen_and_only_for_the_strip() {
+    let mut written: Vec<String> = Vec::new();
+    let target = {
+        let record = |monitor: &str| {
+            written.push(monitor.to_string());
+            Ok(())
+        };
+        reconcile_owner_monitor(
+            crate::WIDGET,
+            Some("HDMI-A-1"),
+            Some("eDP-1"),
+            false,
+            record,
+        )
+    };
+    assert_eq!(
+        target,
+        Some("HDMI-A-1".to_string()),
+        "la tira reconcilia la config con la pantalla observada"
+    );
+    assert_eq!(
+        written,
+        vec!["HDMI-A-1".to_string()],
+        "la escritura lleva el nombre observado"
+    );
+
+    // El panel es de la tira: no escribe la config.
+    let mut panel_writes: Vec<String> = Vec::new();
+    let target = {
+        let record = |monitor: &str| {
+            panel_writes.push(monitor.to_string());
+            Ok(())
+        };
+        reconcile_owner_monitor(
+            crate::DETAIL,
+            Some("HDMI-A-1"),
+            Some("eDP-1"),
+            false,
+            record,
+        )
+    };
+    assert_eq!(target, None, "el panel no reconcilia la config");
+    assert!(
+        panel_writes.is_empty(),
+        "el panel no escribe la config: {panel_writes:?}"
+    );
+}
+
+/// Un fallo al escribir no rompe la colocación (#314, S12).
+#[cfg(target_os = "linux")]
+#[test]
+fn a_failed_config_write_does_not_break_the_placement() {
+    let target = reconcile_owner_monitor(
+        crate::WIDGET,
+        Some("HDMI-A-1"),
+        Some("eDP-1"),
+        false,
+        |_| Err("no se pudo escribir".to_string()),
+    );
+    assert_eq!(
+        target,
+        Some("HDMI-A-1".to_string()),
+        "el fallo al escribir no interrumpe la reconciliación"
     );
 }
 

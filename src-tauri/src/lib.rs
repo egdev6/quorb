@@ -577,6 +577,22 @@ fn patch_config(
     })
 }
 
+/// La pantalla de la tira sigue a la observada (#314, S12).
+///
+/// La escritura va por la transacción atómica (nunca el archivo a mano) y
+/// sale por `config-changed`: el front lo ve al momento y el detalle va con la
+/// tira en vez de quedarse en la pantalla anterior.
+pub(crate) fn write_dock_monitor(app: &AppHandle, monitor: &str) -> Result<(), String> {
+    let state = app
+        .try_state::<AppState>()
+        .ok_or_else(|| "no hay estado de la app".to_string())?;
+    let (_, config) = update_config(&state, |current| {
+        current.dock_monitor = Some(monitor.to_string());
+    })?;
+    let _ = app.emit("config-changed", &config);
+    Ok(())
+}
+
 #[tauri::command]
 fn email_status(state: State<'_, AppState>) -> email::EmailStatus {
     *state.email_status.lock().unwrap()
