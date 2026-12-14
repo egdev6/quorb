@@ -849,7 +849,7 @@ pub(crate) fn retry_on_gate_expiry() {
 pub(crate) fn drag_gate_expired() -> bool {
     let mut gate = drag_state().lock().unwrap_or_else(|e| e.into_inner());
     match gate.deadline {
-        Some(deadline) if Instant::now() < deadline => false,
+        Some(deadline) if std::time::Instant::now() < deadline => false,
         Some(_) => {
             gate.deadline = None;
             true
