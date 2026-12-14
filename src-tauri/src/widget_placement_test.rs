@@ -1810,7 +1810,7 @@ fn the_rule_wires_are_connected() {
         "el intento recupera la ventana con la regla: {block}"
     );
     assert!(
-        block.contains("may_act("),
+        block.contains("prepare_attempt("),
         "el intento consulta la vigilancia antes de corregir: {block}"
     );
     // La vigilancia decide: sólo el intento más reciente de los programados
@@ -2245,6 +2245,293 @@ fn when_the_gate_is_disarmed_the_watched_window_tries_again() {
     );
 }
 
+/// Un rechazo no es el final: el intento siguiente queda programado para
+/// cuando termine el enfriamiento (#314, S3).
+///
+/// Un rechazo significa que otro tiene el control de la ventana: reintentar
+/// en seguida sólo repite el rechazo. La ventana sigue fuera de pantalla, así
+/// que hay que volver a intentarlo.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_refusal_schedules_the_next_attempt_for_the_end_of_the_cooldown() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+
+    // El primer fallo del episodio se avisa…
+    assert!(
+        note_refusal("widget", base),
+        "el primer fallo del episodio se avisa"
+    );
+    // …y el intento queda programado para el **final** del enfriamiento.
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_COOLDOWN)],
+        "el intento se programa al terminar el enfriamiento"
+    );
+    // El mismo episodio no avisa dos veces: el motivo se dice una vez.
+    assert!(
+        !note_refusal("widget", base),
+        "el mismo episodio no avisa dos veces"
+    );
+}
+
+/// El enfriamiento **crece** con los rechazos del episodio y tiene tope
+/// (#314, S3).
+///
+/// El gestor puede rechazar mucho tiempo: esperar lo mismo entre intento e
+/// intento no gana nada, sólo insiste.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_cooldown_grows_with_the_refusals_and_has_a_cap() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+
+    for (rechazos, esperado) in [
+        (1, MOVE_COOLDOWN),
+        (2, MOVE_COOLDOWN * 2),
+        (3, MOVE_COOLDOWN * 4),
+        (4, MOVE_COOLDOWN * 8),
+        (5, MOVE_COOLDOWN_MAX),
+    ] {
+        clear_retries();
+        note_refusal("widget", base);
+        assert_eq!(
+            scheduled_retries(),
+            vec![("widget".to_string(), esperado)],
+            "con {rechazos} rechazos el enfriamiento es {esperado:?}"
+        );
+    }
+}
+
+/// Cerrar el episodio reinicia el enfriamiento (#314, S3): un episodio nuevo
+/// (la ventana volvió a su sitio y volvió a salir) empieza con la base.
+#[cfg(target_os = "linux")]
+#[test]
+fn closing_the_episode_restarts_the_cooldown() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+
+    note_refusal("widget", base);
+    note_refusal("widget", base);
+    clear_retries();
+    note_refusal("widget", base);
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_COOLDOWN * 4)],
+        "tres rechazos: el enfriamiento creció"
+    );
+
+    // La ventana vuelve a su sitio: el episodio se cierra.
+    close_episode("widget");
+    clear_retries();
+    note_refusal("widget", base);
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_COOLDOWN)],
+        "un episodio nuevo empieza con el enfriamiento de base"
+    );
+}
+
+/// La caducidad de la puerta programa el reintento de las ventanas vigiladas
+/// (#314, S2).
+///
+/// El desarme perdido es justo el caso que la caducidad cubre: la puerta
+/// venció sin que nadie la bajara y la ventana que quedó fuera de pantalla
+/// durante el gesto ya no tiene ningún `Moved` nuevo que la despierte.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_gate_expiry_schedules_the_retry_of_the_watched_windows() {
+    let _guard = GateGuard::take();
+    // La ventana vigilada: el `Moved` la anotó y programó su intento.
+    schedule_attempt("widget", MOVE_STILL_FOR);
+    clear_retries();
+
+    // El plazo vence (el seam permite armar con un plazo vencido).
+    arm_drag_until(std::time::Instant::now() - std::time::Duration::from_secs(1));
+    retry_on_gate_expiry();
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_STILL_FOR)],
+        "la caducidad programa el reintento de la ventana vigilada"
+    );
+
+    // Y no se programa de más: el plazo quedó limpio, así que la siguiente
+    // consulta ya no descubre ninguna caducidad.
+    clear_retries();
+    retry_on_gate_expiry();
+    assert!(
+        scheduled_retries().is_empty(),
+        "la caducidad se programa una sola vez: {:?}",
+        scheduled_retries()
+    );
+}
+
+/// Un «no supe» no cierra el episodio: la ventana sigue sin saber dónde está
+/// (#314, S4).
+#[cfg(target_os = "linux")]
+#[test]
+fn an_unknown_does_not_close_the_episode_and_schedules_the_next_attempt() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+
+    // El episodio está abierto: el primer fallo se avisa.
+    assert!(
+        note_refusal("widget", base),
+        "el primer fallo del episodio se avisa"
+    );
+    clear_retries();
+
+    // La lectura falla: la ventana sigue sin saber dónde está.
+    resolve_unknown("widget", base);
+    assert!(episode_open("widget"), "el «no supe» no cierra el episodio");
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_COOLDOWN)],
+        "el intento se reprograma"
+    );
+}
+
+/// El retroceso del «no supe» crece y tiene tope (#314, S6).
+#[cfg(target_os = "linux")]
+#[test]
+fn the_unknown_chain_grows_and_stops_at_its_cap() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+
+    let mut esperas = Vec::new();
+    for _ in 0..5 {
+        clear_retries();
+        resolve_unknown("widget", base);
+        esperas.push(scheduled_retries()[0].1);
+    }
+    assert_eq!(
+        esperas,
+        vec![
+            MOVE_COOLDOWN,
+            MOVE_COOLDOWN * 2,
+            MOVE_COOLDOWN * 4,
+            MOVE_COOLDOWN * 8,
+            MOVE_COOLDOWN_MAX,
+        ],
+        "el «no supe» crece como el enfriamiento: {esperas:?}"
+    );
+
+    // Agotado el tope, su cadena para: no queda nada corriendo en silencio.
+    for _ in 0..=NO_SUPO_MAX {
+        clear_retries();
+        resolve_unknown("widget", base);
+    }
+    assert!(
+        scheduled_retries().is_empty(),
+        "agotado el tope, el «no supe» no programa más: {:?}",
+        scheduled_retries()
+    );
+}
+
+/// Una ventana oculta no está en ninguna pantalla: su ciclo para (#314, S6).
+#[cfg(target_os = "linux")]
+#[test]
+fn a_hidden_window_stops_the_unknown_chain() {
+    let _guard = GateGuard::take();
+    clear_retries();
+    set_visibility("widget", false);
+
+    resolve_unknown("widget", std::time::Instant::now());
+    assert!(
+        scheduled_retries().is_empty(),
+        "una ventana oculta no mantiene el ciclo: {:?}",
+        scheduled_retries()
+    );
+}
+
+/// El tope del «no supe» no corta la cadena de los rechazos (#314, S6): son
+/// dos contadores independientes.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_cap_of_the_unknown_chain_does_not_cut_the_refusal_chain() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+    // Una cadena de rechazos: el enfriamiento crece con ellos.
+    note_refusal("widget", base);
+    note_refusal("widget", base);
+
+    // El tope del «no supe» se agota: a partir de ahí su cadena no se
+    // reprograma.
+    for _ in 0..=NO_SUPO_MAX {
+        clear_retries();
+        resolve_unknown("widget", base);
+    }
+    assert!(
+        scheduled_retries().is_empty(),
+        "el tope del «no supe» para su cadena: {:?}",
+        scheduled_retries()
+    );
+
+    // La cadena de rechazos sigue viva: el tope de una no corta a la otra.
+    let attempt = reserve_attempt("widget");
+    assert_eq!(
+        prepare_attempt("widget", base, attempt, false),
+        Step::Wait(MOVE_COOLDOWN * 2),
+        "los dos rechazos siguen creciendo el enfriamiento"
+    );
+}
+
+/// Un intento que no puede actuar **por enfriamiento** se reprograma para el
+/// final del enfriamiento (#314, S5).
+///
+/// La cadena no depende de que pase un evento externo: un intento que no
+/// puede actuar deja el siguiente programado.
+#[cfg(target_os = "linux")]
+#[test]
+fn an_attempt_blocked_by_the_cooldown_reschedules_itself() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+    // Un rechazo deja el enfriamiento anotado.
+    note_refusal("widget", base);
+    clear_retries();
+
+    let attempt = reserve_attempt("widget");
+    assert_eq!(
+        prepare_attempt("widget", base, attempt, false),
+        Step::Wait(MOVE_COOLDOWN),
+        "el intento espera a que termine el enfriamiento"
+    );
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_COOLDOWN)],
+        "el intento se reprograma para el final del enfriamiento"
+    );
+}
+
+/// El desarme durante un enfriamiento deja el reintento para el final del
+/// enfriamiento (#314, S3): otro tiene el control de la ventana.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_disarm_waits_for_the_pending_cooldown() {
+    let _guard = GateGuard::take();
+    let base = std::time::Instant::now();
+    // Un rechazo deja el enfriamiento anotado.
+    note_refusal("widget", base);
+    clear_retries();
+
+    // El gesto termina durante el enfriamiento.
+    notify_drag(true);
+    notify_drag(false);
+
+    let pendientes = scheduled_retries();
+    assert_eq!(
+        pendientes.len(),
+        1,
+        "el desarme programa un reintento: {pendientes:?}"
+    );
+    let (etiqueta, espera) = &pendientes[0];
+    assert_eq!(etiqueta, "widget");
+    assert!(
+        *espera > MOVE_COOLDOWN - std::time::Duration::from_millis(100) && *espera <= MOVE_COOLDOWN,
+        "el reintento queda para el final del enfriamiento: {espera:?}"
+    );
+}
+
 /// Con el compositor delante pero nuestra ventana **no** en él, no se mueve
 /// nada (#314).
 ///
@@ -2307,16 +2594,19 @@ fn without_a_compositor_the_rule_still_decides_in_the_system_frame() {
 fn the_failure_notice_is_not_repeated_in_the_same_episode() {
     let _guard = GateGuard::take();
     assert!(
-        note_refusal("widget"),
+        note_refusal("widget", std::time::Instant::now()),
         "el primer fallo del episodio se avisa"
     );
     assert!(
-        !note_refusal("widget"),
+        !note_refusal("widget", std::time::Instant::now()),
         "el mismo episodio no se avisa dos veces"
     );
     // La ventana vuelve: el episodio se cierra y el próximo fallo se avisa.
     close_episode("widget");
-    assert!(note_refusal("widget"), "un episodio nuevo vuelve a avisar");
+    assert!(
+        note_refusal("widget", std::time::Instant::now()),
+        "un episodio nuevo vuelve a avisar"
+    );
 }
 
 /// La ventana destruida se olvida (#314, S18): su vigilancia se borra y no
@@ -2631,7 +2921,7 @@ fn an_attempt_in_flight_does_not_recreate_the_watch_of_a_destroyed_window() {
     // Un intento en vuelo: ni el rechazo ni el reintento pueden recrear la
     // entrada de una ventana que ya no existe.
     assert!(
-        !note_refusal("widget"),
+        !note_refusal("widget", std::time::Instant::now()),
         "una ventana destruida no avisa de un rechazo"
     );
     schedule_attempt("widget", MOVE_STILL_FOR);
@@ -2681,11 +2971,14 @@ fn disarming_the_gate_schedules_one_attempt_per_watched_window() {
     );
 }
 
-/// Un rechazo avisa **una vez** por episodio, no programa nada y, si el
-/// episodio se cierra, vuelve a avisar (#314).
+/// Un rechazo avisa **una vez** por episodio y, si el episodio se cierra,
+/// vuelve a avisar (#314, S12).
+///
+/// El rechazo ya no es el final: cada uno programa su reintento, con el
+/// enfriamiento que crece con los rechazos del episodio (S3).
 #[cfg(target_os = "linux")]
 #[test]
-fn a_refusal_warns_once_per_episode_and_schedules_nothing() {
+fn a_refusal_warns_once_per_episode_and_keeps_retrying() {
     let _guard = GateGuard::take();
     // La ventana vigilada.
     record_move("widget");
@@ -2693,32 +2986,38 @@ fn a_refusal_warns_once_per_episode_and_schedules_nothing() {
 
     // El primer fallo del episodio se avisa…
     assert!(
-        note_refusal("widget"),
+        note_refusal("widget", std::time::Instant::now()),
         "el primer fallo del episodio se avisa"
     );
     // …y el mismo episodio no avisa dos veces.
     assert!(
-        !note_refusal("widget"),
+        !note_refusal("widget", std::time::Instant::now()),
         "el mismo episodio no se avisa dos veces"
     );
-    // Un rechazo no programa ningún reintento: lo reintenta el siguiente
-    // `Moved` o el siguiente desarme.
-    assert!(
-        scheduled_retries().is_empty(),
-        "un rechazo no programa nada: {:?}",
+    // Cada rechazo programa su reintento: el rechazo no es el final.
+    assert_eq!(
+        scheduled_retries().len(),
+        2,
+        "cada rechazo programa su reintento: {:?}",
         scheduled_retries()
     );
 
     // La ventana vuelve: el episodio se cierra y el próximo fallo se avisa.
     close_episode("widget");
-    assert!(note_refusal("widget"), "un episodio nuevo vuelve a avisar");
+    assert!(
+        note_refusal("widget", std::time::Instant::now()),
+        "un episodio nuevo vuelve a avisar"
+    );
 }
 
-/// La puerta vencida es una puerta desarmada: consultarla no programa nada ni
-/// cambia la secuencia (#314).
+/// La puerta vencida es una puerta desarmada: **consultarla** no programa
+/// nada ni cambia la secuencia (#314).
+///
+/// La caducidad programa el reintento, pero no la consulta: la puerta sigue
+/// siendo una consulta pura (D25).
 #[cfg(target_os = "linux")]
 #[test]
-fn the_expired_gate_schedules_nothing() {
+fn querying_the_expired_gate_schedules_nothing() {
     let _guard = GateGuard::take();
     // Una ventana vigilada: sin ella, la caducidad no tenía a quién reintentar
     // y la prueba no probaría nada.
@@ -2738,7 +3037,7 @@ fn the_expired_gate_schedules_nothing() {
     );
     assert!(
         scheduled_retries().is_empty(),
-        "una puerta vencida no programa nada: {:?}",
+        "consultar la puerta vencida no programa nada: {:?}",
         scheduled_retries()
     );
 }
