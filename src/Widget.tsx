@@ -1608,7 +1608,7 @@ export function Widget() {
         if (!current() || !mon) return;
         const g = geoOf(mon);
         const snap = nearestEdge(g.area, cx / g.sf, cy / g.sf);
-        const saved = await api.patchConfig({ dockEdge: snap.edge, dockOffset: snap.offset, dockMonitor: g.monitor });
+        const saved = await api.setDockPlacement({ dockEdge: snap.edge, dockOffset: snap.offset, dockMonitor: g.monitor });
         if (!current()) return;
         setGeo(g);
         applyConfig(saved);

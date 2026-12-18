@@ -500,7 +500,7 @@ fn save_config(
     state: State<'_, AppState>,
     config: AppConfig,
 ) -> Result<AppConfig, String> {
-    let (old, config) = update_config(&state, |current| *current = config)?;
+    let (old, config) = update_config(&state, |current| current.apply_saved_config(config))?;
     // La invalidación de 9Router ya ocurrió dentro de la transacción de config.
     // Las cuentas eliminadas se llevan sus secretos del almacén del sistema.
     for gone in old
@@ -575,6 +575,20 @@ fn patch_config(
         config,
         native_error,
     })
+}
+
+/// El frontend propone el acople de la tira; el backend valida y escribe borde,
+/// desplazamiento y pantalla en una transacción, y lo publica por `config-changed`.
+#[tauri::command]
+fn set_dock_placement(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    placement: config::DockPlacement,
+) -> Result<AppConfig, String> {
+    placement.validate()?;
+    let (_, config) = update_config(&state, |current| current.apply_dock_placement(placement))?;
+    let _ = app.emit("config-changed", &config);
+    Ok(config)
 }
 
 /// La pantalla de la tira sigue a la observada (#314, S12).
@@ -2038,6 +2052,7 @@ pub fn run() {
             save_config,
             choose_locale,
             patch_config,
+            set_dock_placement,
             secret_status,
             set_secret,
             email_status,

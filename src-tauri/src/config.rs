@@ -133,14 +133,12 @@ pub struct AppConfig {
 
 /// Campos que el widget puede cambiar por su cuenta. Deliberadamente no incluye
 /// cuentas ni secretos: un snapshot obsoleto del widget no puede borrar cuentas.
+/// Tampoco incluye `dock_monitor`: sólo lo escribe el backend.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct WidgetPatch {
     pub dock_edge: Option<String>,
     pub dock_offset: Option<f64>,
-    /// `null` explícito = sin monitor concreto; ausente = no cambiar.
-    #[serde(default, deserialize_with = "double_option")]
-    pub dock_monitor: Option<Option<String>>,
     pub provider_order: Option<Vec<String>>,
     pub hidden_providers: Option<Vec<String>>,
     /// Personalización inmediata (#97): se aplica al momento y se persiste por
@@ -155,13 +153,37 @@ pub struct WidgetPatch {
     pub accent_color: Option<String>,
 }
 
-/// Distingue un campo ausente (`None`) de un `null` explícito (`Some(None)`).
-fn double_option<'de, D, T>(de: D) -> Result<Option<Option<T>>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-    T: Deserialize<'de>,
-{
-    Deserialize::deserialize(de).map(Some)
+/// Propuesta del frontend para el acople de la tira: borde, posición y
+/// pantalla viajan juntos en una transacción validada por el backend.
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DockPlacement {
+    pub dock_edge: String,
+    pub dock_offset: f64,
+    pub dock_monitor: Option<String>,
+}
+
+impl DockPlacement {
+    /// Valida antes de tocar la config: un borde desconocido se rechaza (no se
+    /// sanea a `top`) y la pantalla, si viene, debe tener nombre real.
+    pub fn validate(&self) -> Result<(), String> {
+        if !matches!(self.dock_edge.as_str(), "top" | "bottom" | "left" | "right") {
+            return Err(format!("borde de acople no soportado: {}", self.dock_edge));
+        }
+        if !self.dock_offset.is_finite() {
+            return Err("el desplazamiento debe ser un número finito".into());
+        }
+        if let Some(monitor) = &self.dock_monitor {
+            let name = monitor.trim();
+            if name.is_empty() {
+                return Err("la pantalla no puede estar vacía".into());
+            }
+            if name.chars().count() > 256 {
+                return Err("el nombre de la pantalla supera los 256 caracteres".into());
+            }
+        }
+        Ok(())
+    }
 }
 
 impl AppConfig {
@@ -173,9 +195,6 @@ impl AppConfig {
         }
         if let Some(offset) = patch.dock_offset {
             self.dock_offset = offset;
-        }
-        if let Some(monitor) = patch.dock_monitor {
-            self.dock_monitor = monitor;
         }
         if let Some(order) = patch.provider_order {
             self.provider_order = order;
@@ -204,6 +223,23 @@ impl AppConfig {
         if let Some(accent_color) = patch.accent_color {
             self.accent_color = accent_color;
         }
+    }
+
+    /// Guardado completo de Ajustes: reemplaza todo menos `dock_monitor`, que
+    /// sólo escribe el backend, para que una foto vieja no pise la pantalla.
+    pub fn apply_saved_config(&mut self, incoming: AppConfig) {
+        let dock_monitor = self.dock_monitor.clone();
+        *self = incoming;
+        self.dock_monitor = dock_monitor;
+    }
+
+    /// Aplica una propuesta ya validada de borde, desplazamiento y pantalla en
+    /// una sola escritura.
+    pub fn apply_dock_placement(&mut self, placement: DockPlacement) {
+        self.dock_edge = placement.dock_edge;
+        self.dock_offset = placement.dock_offset;
+        // Se guarda recortado: `validate` mide el nombre sin espacios sobrantes.
+        self.dock_monitor = placement.dock_monitor.map(|name| name.trim().to_string());
     }
 }
 
@@ -1071,8 +1107,39 @@ mod tests {
         assert_eq!(untouched.sanitized(), saved.sanitized());
     }
 
+    /// El patch del widget ya no puede escribir la pantalla: `dockMonitor` se
+    /// ignora aunque venga en el JSON, mientras el resto del patch sigue vivo.
     #[test]
-    fn widget_patch_can_clear_the_monitor_and_hidden_providers() {
+    fn widget_patch_cannot_write_dock_monitor_and_keeps_edge() {
+        let mut cfg = AppConfig::default();
+        cfg.dock_monitor = Some("DELL".into());
+        let patch: WidgetPatch =
+            serde_json::from_str(r#"{"dockMonitor":"X","dockEdge":"left"}"#).unwrap();
+        cfg.apply_widget_patch(patch);
+        assert_eq!(cfg.dock_monitor, Some("DELL".into()));
+        assert_eq!(cfg.dock_edge, "left");
+    }
+
+    /// El patch del widget sigue aplicando `dockOffset` sin tocar el resto.
+    #[test]
+    fn widget_patch_still_sets_dock_offset_and_keeps_everything_else() {
+        let mut cfg = AppConfig {
+            dock_edge: "left".into(),
+            dock_monitor: Some("DELL".into()),
+            compact: true,
+            ..Default::default()
+        };
+        let mut expected = cfg.clone();
+        expected.dock_offset = 0.25;
+        let patch: WidgetPatch = serde_json::from_str(r#"{"dockOffset":0.25}"#).unwrap();
+        cfg.apply_widget_patch(patch);
+        assert_eq!(cfg, expected);
+    }
+
+    /// Los campos que el patch sí conserva (`hiddenProviders`) siguen aplicándose
+    /// aunque el JSON traiga un `dockMonitor` que ahora se ignora.
+    #[test]
+    fn widget_patch_clears_hidden_providers_without_touching_dock_monitor() {
         let mut cfg = AppConfig::default();
         cfg.dock_monitor = Some("DELL".into());
         cfg.hidden_providers = vec!["nan".into()];
@@ -1080,8 +1147,192 @@ mod tests {
             serde_json::from_str(r#"{"dockMonitor":null,"hiddenProviders":[]}"#).unwrap();
         cfg.apply_widget_patch(patch);
         let cfg = cfg.sanitized();
-        assert_eq!(cfg.dock_monitor, None);
+        assert_eq!(cfg.dock_monitor, Some("DELL".into()));
         assert!(cfg.hidden_providers.is_empty());
+    }
+
+    /// El guardado completo de Ajustes conserva la pantalla actual del backend,
+    /// pero toma todos los demás campos de la config entrante.
+    #[test]
+    fn apply_saved_config_keeps_current_dock_monitor_and_takes_the_rest() {
+        let mut current = AppConfig::default();
+        current.dock_monitor = Some("eDP-1".into());
+        let incoming = AppConfig {
+            dock_edge: "left".into(),
+            dock_offset: 0.75,
+            refresh_minutes: 17,
+            compact: true,
+            dock_monitor: Some("HDMI-A-1".into()),
+            ..Default::default()
+        };
+        let mut expected = incoming.clone();
+        expected.dock_monitor = Some("eDP-1".into());
+        current.apply_saved_config(incoming);
+        assert_eq!(current, expected);
+    }
+
+    /// El contrato JSON con el frontend es camelCase también para la propuesta
+    /// de acople (pantalla `null` = sin monitor explícito).
+    #[test]
+    fn dock_placement_deserializes_camel_case_from_frontend_json() {
+        let placement: DockPlacement =
+            serde_json::from_str(r#"{"dockEdge":"top","dockOffset":0.5,"dockMonitor":null}"#)
+                .unwrap();
+        assert_eq!(
+            placement,
+            DockPlacement {
+                dock_edge: "top".into(),
+                dock_offset: 0.5,
+                dock_monitor: None,
+            }
+        );
+    }
+
+    /// Una propuesta válida escribe borde, desplazamiento y pantalla juntos y no
+    /// toca ningún otro campo de la config.
+    #[test]
+    fn dock_placement_valid_proposal_sets_only_edge_offset_and_monitor() {
+        let mut cfg = AppConfig {
+            refresh_minutes: 9,
+            compact: true,
+            ..Default::default()
+        };
+        let mut expected = cfg.clone();
+        expected.dock_edge = "right".into();
+        expected.dock_offset = 0.8;
+        expected.dock_monitor = Some("HDMI-A-1".into());
+        let placement = DockPlacement {
+            dock_edge: "right".into(),
+            dock_offset: 0.8,
+            dock_monitor: Some("HDMI-A-1".into()),
+        };
+        placement.validate().unwrap();
+        cfg.apply_dock_placement(placement);
+        assert_eq!(cfg, expected);
+    }
+
+    /// `None` en la propuesta significa «sin monitor explícito» y limpia la elección.
+    #[test]
+    fn dock_placement_none_monitor_clears_existing_dock_monitor() {
+        let mut cfg = AppConfig::default();
+        cfg.dock_monitor = Some("DELL".into());
+        let placement = DockPlacement {
+            dock_edge: "bottom".into(),
+            dock_offset: 0.4,
+            dock_monitor: None,
+        };
+        placement.validate().unwrap();
+        cfg.apply_dock_placement(placement);
+        assert_eq!(cfg.dock_monitor, None);
+    }
+
+    /// Una propuesta inválida se rechaza. El comando llama a `validate` antes de
+    /// abrir la transacción de config, así que lo rechazado no escribe nada; ese
+    /// orden vive en `set_dock_placement` y no se puede probar sin una app de Tauri.
+    #[test]
+    fn dock_placement_rejects_invalid_proposals() {
+        let invalid = [
+            (
+                "borde desconocido",
+                DockPlacement {
+                    dock_edge: "middle".into(),
+                    dock_offset: 0.5,
+                    dock_monitor: None,
+                },
+            ),
+            (
+                "offset NaN",
+                DockPlacement {
+                    dock_edge: "top".into(),
+                    dock_offset: f64::NAN,
+                    dock_monitor: None,
+                },
+            ),
+            (
+                "offset infinito",
+                DockPlacement {
+                    dock_edge: "top".into(),
+                    dock_offset: f64::INFINITY,
+                    dock_monitor: None,
+                },
+            ),
+            (
+                "offset infinito negativo",
+                DockPlacement {
+                    dock_edge: "top".into(),
+                    dock_offset: f64::NEG_INFINITY,
+                    dock_monitor: None,
+                },
+            ),
+            (
+                "monitor en blanco",
+                DockPlacement {
+                    dock_edge: "top".into(),
+                    dock_offset: 0.5,
+                    dock_monitor: Some("   ".into()),
+                },
+            ),
+            (
+                "monitor vacío",
+                DockPlacement {
+                    dock_edge: "top".into(),
+                    dock_offset: 0.5,
+                    dock_monitor: Some(String::new()),
+                },
+            ),
+            (
+                "monitor de 257 caracteres",
+                DockPlacement {
+                    dock_edge: "top".into(),
+                    dock_offset: 0.5,
+                    dock_monitor: Some("x".repeat(257)),
+                },
+            ),
+        ];
+        for (case, placement) in invalid {
+            assert!(placement.validate().is_err(), "{case}");
+        }
+    }
+
+    /// Un offset finito fuera de 0..=1 es válido: `sanitized()` lo acota como hoy.
+    /// El nombre de pantalla en el límite de 256 caracteres también se acepta.
+    #[test]
+    fn dock_placement_validate_accepts_finite_out_of_range_offset_and_max_monitor() {
+        for offset in [1.5, -0.25] {
+            let placement = DockPlacement {
+                dock_edge: "bottom".into(),
+                dock_offset: offset,
+                dock_monitor: Some("x".repeat(256)),
+            };
+            assert!(placement.validate().is_ok(), "offset {offset}");
+        }
+    }
+
+    /// El backend decide qué se guarda: el nombre de la pantalla se guarda sin
+    /// espacios sobrantes, o nunca coincidiría con el que dice el sistema.
+    #[test]
+    fn dock_placement_stores_the_trimmed_monitor_name() {
+        let mut cfg = AppConfig::default();
+        let placement = DockPlacement {
+            dock_edge: "top".into(),
+            dock_offset: 0.5,
+            dock_monitor: Some("  HDMI-A-1 ".into()),
+        };
+        placement.validate().unwrap();
+        cfg.apply_dock_placement(placement);
+        assert_eq!(cfg.dock_monitor, Some("HDMI-A-1".into()));
+    }
+
+    /// El límite de 256 cuenta caracteres, no bytes: con acentos, 256 entran y 257 no.
+    #[test]
+    fn dock_placement_monitor_limit_counts_characters_not_bytes() {
+        let named = |name: String| DockPlacement {
+            dock_edge: "top".into(),
+            dock_offset: 0.5,
+            dock_monitor: Some(name),
+        };
+        assert!(named("é".repeat(256)).validate().is_ok());
+        assert!(named("é".repeat(257)).validate().is_err());
     }
 
     #[test]

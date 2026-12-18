@@ -232,7 +232,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T18 | S6 | inline | hecho | — — la firma del monitor incluye el área de trabajo y la escala: lo que el frontend usa para colocar.
 - T19 | S6 | inline | hecho | — — los tests que dependen de la regla quedan `#[cfg(target_os = "linux")]`, para que `cargo test --locked` compile en Windows y macOS.
 - T20 | S11 | inline | hecho | — — la puerta vive en la regla y se consulta **antes** de decidir.
-- T23 | S14 | inline | pendiente | — — el backend como único escritor de `dockMonitor`: el frontend propone, el backend decide y escribe. **Ahora importa más**: con T11 y T41 hecha en la PR 1.2 hay **dos escritores** de `dockMonitor` (el frontend al soltar el arrastre propio y el backend al observar la pantalla dueña); el owner lo sabe por el texto de la PR y esta tarea es la que lo deja en uno.
+- T23 | S14 | inline | hecho | — — el backend como único escritor de `dockMonitor`: el frontend propone, el backend decide y escribe. **Ahora importa más**: con T11 y T41 hecha en la PR 1.2 hay **dos escritores** de `dockMonitor` (el frontend al soltar el arrastre propio y el backend al observar la pantalla dueña); el owner lo sabe por el texto de la PR y esta tarea es la que lo deja en uno.
 - T25 | S1-S13 | inline | hecho | — — el corte en tres unidades encadenadas: la regla pura, el backend como autoridad y la reacción del frontend.
 - T27 | S1-S13 | inline | hecho | — — la verificación de cada unidad por separado.
 - T29 | S1-S13 | inline | hecho | `2821e85` — rebase sobre `upstream/main` (121 commits): conflictos resueltos, checks verdes (`cargo test --locked --lib`, `npm test` 392, `npx biome ci`, inventario i18n, `cargo fmt --check`).

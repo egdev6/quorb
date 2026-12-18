@@ -158,6 +158,7 @@ const widgetEffects = vi.hoisted(() => ({
   setPosition: vi.fn(),
   monitors: vi.fn(),
   patch: vi.fn(),
+  placement: vi.fn(),
   stateWrite: vi.fn(),
   cancel: vi.fn(async () => {}),
   // La puerta del arrastre (#314): el backend tiene que saber si la persona
@@ -232,6 +233,7 @@ vi.mock('./api', () => ({
     setWidgetBounds: widgetEffects.bounds,
     setSurfaceClip: widgetEffects.clip,
     patchConfig: widgetEffects.patch,
+    setDockPlacement: widgetEffects.placement,
     cancelWidgetPlacement: widgetEffects.cancel,
     setDragActive: widgetEffects.drag,
     dragSessionSeq: widgetEffects.dragSeq,
@@ -758,7 +760,7 @@ describe('Widget effect mutation ordering', () => {
         if (!delayBeforeDispatch) releasePosition();
       });
     });
-    widgetEffects.patch.mockImplementation(async (patch: { dockEdge: Edge; dockOffset: number; dockMonitor: string | null }) => ({
+    widgetEffects.placement.mockImplementation(async (patch: { dockEdge: Edge; dockOffset: number; dockMonitor: string | null }) => ({
       accounts: [],
       nineRouter: { baseUrl: '' },
       ...patch,
@@ -799,13 +801,13 @@ describe('Widget effect mutation ordering', () => {
     const up = grip.onPointerUp(pointer(1000));
     await flush();
     const earlyReads = widgetEffects.outerPosition.mock.calls.length - 1;
-    const earlySnaps = widgetEffects.patch.mock.calls.length;
+    const earlySnaps = widgetEffects.placement.mock.calls.length;
     let snapCommitted = false;
     let cleanupSnap = () => {};
     const commitSnapIfReady = async () => {
       // Model React's post-pointerup commit once config and dragging state change.
       // Use Widget's actual placement effect to apply the resulting native bounds.
-      if (!snapCommitted && widgetEffects.states[SLOT.dragging] === false && widgetEffects.patch.mock.calls.length > 0) {
+      if (!snapCommitted && widgetEffects.states[SLOT.dragging] === false && widgetEffects.placement.mock.calls.length > 0) {
         const cleanup = commitWidget().placement.run();
         if (typeof cleanup === 'function') cleanupSnap = cleanup;
         snapCommitted = true;
@@ -863,7 +865,7 @@ describe('Widget effect mutation ordering', () => {
     widgetEffects.setPosition.mockImplementation(async (next: { x: number; y: number }) => {
       position = { ...next };
     });
-    widgetEffects.patch.mockImplementation(async (patch: { dockEdge: Edge; dockOffset: number }) => ({
+    widgetEffects.placement.mockImplementation(async (patch: { dockEdge: Edge; dockOffset: number; dockMonitor: string | null }) => ({
       accounts: [],
       nineRouter: { baseUrl: '' },
       ...patch,
@@ -937,9 +939,20 @@ describe('Widget effect mutation ordering', () => {
     await flush();
     await f.grip.onPointerUp(f.pointer(40));
     const snap = nearestEdge(geo.area, 760 + 408 * expected, 40 * expected);
-    expect(widgetEffects.patch).toHaveBeenCalledTimes(1);
-    expect(widgetEffects.patch.mock.calls[0][0]).toMatchObject({ dockEdge: snap.edge, dockOffset: snap.offset });
+    expect(widgetEffects.placement).toHaveBeenCalledTimes(1);
+    expect(widgetEffects.placement.mock.calls[0][0]).toMatchObject({ dockEdge: snap.edge, dockOffset: snap.offset });
     expect(widgetEffects.states[SLOT.dragging]).toBe(false);
+  });
+
+  it('proposes the placement to the backend on drop instead of writing dockMonitor (#314)', async () => {
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    await f.grip.onPointerUp(f.pointer(40));
+    const snap = nearestEdge(geo.area, 760 + 8, 40);
+    expect(widgetEffects.placement).toHaveBeenCalledTimes(1);
+    expect(widgetEffects.placement).toHaveBeenCalledWith({ dockEdge: snap.edge, dockOffset: snap.offset, dockMonitor: 'display' });
+    expect(widgetEffects.patch.mock.calls.some((call) => 'dockMonitor' in (call[0] as Record<string, unknown>))).toBe(false);
   });
 
   it.each([
@@ -1022,7 +1035,7 @@ describe('Widget effect mutation ordering', () => {
     for (const release of [...releases]) release();
     await flush();
     expect(widgetEffects.setPosition).toHaveBeenCalledTimes(1);
-    expect(widgetEffects.patch).not.toHaveBeenCalled();
+    expect(widgetEffects.placement).not.toHaveBeenCalled();
     if (cancel === 'new gesture') expect(widgetEffects.states[SLOT.dragging]).toBe(true);
   });
 
@@ -1043,12 +1056,12 @@ describe('Widget effect mutation ordering', () => {
     releaseRead({ x: 760, y: 0 });
     await oldUp;
     await flush();
-    expect({ patches: widgetEffects.patch.mock.calls.length, dragging: widgetEffects.states[SLOT.dragging] }).toEqual({ patches: 0, dragging: true });
+    expect({ patches: widgetEffects.placement.mock.calls.length, dragging: widgetEffects.states[SLOT.dragging] }).toEqual({ patches: 0, dragging: true });
     f.acceptFrame(1000, 8);
     await flush();
     await f.grip.onPointerUp(f.pointer(1000, 8));
-    expect(widgetEffects.patch).toHaveBeenCalledTimes(1);
-    expect(widgetEffects.patch.mock.calls[0][0]).toMatchObject({ dockEdge: 'bottom' });
+    expect(widgetEffects.placement).toHaveBeenCalledTimes(1);
+    expect(widgetEffects.placement.mock.calls[0][0]).toMatchObject({ dockEdge: 'bottom' });
   });
 
   it('does not snap or write state after unmount during a pointerup read', async () => {
@@ -1068,7 +1081,7 @@ describe('Widget effect mutation ordering', () => {
     const writes = widgetEffects.stateWrite.mock.calls.length;
     releaseRead({ x: 760, y: 0 });
     await up;
-    expect(widgetEffects.patch).not.toHaveBeenCalled();
+    expect(widgetEffects.placement).not.toHaveBeenCalled();
     expect(widgetEffects.stateWrite).toHaveBeenCalledTimes(writes);
   });
 
@@ -1076,7 +1089,7 @@ describe('Widget effect mutation ordering', () => {
     const f = dragFixture();
     if (failure === 'origin') widgetEffects.outerPosition.mockRejectedValueOnce(new Error('origin failed'));
     if (failure === 'move') widgetEffects.setPosition.mockRejectedValueOnce(new Error('move failed'));
-    if (failure === 'snap') widgetEffects.patch.mockRejectedValueOnce(new Error('snap failed'));
+    if (failure === 'snap') widgetEffects.placement.mockRejectedValueOnce(new Error('snap failed'));
     f.grip.onPointerDown(f.pointer(40));
     await flush();
     if (failure === 'origin') {
@@ -1093,7 +1106,7 @@ describe('Widget effect mutation ordering', () => {
     await flush();
     await f.grip.onPointerUp(f.pointer(1000, 8));
     expect(widgetEffects.states[SLOT.dragging]).toBe(false);
-    expect(widgetEffects.patch.mock.calls.at(-1)?.[0]).toMatchObject({ dockEdge: 'bottom' });
+    expect(widgetEffects.placement.mock.calls.at(-1)?.[0]).toMatchObject({ dockEdge: 'bottom' });
   });
 
   it.each(['onPointerUp', 'onPointerCancel'] as const)('preserves RAF coalescing and settles the accepted frame on %s', async (finish) => {
@@ -1108,7 +1121,7 @@ describe('Widget effect mutation ordering', () => {
     await f.grip[finish](f.pointer(1000));
     expect(widgetEffects.setPosition).toHaveBeenCalledTimes(1);
     expect(widgetEffects.setPosition.mock.calls[0][0]).toMatchObject({ x: 760, y: 960 });
-    expect(widgetEffects.patch.mock.calls[0][0]).toMatchObject({ dockEdge: 'bottom' });
+    expect(widgetEffects.placement.mock.calls[0][0]).toMatchObject({ dockEdge: 'bottom' });
     expect(widgetEffects.states[SLOT.dragging]).toBe(false);
   });
 
@@ -1118,13 +1131,13 @@ describe('Widget effect mutation ordering', () => {
     await flush();
     await f.grip.onPointerUp(f.pointer(1000, 8));
     expect(widgetEffects.states[SLOT.dragging]).toBe(true);
-    expect(widgetEffects.patch).not.toHaveBeenCalled();
+    expect(widgetEffects.placement).not.toHaveBeenCalled();
     f.grip.onPointerMove(f.pointer(1000));
     expect(f.frames.size).toBe(1);
     await f.grip.onPointerUp(f.pointer(1000));
     expect(f.frames.size).toBe(0);
     expect(widgetEffects.setPosition).not.toHaveBeenCalled();
-    expect(widgetEffects.patch.mock.calls[0][0]).toMatchObject({ dockEdge: 'top' });
+    expect(widgetEffects.placement.mock.calls[0][0]).toMatchObject({ dockEdge: 'top' });
     expect(widgetEffects.states[SLOT.dragging]).toBe(false);
   });
 
@@ -1133,7 +1146,7 @@ describe('Widget effect mutation ordering', () => {
     f.grip.onPointerDown(f.pointer(40));
     await flush();
     let releasePatch!: (config: unknown) => void;
-    widgetEffects.patch.mockImplementationOnce(
+    widgetEffects.placement.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           releasePatch = resolve;
@@ -1141,7 +1154,7 @@ describe('Widget effect mutation ordering', () => {
     );
     const oldUp = f.grip.onPointerUp(f.pointer(40));
     await flush();
-    expect(widgetEffects.patch).toHaveBeenCalledTimes(1);
+    expect(widgetEffects.placement).toHaveBeenCalledTimes(1);
     if (cancel === 'new gesture') f.grip.onPointerDown(f.pointer(40, 8));
     else if (typeof f.unmount === 'function') f.unmount();
     const writes = widgetEffects.stateWrite.mock.calls.length;
