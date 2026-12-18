@@ -33,6 +33,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(target_os = "linux")]
 use std::sync::Mutex;
 use std::time::Duration;
+#[cfg(target_os = "linux")]
+use std::time::Instant;
 
 use crate::detail_geometry::Bounds;
 
@@ -128,7 +130,7 @@ pub(crate) fn arm_drag_until(deadline: std::time::Instant) {
 /// La puerta la arma el frontend (`set_drag_active`): cada aviso renueva el
 /// plazo. Desarmarla reintenta la corrección de cada ventana vigilada.
 pub(crate) fn set_dragging(active: bool, seq: u64) {
-    let disarmed = {
+    let (disarmed, armed) = {
         let mut gate = drag_state().lock().unwrap_or_else(|e| e.into_inner());
         if seq < gate.seq {
             return;
@@ -136,11 +138,19 @@ pub(crate) fn set_dragging(active: bool, seq: u64) {
         gate.seq = seq;
         let was_armed = gate.deadline.is_some();
         gate.deadline = active.then(|| std::time::Instant::now() + DRAG_GATE_TTL);
-        was_armed && !active
+        (was_armed && !active, !was_armed && active)
     };
     if disarmed {
         retry_watched_windows();
     }
+    #[cfg(target_os = "linux")]
+    if armed {
+        // La puerta acaba de armarse: su propia caducidad programa el
+        // reintento de las ventanas vigiladas (#314, S2).
+        watch_gate_expiry();
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = armed;
 }
 
 /// La escala de la semilla: un número que ningún contador de avisos alcanza.
@@ -511,10 +521,79 @@ pub(crate) fn decide_after_move(
 pub(crate) enum Recovery {
     InPlace,
     /// El gestor no concedió el movimiento: el aviso sale una vez por
-    /// episodio y no se reintenta (aquí no: ver #314).
+    /// episodio y el reintento espera al enfriamiento (#314, S3).
     Refused,
     Unknown,
     Superseded,
+}
+
+/// La pantalla a la que la config debe seguir (#314, S12/S14).
+///
+/// `None` cuando no hay nada que escribir.
+#[cfg(target_os = "linux")]
+pub(crate) fn decide_config_reconcile(
+    label: &str,
+    observed: Option<&str>,
+    configured: Option<&str>,
+    dragging: bool,
+) -> Option<String> {
+    // Sólo la tira escribe la config (#314, S12): el panel es de la tira.
+    if label != crate::WIDGET {
+        return None;
+    }
+    // En el drop no se observa nada (#314, S14): la persona propone.
+    if dragging {
+        return None;
+    }
+    // Sin observación no hay nada que seguir: el destino es el del config.
+    let observed = observed?;
+    // Ya dice lo mismo: no hay nada que escribir.
+    if Some(observed) == configured {
+        return None;
+    }
+    Some(observed.to_string())
+}
+
+/// La config sigue a la pantalla observada (#314, S12/S14).
+///
+/// La escritura va por la transacción atómica y sale por `config-changed`;
+/// un fallo al escribir no puede romper la colocación.
+#[cfg(target_os = "linux")]
+pub(crate) fn reconcile_owner_monitor<W: FnOnce(&str) -> Result<(), String>>(
+    label: &str,
+    observed: Option<&str>,
+    configured: Option<&str>,
+    dragging: bool,
+    write: W,
+) -> Option<String> {
+    let Some(target) = decide_config_reconcile(label, observed, configured, dragging) else {
+        return None;
+    };
+    if let Err(error) = write(&target) {
+        eprintln!("quorb:#314: no se pudo seguir la pantalla de la tira: {error}");
+    }
+    Some(target)
+}
+
+/// La pantalla que dice la observación (#314, D15): la dueña de la
+/// posición observada, si es una pantalla alcanzable y tiene nombre.
+#[cfg(target_os = "linux")]
+pub(crate) fn observed_owner_screen(
+    system: &[crate::visibility::Monitor],
+    compositor_monitors: Option<&[crate::visibility::Monitor]>,
+    current: Option<crate::visibility::Rect>,
+    compositor_position: Option<(i32, i32)>,
+) -> Option<String> {
+    let compositor_monitors = compositor_monitors?;
+    let (x, y) = compositor_position?;
+    let current = current?;
+    // La dueña tiene que ser alcanzable: si no, el config apuntaría a una
+    // pantalla donde la ventana no puede estar (#314, D15).
+    let frames = crate::compositor::Frames::new(system, compositor_monitors);
+    let measured = crate::compositor::Offset::measured((current.x, current.y), (x, y));
+    let reachable = frames.reachable(measured);
+    let rect = crate::visibility::Rect::new(x, y, current.w, current.h);
+    crate::visibility::owner_of(&rect, &reachable).and_then(|monitor| monitor.name.clone())
 }
 
 #[cfg(target_os = "linux")]
@@ -537,6 +616,21 @@ pub(crate) async fn recover_after_move(
     }
     // El monitor preferido de este camino es el del **config**: el respaldo.
     let chosen = dock_monitor(window);
+    // La config sigue a la pantalla observada (#314, S12/S14): sin esto, el
+    // panel se queda en la pantalla anterior y la tira se separa de él.
+    reconcile_owner_monitor(
+        window.label(),
+        observed_owner_screen(
+            &inputs.system,
+            inputs.compositor_monitors.as_deref(),
+            inputs.current,
+            inputs.compositor_position,
+        )
+        .as_deref(),
+        chosen.as_deref(),
+        dragging(),
+        |monitor| crate::write_dock_monitor(tauri::Manager::app_handle(window), monitor),
+    );
     let Some(current) = inputs.current else {
         return Recovery::Unknown;
     };
@@ -606,9 +700,9 @@ async fn move_window_to(
     if !is_refusal(report.status) {
         return MoveOutcome::Superseded;
     }
-    // Un rechazo significa que otro tiene el control de la ventana: aquí no se
-    // reintenta (lo reintenta el siguiente `Moved` o el desarme: ver #314).
-    if note_refusal(&label) {
+    // Un rechazo significa que otro tiene el control de la ventana: no se
+    // reintenta en seguida, sino cuando termine el enfriamiento (#314, S3).
+    if note_refusal(&label, Instant::now()) {
         eprintln!(
             "quorb:#314: la ventana fuera de pantalla no se pudo devolver: {:?}",
             report.reason
@@ -617,14 +711,185 @@ async fn move_window_to(
     MoveOutcome::Refused
 }
 
+/// Un rechazo no es el final: la ventana sigue sin verse, así que el intento
+/// siguiente queda programado para cuando termine el enfriamiento (#314, S3).
+///
+/// El aviso sale una vez por episodio: el motivo se dice una vez.
 #[cfg(target_os = "linux")]
-pub(crate) fn note_refusal(label: &str) -> bool {
-    let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
-    let watch = watches.entry(label.to_string()).or_default();
-    if watch.destroyed() {
-        return false;
+pub(crate) fn note_refusal(label: &str, now: Instant) -> bool {
+    let (warn, wait) = {
+        let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+        let watch = watches.entry(label.to_string()).or_default();
+        if watch.destroyed() {
+            // La ventana ya no existe: no hay rechazo que anotar (#314).
+            return false;
+        }
+        let wait = watch.refuse(now);
+        (watch.warn_refusal(), wait)
+    };
+    // El reintento se programa **fuera** del lock de la vigilancia.
+    schedule_attempt(label, wait);
+    warn
+}
+
+/// La cadena no depende de que pase nada externo: un intento que no puede
+/// actuar deja el siguiente programado (#314, S5).
+#[cfg(target_os = "linux")]
+pub(crate) fn prepare_attempt(label: &str, now: Instant, attempt: u64, gate_armed: bool) -> Step {
+    if !may_act(label, attempt, gate_armed) {
+        return if gate_armed {
+            Step::GateArmed
+        } else {
+            Step::Superseded
+        };
     }
-    watch.warn_refusal()
+    // La ventana puede morir entre la guarda y la espera: el hilo de UI la
+    // destruye en cualquier momento.
+    #[cfg(all(test, target_os = "linux"))]
+    destroy_watch_before_the_wait(label);
+    let wait = {
+        let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+        let Some(watch) = watches.get_mut(label) else {
+            // Sin vigilancia no hay nada que hacer: no hay cadena que seguir.
+            return Step::Superseded;
+        };
+        if watch.destroyed() {
+            // La ventana ya no existe: no hay nada que corregir ni que
+            // reintentar.
+            return Step::Superseded;
+        }
+        watch.wait_until(now)
+    };
+    match wait {
+        Some(wait) => {
+            // El intento se reprograma solo: la cadena sigue viva sin que pase
+            // nada externo.
+            schedule_attempt(label, wait);
+            Step::Wait(wait)
+        }
+        None => Step::Act,
+    }
+}
+
+/// La visibilidad de la ventana (#314): un viaje al hilo de UI.
+///
+/// La guarda mira el lock de la vigilancia **antes** y **después** de la
+/// pregunta: si estuviera tomado, el hilo de UI podría pedir el mismo lock y
+/// los dos se esperarían (#314).
+#[cfg(target_os = "linux")]
+fn ask_visibility(window: Option<&tauri::WebviewWindow>, forced: Option<bool>) -> bool {
+    #[cfg(all(test, target_os = "linux"))]
+    note_visibility_sample(true);
+    let visible = match forced {
+        Some(forced) => forced,
+        None => match window {
+            Some(window) => window.is_visible().unwrap_or(true),
+            // Sin ventana que preguntar se asume visible: la consulta que
+            // falla no dice que la ventana esté oculta.
+            None => true,
+        },
+    };
+    #[cfg(all(test, target_os = "linux"))]
+    note_visibility_sample(false);
+    visible
+}
+
+/// Un «no supe» no cierra el episodio (#314, S4): la ventana sigue sin saber
+/// dónde está, así que el intento se reprograma con el retroceso creciente.
+///
+/// La cadena tiene tope: agotado, no queda nada corriendo en silencio. Una
+/// ventana oculta no está en ninguna pantalla: su ciclo para.
+#[cfg(target_os = "linux")]
+pub(crate) fn resolve_unknown(label: &str, now: Instant) {
+    // La pregunta va **fuera** del lock: `is_visible` es un viaje al hilo de
+    // UI y el hilo de UI puede pedir el mismo lock (#314).
+    let visible = {
+        let (window, forced) = {
+            let watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+            match watches.get(label) {
+                Some(watch) => (watch.window.clone(), watch.visible),
+                None => (None, None),
+            }
+        };
+        ask_visibility(window.as_ref(), forced)
+    };
+    let wait = {
+        let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+        let watch = watches.entry(label.to_string()).or_default();
+        if watch.destroyed() {
+            // La ventana ya no existe: no hay nada que reintentar.
+            return;
+        }
+        let count = watch.note_unknown();
+        if !visible || count > UNKNOWN_MAX {
+            // El ciclo se para: un movimiento nuevo o la colocación lo reinician.
+            watch.close_unknown();
+            None
+        } else {
+            let wait = growing_backoff(count);
+            watch.set_unknown_until(now, wait);
+            Some(wait)
+        }
+    };
+    if let Some(wait) = wait {
+        schedule_attempt(label, wait);
+    }
+}
+
+/// El plazo vencido es una puerta desarmada: un desarme perdido es justo el
+/// caso en que la ventana que quedó fuera no recibe ningún `Moved` nuevo.
+#[cfg(target_os = "linux")]
+pub(crate) fn retry_on_gate_expiry() {
+    if drag_gate_expired() {
+        retry_watched_windows();
+    }
+}
+
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn drag_gate_expired() -> bool {
+    let mut gate = drag_state().lock().unwrap_or_else(|e| e.into_inner());
+    match gate.deadline {
+        Some(deadline) if std::time::Instant::now() < deadline => false,
+        Some(_) => {
+            gate.deadline = None;
+            true
+        }
+        None => false,
+    }
+}
+
+#[cfg(all(target_os = "linux", not(test)))]
+fn gate_deadline() -> Option<Instant> {
+    drag_state()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .deadline
+}
+
+/// El vigilante de la caducidad, sin su temporizador (#314, S2): cuando el
+/// plazo venció, las ventanas vigiladas vuelven a intentarlo.
+#[cfg(target_os = "linux")]
+pub(crate) async fn guard_gate_expiry(wait: Duration) {
+    tokio::time::sleep(wait).await;
+    retry_on_gate_expiry();
+}
+
+/// La puerta vigila su propia caducidad (#314, S2): si el desarme se pierde,
+/// la ventana que quedó fuera de pantalla ya no tiene ningún `Moved` que la
+/// despierte.
+///
+/// En las pruebas el vigilante no se arma: un temporizador de fondo añadiría
+/// intentos a la lista global de intentos y volvería las pruebas intermitentes.
+#[cfg(target_os = "linux")]
+fn watch_gate_expiry() {
+    #[cfg(not(test))]
+    tauri::async_runtime::spawn(async {
+        while let Some(deadline) = gate_deadline() {
+            let wait =
+                deadline.saturating_duration_since(Instant::now()) + Duration::from_millis(50);
+            guard_gate_expiry(wait).await;
+        }
+    });
 }
 
 /// Las ventanas a las que la regla de visibilidad se aplica (#314): la
@@ -701,16 +966,22 @@ pub(crate) fn schedule_attempt(label: &str, delay: Duration) {
 /// Tras desarmar la puerta, cada ventana vigilada vuelve a intentarlo (#314).
 #[cfg(target_os = "linux")]
 fn retry_watched_windows() {
-    let labels: Vec<String> = {
-        let watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+    let now = Instant::now();
+    let delays: Vec<(String, Duration)> = {
+        let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
         watches
-            .iter()
+            .iter_mut()
             .filter(|(_, watch)| !watch.destroyed())
-            .map(|(label, _)| label.clone())
+            .map(|(label, watch)| {
+                // Un enfriamiento pendiente manda: otro tiene el control de la
+                // ventana.
+                let wait = watch.wait_until(now).unwrap_or(Duration::ZERO);
+                (label.clone(), wait.max(MOVE_STILL_FOR))
+            })
             .collect()
     };
-    for label in labels {
-        schedule_attempt(&label, MOVE_STILL_FOR);
+    for (label, delay) in delays {
+        schedule_attempt(&label, delay);
     }
 }
 
@@ -754,16 +1025,25 @@ pub(crate) fn close_episode(label: &str) {
 #[cfg(target_os = "linux")]
 async fn attempt_correction(window: &tauri::WebviewWindow, attempt: u64) {
     let label = window.label().to_string();
-    // La persona agarró la tira dentro de la espera: no se corrige a mitad de un arrastre.
-    if !may_act(&label, attempt, dragging()) {
-        return;
+    // Sin desarme no llega ningún `Moved` nuevo: la caducidad de la puerta
+    // programa el reintento de las ventanas vigiladas (#314, S2).
+    retry_on_gate_expiry();
+    match prepare_attempt(&label, Instant::now(), attempt, dragging()) {
+        // La puerta armada u otro intento más reciente: ese manda.
+        Step::GateArmed | Step::Superseded => return,
+        // El enfriamiento o el «no supe» siguen mandando: el intento quedó
+        // reprogramado.
+        Step::Wait(_) => return,
+        Step::Act => {}
     }
     let anchor = correction_anchor(window);
     match recover_after_move(window, anchor).await {
         Recovery::InPlace | Recovery::Superseded => close_episode(&label),
-        // Un rechazo ya avisó (una vez por episodio) y un «no supe» no cierra
-        // el episodio.
-        Recovery::Refused | Recovery::Unknown => {}
+        // Un rechazo ya avisó (una vez por episodio) y ya programó su reintento.
+        Recovery::Refused => {}
+        // Un «no supe» no cierra el episodio: la cadena se reprograma con su
+        // retroceso creciente (#314, S4).
+        Recovery::Unknown => resolve_unknown(&label, Instant::now()),
     }
 }
 
@@ -791,15 +1071,69 @@ pub(crate) fn has_anchor(label: &str) -> bool {
 #[cfg(target_os = "linux")]
 pub(crate) const MOVE_STILL_FOR: Duration = Duration::from_millis(400);
 
+/// Un rechazo significa que otro tiene el control de la ventana: reintentar
+/// en seguida sólo repite el rechazo (#314, S7).
+#[cfg(target_os = "linux")]
+pub(crate) const MOVE_COOLDOWN: Duration = Duration::from_secs(2);
+
+/// La espera no pasa de aquí, por más que el gestor siga rechazando.
+///
+/// Lo que acota el tope es la insistencia, no la oportunidad: el reintento
+/// nunca se abandona (si el gestor concede más tarde, la ventana vuelve).
+#[cfg(target_os = "linux")]
+pub(crate) const MOVE_COOLDOWN_MAX: Duration = Duration::from_secs(30);
+
+/// El tope es de **esa** cadena: el de los rechazos es otro (y su reintento
+/// no se abandona nunca) (#314, S6).
+#[cfg(target_os = "linux")]
+pub(crate) const UNKNOWN_MAX: u32 = 6;
+
+/// La espera que **crece** con los intentos de una cadena (#314, S3):
+/// 2 s → 4 s → 8 s → 16 s → 30 s.
+///
+/// La usan las dos cadenas (la de los rechazos y la de los «no supe»): cada
+/// una con su contador, pero el mismo crecimiento y el mismo tope.
+#[cfg(target_os = "linux")]
+fn growing_backoff(attempts: u32) -> Duration {
+    // El desplazamiento se acota antes de desplazar: un episodio con muchos
+    // intentos no puede desbordar el desplazamiento del número.
+    let factor = 1u32 << attempts.saturating_sub(1).min(8);
+    (MOVE_COOLDOWN * factor).min(MOVE_COOLDOWN_MAX)
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Step {
+    /// La puerta del arrastre está armada: no se corrige nada. No hace falta
+    /// reprogramar: el desarme y la caducidad del plazo ya lo hacen.
+    GateArmed,
+    /// Otro intento es más reciente: ese manda (no habría dos cadenas).
+    Superseded,
+    /// El enfriamiento o el «no supe» siguen mandando: el intento se
+    /// reprograma dentro del plazo.
+    Wait(Duration),
+    Act,
+}
+
 /// Lo que el backend recuerda de una ventana entre movimientos (#314): cada
-/// `Moved` difiere un intento.
+/// `Moved` difiere un intento, y el episodio lleva la cuenta de los rechazos
+/// y de los «no supe».
 #[cfg(target_os = "linux")]
 #[derive(Debug, Default)]
 pub(crate) struct MoveWatch {
     window: Option<tauri::WebviewWindow>,
+    /// El fin del enfriamiento: otro tiene el control de la ventana.
+    cooldown_until: Option<Instant>,
+    unknown_until: Option<Instant>,
     attempt: u64,
+    /// El enfriamiento crece con los rechazos del episodio.
+    refusals: u32,
+    /// El retroceso crece con los «no supe» del episodio.
+    unknowns: u32,
     warned: bool,
     destroyed: bool,
+    /// El seam de las pruebas: sin ventana real no hay nada que preguntar.
+    visible: Option<bool>,
 }
 
 #[cfg(target_os = "linux")]
@@ -820,6 +1154,10 @@ impl MoveWatch {
     pub(crate) fn destroy(&mut self) {
         self.window = None;
         self.warned = false;
+        self.cooldown_until = None;
+        self.unknown_until = None;
+        self.refusals = 0;
+        self.unknowns = 0;
         self.destroyed = true;
     }
 
@@ -839,8 +1177,69 @@ impl MoveWatch {
         true
     }
 
+    /// El episodio se cierra: el próximo fallo vuelve a avisar y los dos
+    /// contadores empiezan de cero (un episodio nuevo, con su base).
     pub(crate) fn close_episode(&mut self) {
         self.warned = false;
+        self.refusals = 0;
+        self.cooldown_until = None;
+        self.unknowns = 0;
+        self.unknown_until = None;
+    }
+
+    /// Anota un rechazo: hasta cuándo no se reintenta (#314, S3).
+    ///
+    /// El enfriamiento **crece** con los rechazos del episodio (2 s → 4 s →
+    /// 8 s → 16 s → 30 s): un rechazo puede repetirse mucho tiempo y esperar
+    /// lo mismo entre intento e intento no gana nada, sólo insiste.
+    pub(crate) fn refuse(&mut self, now: Instant) -> Duration {
+        self.refusals += 1;
+        let wait = growing_backoff(self.refusals);
+        self.cooldown_until = Some(now + wait);
+        wait
+    }
+
+    /// Anota un «no supe»: la ventana sigue sin saber dónde está (#314, S4).
+    pub(crate) fn note_unknown(&mut self) -> u32 {
+        self.unknowns += 1;
+        self.unknowns
+    }
+
+    /// La cadena de «no supe» para (#314, S6): su plazo se limpia y el contador
+    /// **no** se reinicia, así que la cadena no vuelve a arrancar sola.
+    ///
+    /// La cadena de **rechazos** no se toca: son dos contadores
+    /// independientes y el tope de una no corta a la otra.
+    pub(crate) fn close_unknown(&mut self) {
+        self.unknown_until = None;
+    }
+
+    pub(crate) fn set_unknown_until(&mut self, now: Instant, wait: Duration) {
+        self.unknown_until = Some(now + wait);
+    }
+
+    /// Cuánto falta para el siguiente intento (#314); `None` si puede actuar
+    /// ahora.
+    ///
+    /// Un plazo vencido se limpia: si no, el intento esperaría un plazo ya
+    /// pasado y la cadena no volvería a actuar nunca.
+    pub(crate) fn wait_until(&mut self, now: Instant) -> Option<Duration> {
+        let mut until: Option<Instant> = None;
+        if let Some(deadline) = self.cooldown_until {
+            if deadline > now {
+                until = Some(deadline);
+            } else {
+                self.cooldown_until = None;
+            }
+        }
+        if let Some(deadline) = self.unknown_until {
+            if deadline > now {
+                until = Some(until.map_or(deadline, |u: Instant| u.max(deadline)));
+            } else {
+                self.unknown_until = None;
+            }
+        }
+        until.map(|until| until - now)
     }
 }
 
@@ -875,12 +1274,98 @@ pub(crate) fn reset_watches() {
         .unwrap_or_else(|e| e.into_inner())
         .clear();
     clear_retries();
+    #[cfg(all(test, target_os = "linux"))]
+    visibility_guards()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clear();
+    // El seam de la destrucción también se limpia: un test que lo arma y
+    // falla antes de gastarlo no puede dejarle la ventana muerta al
+    // siguiente.
+    DESTROY_BEFORE_WAIT.store(false, std::sync::atomic::Ordering::SeqCst);
 }
 
 #[cfg(all(test, target_os = "linux"))]
 pub(crate) fn reserve_attempt(label: &str) -> u64 {
     let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
     watches.entry(label.to_string()).or_default().next_attempt()
+}
+
+/// La visibilidad de la ventana vigilada: el seam permite fingirla sin una
+/// ventana real (#314).
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn set_visibility(label: &str, visible: bool) {
+    let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+    watches.entry(label.to_string()).or_default().visible = Some(visible);
+}
+
+/// Si el episodio de una ventana sigue abierto: un episodio cerrado vuelve a
+/// avisar del fallo.
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn episode_open(label: &str) -> bool {
+    let watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+    watches
+        .get(label)
+        .map(|watch| watch.warned)
+        .unwrap_or(false)
+}
+
+/// Si el lock de la vigilancia está tomado ahora mismo: la pregunta al gestor
+/// no puede hacerse con él.
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn watches_lock_held() -> bool {
+    matches!(
+        window_watches().try_lock(),
+        Err(std::sync::TryLockError::WouldBlock)
+    )
+}
+
+/// Las guardas de la pregunta de visibilidad: si el lock estaba tomado antes
+/// y después de la pregunta.
+#[cfg(all(test, target_os = "linux"))]
+fn visibility_guards() -> &'static Mutex<Vec<(bool, bool)>> {
+    static GUARDS: std::sync::OnceLock<Mutex<Vec<(bool, bool)>>> = std::sync::OnceLock::new();
+    GUARDS.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// Anota una guarda de la pregunta: hace falta saber si es la de antes.
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn note_visibility_sample(before: bool) {
+    visibility_guards()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push((before, watches_lock_held()));
+}
+
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn visibility_guard_samples() -> Vec<(bool, bool)> {
+    visibility_guards()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
+/// La ventana vigilada puede morir entre la guarda del intento y su espera
+/// (#314): el hilo de UI la destruye en cualquier momento.
+///
+/// El seam lo reproduce en las pruebas.
+#[cfg(all(test, target_os = "linux"))]
+static DESTROY_BEFORE_WAIT: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Destruye la ventana vigilada entre la guarda del intento y su espera: así
+/// se reproduce la carrera.
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn destroy_the_watch_before_the_wait() {
+    DESTROY_BEFORE_WAIT.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// La ventana puede morir entre la guarda del intento y su espera (#314).
+#[cfg(all(test, target_os = "linux"))]
+fn destroy_watch_before_the_wait(label: &str) {
+    if DESTROY_BEFORE_WAIT.swap(false, std::sync::atomic::Ordering::SeqCst) {
+        forget_window(label);
+    }
 }
 
 /// El anclaje que dice la configuración: la ventana que quedó fuera vuelve pegada al **mismo** borde.

@@ -1,4 +1,5 @@
 import widget from '../Widget.tsx?raw';
+import startup from './use-widget-startup.ts?raw';
 import { Widget, nextDragSeq } from '../Widget';
 import { createElement, isValidElement, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -1768,6 +1769,18 @@ describe('the localized placement reason', () => {
 // «Cargando…»/«Ajustes» en pending, nombres en inglés al resolver, fallo
 // definitivo con «Reintentar» + tools en `es`, un error ajeno que no rompe el
 // neutro, y la colocación normal (efecto real) mostrando antes del temporizador.
+describe('the detail follows the strip when the backend reconciles the screen (#314)', () => {
+  it('the front re-derives the geometry from the config when the backend writes it', () => {
+    // El backend avisa por `config-changed` y el front vuelve a leer la config…
+    expect(startup).toContain("listen('config-changed'");
+    // …y la geometía se resuelve con el monitor de esa config…
+    expect(widget).toContain('const dockMonitor = config ? config.dockMonitor : null;');
+    expect(widget).toContain('resolveGeo(dockMonitor)');
+    // …así que el panel se recalcula al momento, sin esperar al sondeo.
+    expect(widget).toContain('}, [dockMonitor]);');
+  });
+});
+
 describe('Widget startup wiring (#271, revisión)', () => {
   const geo = {
     area: { x: 0, y: 0, w: 1920, h: 1080 },
