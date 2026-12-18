@@ -11,6 +11,8 @@ mod config_transaction;
 mod detail_geometry;
 mod email;
 mod history;
+#[cfg(target_os = "linux")]
+mod hyprland_events;
 mod i18n;
 mod installer_locale;
 mod login;

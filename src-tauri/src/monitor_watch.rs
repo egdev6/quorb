@@ -119,6 +119,19 @@ pub(crate) fn recheck(app: &AppHandle) {
     );
 }
 
+/// El socket puede avisar antes de que GDK actualice su lista; la firma filtra reintentos.
+#[cfg(target_os = "linux")]
+fn recheck_after_event(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        // Esperas acumuladas: revisa a los 0, 0,5 y 2 s del evento.
+        for ms in [0u64, 500, 1500] {
+            tokio::time::sleep(Duration::from_millis(ms)).await;
+            let tick = app.clone();
+            let _ = tauri::async_runtime::spawn_blocking(move || recheck(&tick)).await;
+        }
+    });
+}
+
 #[cfg(target_os = "linux")]
 fn connect_display_events(app: &AppHandle) {
     let app = app.clone();
@@ -150,6 +163,11 @@ pub(crate) fn start(app: AppHandle) {
     }
     #[cfg(target_os = "linux")]
     connect_display_events(&app);
+    #[cfg(target_os = "linux")]
+    crate::hyprland_events::start({
+        let app = app.clone();
+        move || recheck_after_event(app.clone())
+    });
     tauri::async_runtime::spawn(async move {
         while app.get_webview_window(WIDGET).is_none() {
             tokio::time::sleep(Duration::from_secs(1)).await;
@@ -187,38 +205,25 @@ mod tests {
         signature("HDMI-1", (0, 0, 1920, 1080), (0, 0, 1920, 1040), 1.0)
     }
 
+    /// La firma compara nombre, rect, área de trabajo y escala: cada uno solo
+    /// ya la hace distinta y números iguales son iguales.
     #[test]
-    fn monitor_signature_equal_numbers_are_equal() {
-        assert_eq!(base(), base());
-    }
-
-    #[test]
-    fn monitor_signature_differs_on_name() {
-        assert_ne!(base(), hdmi());
-    }
-
-    #[test]
-    fn monitor_signature_differs_on_rect() {
-        assert_ne!(
-            base(),
-            signature("DP-1", (1, 0, 1920, 1080), (0, 0, 1920, 1040), 1.0)
-        );
-    }
-
-    #[test]
-    fn monitor_signature_differs_on_work_area() {
-        assert_ne!(
-            base(),
-            signature("DP-1", (0, 0, 1920, 1080), (0, 0, 1920, 1000), 1.0)
-        );
-    }
-
-    #[test]
-    fn monitor_signature_differs_on_scale() {
-        assert_ne!(
-            base(),
-            signature("DP-1", (0, 0, 1920, 1080), (0, 0, 1920, 1040), 1.5)
-        );
+    fn monitor_signature_compares_every_dimension() {
+        let rect: (i32, i32, u32, u32) = (0, 0, 1920, 1080);
+        let work: (i32, i32, u32, u32) = (0, 0, 1920, 1040);
+        let moved: (i32, i32, u32, u32) = (1, 0, 1920, 1080);
+        let shrunk: (i32, i32, u32, u32) = (0, 0, 1920, 1000);
+        let d = |rect, work, scale| signature("DP-1", rect, work, scale);
+        let cases = [
+            ("equal", base(), base(), false),
+            ("name", base(), hdmi(), true),
+            ("rect", base(), d(moved, work, 1.0), true),
+            ("work area", base(), d(rect, shrunk, 1.0), true),
+            ("scale", base(), d(rect, work, 1.5), true),
+        ];
+        for (case, left, right, differ) in cases {
+            assert_eq!(left != right, differ, "caso: {case}");
+        }
     }
 
     #[test]
