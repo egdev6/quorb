@@ -1,0 +1,41 @@
+# #314 PR2 · la reconciliación no pisa la elección, y los pendientes del owner
+
+> Qué es: el tercer slice de la PR2 de #314. Atiende lo que el owner pidió el 18/12 al aprobar la PR 1.2: que la reconciliación no pierda la pantalla elegida, que los reintentos paren con la ventana oculta y tres menores.
+> Estado: implementado y verificado en `feat/314-pr2-un-escritor`, sobre los commits de T23 y T9, **sin commit**. Sin push y sin PR; cada commit se pide antes al contributor.
+
+## Specs
+
+- **S1** (owner, #402, 2026-12-18): «**La PR2 tiene que resolverlo**, junto con el escritor único de `dockMonitor`: o la reconciliación no pisa una elección explícita, o la pantalla efectiva se guarda aparte de la elegida.» Y su contexto: «La reconciliación de `decide_config_reconcile` (`widget_placement.rs:534-557`) puede sobrescribir una pantalla elegida en Ajustes si el compositor rechaza la colocación. Eso contradice el punto 1 de la decisión del 04/12 en #314 («el config solo cambia cuando la persona arrastra o elige otra pantalla»).»
+  - Aceptación (la propuesta aprobada): si `dockMonitor` tiene valor, la reconciliación **no escribe** cuando esa pantalla ya no está conectada o cuando hay un rechazo abierto; si no tiene valor, sigue escribiendo; con la pantalla conectada y sin rechazo, un arrastre con el compositor sigue actualizando la config (lo que hizo T41). Sin cambio de formato del config.
+- **S2** (owner, #402): «**Reintentos con la ventana oculta.** La cadena de rechazos (`note_refusal`, `attempt_correction`) no mira la visibilidad: una tira oculta en la bandeja sigue reintentando cada 30 s con una llamada a `hyprctl`. Que pare como ya para la cadena de «no supe» (`:824`).»
+  - Aceptación: con la ventana oculta la cadena de rechazos no programa más intentos ni llama a `hyprctl`, igual que la de «no supe»; probado por efecto con el seam `visible`.
+- **S3** (owner, #402): «**Tests de comportamiento para el cableado.** La reconciliación y el vigilante de la puerta solo están cubiertos por pins de texto del fuente (`include_str!`, y `auto-hide.test.ts`). Al menos un test de comportamiento para la reconciliación.»
+  - Aceptación: tests por efecto de la reconciliación: pantalla desconectada, rechazo abierto, pantalla conectada que sigue al compositor, sin elección previa, y que el panel no escribe.
+- **S4** (owner, #402, menores): «El comentario de `:825` dice que un movimiento nuevo reinicia la cadena de «no supe», pero `record_move` no toca `unknowns`.» / «Pueden convivir dos `watch_gate_expiry` si se desarma y se rearma la puerta mientras el anterior duerme. Es inocuo, pero se puede evitar.» / «`write_dock_monitor` (`lib.rs:585`) no está acotado a Linux y puede dar `dead_code` en Windows y macOS.»
+  - Aceptación: el comentario dice lo que el código hace; nunca hay dos vigilantes de la caducidad; `write_dock_monitor` queda detrás de `#[cfg(target_os = "linux")]`.
+- **S5** (contributor, L2): «1. 1 + 2 + 3 en un slice, con mi propuesta para la reconciliación (recomendada)»
+  - Aceptación: los tres puntos van juntos; sin push, sin PR, el commit se pide antes.
+
+## Límites declarados (para decirlos en la PR)
+
+- Un rechazo en el arranque con la pantalla elegida **conectada**: la escritura de la reconciliación precede al primer rechazo, así que el primer intento aún puede escribir la pantalla donde quedó la ventana.
+- Al reconectar la pantalla elegida, la tira vuelve sola porque `monitors-changed` (T9) hace que el frontend recoloque sobre `dockMonitor`; si el compositor lo rechaza, se repite el límite anterior.
+- Con la pantalla elegida desconectada, un arrastre de la persona con el compositor a otra pantalla no actualiza la config.
+- Un arrastre del compositor que **cierra un episodio de rechazo** no se sigue hasta el siguiente `Moved`: la reconciliación corre antes de la corrección que cierra el episodio. Ejemplo: la tira atascada fuera de pantalla con un rechazo abierto, que la persona arrastra a otra pantalla conectada; la config conserva la anterior hasta el siguiente movimiento.
+- El punto 4 del owner («una única fuente de nombres») queda **parcial**: se comprobó con nombres reales que coinciden en Hyprland y XWayland, pero la propuesta del frontend usa nombres del sistema y la reconciliación los del compositor. **Consecuencia:** si algun día difieren, la pantalla elegida se da por desconectada: no se pisa la config, pero tampoco se sigue al compositor (falla seguro, en silencio).
+
+## Tasks
+
+- T1 | S1, S3 | worker | hecho | — — `decide_config_reconcile` recibe si la pantalla elegida sigue conectada y si hay un rechazo abierto; ayudante puro para lo primero y `refusal_open` sobre `MoveWatch`; tests de comportamiento (los casos existentes se conservan).
+- T2 | S2 | worker | hecho | — — La cadena de rechazos para con la ventana oculta, como la de «no supe»; test con el seam `visible`.
+- T3 | S4 | worker | hecho | — — Los tres menores.
+- T4 | S1-S5 | inline | hecho | — — Checks, línea `Risk`, verificación independiente y el plan.
+- T5 | S5 | inline | pendiente | — — Avisar al contributor y pedir el OK del commit.
+
+## Log
+
+- L1: «vale que nos falta meter de la pr2 segun lo planeado ?»
+- L2: elección del contributor: «1. 1 + 2 + 3 en un slice, con mi propuesta para la reconciliación (recomendada)». Siguen vigentes: sin push, sin PR y los commits se avisan antes; comentarios sólo con el porqué.
+- L3: verificación independiente (`gentle-ai-verify`, ítems 3 y 4, sin `cargo` ni procesos en segundo plano): PASS en S1-S5, sin bloqueos. Recorrió la tabla de verdad de `decide_config_reconcile`, la disciplina de candados (la visibilidad se pregunta siempre fuera del lock de la vigilancia y ningún hilo de UI espera un lock que tenga un worker), todos los entrelazados de armado, desarmado y rearmado del vigilante de la caducidad (ninguno deja uno de menos ni dos) y que no se debilitó ninguna aserción existente. Observaciones y qué se hizo: (A1) un arrastre del compositor que cierra un episodio de rechazo no se sigue hasta el siguiente `Moved` [declarado en los límites, sin cambio de código: cambiar el orden arriesga lo que ya funciona]; (A2) la consecuencia de los nombres distintos [declarada en los límites y en el doc de `screen_is_connected`]; (A3) el cableado de `watch_gate_expiry` no se prueba por efecto [no se añadió: la prueba propuesta usa `include_str!`, el patrón que el owner criticó]; (A4) la pregunta de visibilidad fuera del lock sólo estaba probada para `resolve_unknown` [añadida `the_refusal_chain_asks_visibility_outside_the_watch_lock`]. Además: tres filas más en la tabla de la reconciliación, la condición simplificada a `!configured_present || refusal_open` y dos comentarios recortados. Aparte: la aserción «visible» sobre `scheduled_retries` en el test de la ventana oculta no prueba la visibilidad (`record_move` programa siempre); la que prueba la reanudación es `Step::Act`.
+- L4: estado verificado el 2026-12-18, sin commit. `cargo test --lib widget_placement` 115/115; suite Rust completa omitiendo `email::` 886 OK; `cargo fmt --check` limpio (tras una pasada de `cargo fmt` por la prueba nueva escrita a mano); `cargo check` sólo con el warning previo; `cargo check --tests` con los `cfg` de Linux invertidos: 0 errores (confirma que acotar `write_dock_monitor` a Linux no rompe fuera de Linux). **Tamaño:** este slice añade +254/-32 en archivos existentes (producción 110, tests 144) más este documento (~55). Acumulado de la PR2 desde `main`: +1187/-73 en archivos con seguimiento más ~55 de documentos nuevos = **~1315 contando como GitHub**; implementación más tests: ~1100 de 1500. **Queda poco margen (~185 contando documentos).** `Risk: items 3 y 4` (la reconciliación y la cadena de reintentos son código compartido con el seguimiento del arrastre del compositor de la PR 1.2; disciplina de candados del registro de vigilancia y propiedad del vigilante de la caducidad; verificador independiente; tests por comportamiento, sin `include_str!` nuevos).
+- L5: para la descripción de la PR2: orden T23 (escritor único), T9 (vigilante por evento), este slice; y declarar los límites de arriba, que el owner debe poder ver antes de dar por resuelto «no pisa una elección explícita».

@@ -254,6 +254,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T45 | S25 | worker | hecho | `3e54c36` — identificadores de Rust en inglés (producción y pruebas).
 - T46 | S24 | worker | hecho | `79ecb45` — comentarios de producción reducidos al porqué; lo demás, a este documento.
 - T47 | S28 | contributor | pendiente | — — la evidencia en vivo del detalle recuperado y del arrastre del compositor sin ruido en el log; el DPI mixto se declara no probado si no se prueba.
+- T48 | S19 | worker | hecho | — — lo que el owner pidió el 18/12: la reconciliación no pisa la pantalla elegida (desconectada o con un rechazo abierto), los reintentos paran con la ventana oculta y tres menores. Detalle y límites en `314-pr2-reconciliacion.md`.
 
 ## Riesgo
 

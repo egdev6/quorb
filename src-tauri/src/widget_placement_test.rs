@@ -2516,6 +2516,38 @@ fn a_hidden_window_stops_the_unknown_chain() {
     );
 }
 
+/// Una ventana oculta para la cadena de rechazos (#314, S2): no programa más
+/// intentos; al volver a verse, un `Moved` nuevo arranca uno normal.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_hidden_window_stops_the_refusal_chain_and_a_visible_one_resumes_it() {
+    let _guard = GateGuard::take();
+    let now = std::time::Instant::now();
+    assert!(!refusal_open("widget"), "sin vigilancia no hay rechazo");
+    set_visibility("widget", false);
+    note_refusal("widget", now);
+    assert!(scheduled_retries().is_empty(), "oculta no programa");
+    assert!(refusal_open("widget"), "el rechazo queda anotado");
+
+    let after = now + MOVE_COOLDOWN + std::time::Duration::from_millis(1);
+    let attempt = reserve_attempt("widget");
+    let step = prepare_attempt("widget", after, attempt, false);
+    assert_eq!(step, Step::Hidden, "oculta no actúa ni reprograma");
+    assert!(scheduled_retries().is_empty(), "oculta no reprograma");
+
+    set_visibility("widget", true);
+    record_move("widget");
+    assert_eq!(
+        scheduled_retries(),
+        vec![("widget".to_string(), MOVE_STILL_FOR)],
+        "visible"
+    );
+    clear_retries();
+    let attempt = reserve_attempt("widget");
+    let step = prepare_attempt("widget", after, attempt, false);
+    assert_eq!(step, Step::Act, "el intento vuelve a actuar");
+}
+
 /// El tope del «no supe» no corta la cadena de los rechazos (#314, S6): son
 /// dos contadores independientes.
 #[cfg(target_os = "linux")]
@@ -2800,6 +2832,30 @@ fn the_visibility_is_asked_outside_the_watch_lock() {
     );
 }
 
+/// La cadena de rechazos también pregunta la visibilidad fuera del lock (#314).
+#[cfg(target_os = "linux")]
+#[test]
+fn the_refusal_chain_asks_visibility_outside_the_watch_lock() {
+    let _guard = GateGuard::take();
+    set_visibility("widget", true);
+    let now = std::time::Instant::now();
+    note_refusal("widget", now);
+    let attempt = reserve_attempt("widget");
+    let after = now + MOVE_COOLDOWN + std::time::Duration::from_millis(1);
+    let _ = prepare_attempt("widget", after, attempt, false);
+
+    let guards = visibility_guard_samples();
+    assert_eq!(
+        guards.len(),
+        4,
+        "dos preguntas, guardadas por los dos lados: {guards:?}"
+    );
+    assert!(
+        guards.iter().all(|(_, held)| !held),
+        "lock libre en cada muestra: {guards:?}"
+    );
+}
+
 /// La pregunta al gestor vive **dentro** de su guarda (#314).
 ///
 /// La guarda es lo que hace segura la pregunta: si alguien sacara la
@@ -2875,6 +2931,22 @@ fn the_gate_watcher_retries_the_watched_windows_when_the_deadline_passes() {
     );
 }
 
+/// Un solo vigilante de la caducidad a la vez (#314, S4): desarmar y rearmar
+/// la puerta mientras el anterior duerme no lanza otro.
+#[cfg(target_os = "linux")]
+#[test]
+fn only_one_gate_watcher_runs_at_a_time() {
+    let _guard = GateGuard::take();
+    assert!(claim_gate_watcher(), "el primero reclama");
+    assert!(!claim_gate_watcher(), "no conviven dos vigilantes");
+    arm_drag_until(std::time::Instant::now() + DRAG_GATE_TTL);
+    assert!(next_gate_wait().is_some(), "armada tiene espera");
+    assert!(!claim_gate_watcher(), "el rearme no lanza otro");
+    notify_drag(false);
+    assert_eq!(next_gate_wait(), None, "sin plazo no hay espera");
+    assert!(claim_gate_watcher(), "al salir suelta la propiedad");
+}
+
 /// El seam de la destrucción se limpia entre tests (#314).
 ///
 /// Si un test lo arma y falla antes de gastarlo, el siguiente hereda una
@@ -2928,11 +3000,76 @@ fn the_config_is_reconciled_only_with_an_observation_that_differs() {
         (crate::DETAIL, Some("HDMI-A-1"), Some("eDP-1"), false, None),
     ] {
         assert_eq!(
-            decide_config_reconcile(label, observed, configured, dragging),
+            decide_config_reconcile(label, observed, configured, dragging, true, false),
             expected.map(str::to_string),
             "la decisión no cambia: {label} {observed:?} {configured:?} {dragging}"
         );
     }
+}
+
+/// La reconciliación no pisa la elección de la persona (#314, S1/S3).
+#[cfg(target_os = "linux")]
+#[test]
+fn the_reconcile_does_not_overwrite_a_chosen_screen_that_cannot_be_followed() {
+    let (w, d) = (crate::WIDGET, crate::DETAIL);
+    let (obs, chosen) = (Some("HDMI-A-1"), Some("eDP-1"));
+    for (label, observed, configured, present, refusal, expected) in [
+        (w, obs, chosen, false, false, None),
+        (w, obs, chosen, true, true, None),
+        (w, obs, chosen, false, true, None),
+        (w, chosen, chosen, false, false, None),
+        (w, None, chosen, true, false, None),
+        (w, obs, chosen, true, false, Some("HDMI-A-1")),
+        (w, obs, None, false, false, Some("HDMI-A-1")),
+        (d, obs, chosen, true, false, None),
+    ] {
+        let mut written: Vec<String> = Vec::new();
+        let target = reconcile_owner_monitor(
+            label,
+            observed,
+            configured,
+            false,
+            present,
+            refusal,
+            |monitor: &str| {
+                written.push(monitor.to_string());
+                Ok(())
+            },
+        );
+        assert_eq!(target.as_deref(), expected, "{label} {present} {refusal}");
+        let expected_writes = expected
+            .map(|name| vec![name.to_string()])
+            .unwrap_or_default();
+        assert_eq!(written, expected_writes, "{label} {present} {refusal}");
+    }
+}
+
+/// La pantalla elegida sigue conectada si su nombre está en los monitores
+/// (#314, S1).
+#[cfg(target_os = "linux")]
+#[test]
+fn screen_is_connected_matches_the_monitor_name() {
+    let system = system_screens();
+    assert!(screen_is_connected("eDP-1", &system), "presente");
+    assert!(!screen_is_connected("DP-1", &system), "ausente");
+    let unnamed = [crate::visibility::Monitor {
+        name: None,
+        rect: system[0].rect,
+    }];
+    assert!(!screen_is_connected("eDP-1", &unnamed), "sin nombre");
+}
+
+/// El rechazo abierto del episodio se abre con un rechazo y se cierra con el
+/// episodio (#314, S1).
+#[cfg(target_os = "linux")]
+#[test]
+fn the_refusal_episode_opens_and_closes() {
+    let mut watch = MoveWatch::default();
+    assert!(!watch.refusal_open(), "sin rechazos");
+    watch.refuse(std::time::Instant::now());
+    assert!(watch.refusal_open(), "un rechazo lo abre");
+    watch.close_episode();
+    assert!(!watch.refusal_open(), "cerrarlo lo cierra");
 }
 
 /// Una observación sin nombre de pantalla no reconcilia nada (#314, S12).
@@ -2979,6 +3116,8 @@ fn the_config_write_follows_the_observed_screen_and_only_for_the_strip() {
             Some("HDMI-A-1"),
             Some("eDP-1"),
             false,
+            true,
+            false,
             record,
         )
     };
@@ -3005,6 +3144,8 @@ fn the_config_write_follows_the_observed_screen_and_only_for_the_strip() {
             Some("HDMI-A-1"),
             Some("eDP-1"),
             false,
+            true,
+            false,
             record,
         )
     };
@@ -3023,6 +3164,8 @@ fn a_failed_config_write_does_not_break_the_placement() {
         crate::WIDGET,
         Some("HDMI-A-1"),
         Some("eDP-1"),
+        false,
+        true,
         false,
         |_| Err("no se pudo escribir".to_string()),
     );

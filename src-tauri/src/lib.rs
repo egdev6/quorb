@@ -597,6 +597,7 @@ fn set_dock_placement(
 /// La escritura va por la transacción atómica (nunca el archivo a mano) y
 /// sale por `config-changed`: el front lo ve al momento y el detalle va con la
 /// tira en vez de quedarse en la pantalla anterior.
+#[cfg(target_os = "linux")]
 pub(crate) fn write_dock_monitor(app: &AppHandle, monitor: &str) -> Result<(), String> {
     let state = app
         .try_state::<AppState>()
