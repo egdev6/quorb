@@ -218,7 +218,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T6 | S6 | inline | hecho | — — el camino de #314 acotado a Linux (`#[cfg(target_os = "linux")]`), stub en las demás plataformas y el gate de #180 intacto.
 - T7 | S7, S9, S13 | inline | hecho | — — el compositor como capacidad (`CompositorFrame`, Hyprland de referencia, `Unavailable` como degradación); el corrimiento **medido** en cada comprobación y las pantallas alcanzables.
 - T8 | S8 | inline | hecho | — — el detalle entra con el helper compartido, sin copia de la regla.
-- T9 | S10 | inline | pendiente | — — el backend vigila las pantallas y avisa por evento (`monitors-changed`).
+- T9 | S10 | worker | hecho | — — el backend vigila las pantallas y avisa por evento (`monitors-changed`). Detalle en `314-pr2-t9-eventos.md`.
 - T10 | S11 | inline | hecho | — — la puerta de arrastre en el backend (`set_drag_active`) y en el front (`onGripDown`/`onGripUp`), con red de seguridad.
 - T21 | S11 | inline | hecho | — — la puerta caduca sola a los 10 s y el front la renueva cada 3 s mientras dura el gesto.
 - T22 | S11 | inline | hecho | — — la corrección no pelea con quien mueve la ventana: difiere 400 ms, enfriamiento de 2 s tras un rechazo, nada se mueve si el compositor no lista la ventana y el aviso sale una vez por episodio.

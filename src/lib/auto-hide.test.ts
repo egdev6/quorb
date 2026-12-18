@@ -4,6 +4,7 @@ import { Widget, nextDragSeq } from '../Widget';
 import { createElement, isValidElement, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import hook from './useDockReveal.ts?raw';
+import { listen } from '@tauri-apps/api/event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   finishReveal,
@@ -170,6 +171,7 @@ const widgetEffects = vi.hoisted(() => ({
   // El gesto del compositor (#180/#314): `startDragging` delega el movimiento.
   startDragging: vi.fn(async () => {}),
   listeners: new Map<string, ((event?: { payload?: unknown }) => void)[]>(),
+  unlistened: [] as string[],
   // Hook results isolated from the useState slots: text scale (#228) and reveal phase.
   textScale: undefined as number | undefined,
   phase: undefined as RevealPhase | undefined,
@@ -256,7 +258,9 @@ vi.mock('@tauri-apps/api/event', () => ({
     const list = widgetEffects.listeners.get(name) ?? [];
     list.push(handler);
     widgetEffects.listeners.set(name, list);
-    return () => {};
+    return () => {
+      widgetEffects.unlistened.push(name);
+    };
   }),
   emitTo: vi.fn(),
 }));
@@ -1791,6 +1795,139 @@ describe('the detail follows the strip when the backend reconciles the screen (#
     expect(widget).toContain('resolveGeo(dockMonitor)');
     // …así que el panel se recalcula al momento, sin esperar al sondeo.
     expect(widget).toContain('}, [dockMonitor]);');
+  });
+});
+
+// #314 (S1, S3): el backend vigila los monitores y avisa por `monitors-changed`;
+// el front reacciona al evento y no sondea por reloj.
+describe('the strip follows monitor changes by event (#314)', () => {
+  const monitor = { name: 'display', scaleFactor: 1, position: { x: 0, y: 0 }, size: { width: 1920, height: 1080 } };
+  const geo = {
+    area: { x: 0, y: 0, w: 1920, h: 1080 },
+    sf: 1,
+    monitor: 'display',
+    screen: { x: 0, y: 0, width: 1920, height: 1080 },
+  };
+  const config = { dockMonitor: 'display', accounts: [], nineRouter: { baseUrl: '' } };
+
+  const flush = async () => {
+    for (let i = 0; i < 24; i++) await Promise.resolve();
+  };
+  /** `window` con temporizadores para que el efecto del monitor pueda montarse. */
+  const installFakeWindow = () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {
+      setTimeout: globalThis.setTimeout,
+      clearTimeout: globalThis.clearTimeout,
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
+    });
+  };
+  /** Renderiza el Widget y devuelve el efecto del monitor (su única dependencia es `dockMonitor`). */
+  const mountMonitorEffect = () => {
+    widgetEffects.states[SLOT.config] = config;
+    widgetEffects.states[SLOT.geo] = geo;
+    widgetEffects.states[SLOT.stripSize] = { w: 400, h: 80 };
+    widgetEffects.stateIndex = 0;
+    widgetEffects.refIndex = 0;
+    widgetEffects.effects = [];
+    renderToStaticMarkup(createElement(Widget));
+    const effect = widgetEffects.effects.find((e) => e.deps?.length === 1 && e.deps[0] === 'display');
+    expect(effect).toBeDefined();
+    if (!effect) throw new Error('efecto del monitor no encontrado');
+    return () => effect.run();
+  };
+  const fireMonitorsChanged = () => {
+    for (const handler of widgetEffects.listeners.get('monitors-changed') ?? []) handler();
+  };
+
+  beforeEach(() => {
+    widgetEffects.listeners.delete('monitors-changed');
+    widgetEffects.unlistened = [];
+    widgetEffects.monitors.mockResolvedValue([monitor]);
+  });
+
+  afterEach(() => {
+    widgetEffects.listeners.delete('monitors-changed');
+    widgetEffects.states = [];
+    widgetEffects.refs = [];
+    widgetEffects.effects = [];
+    vi.resetAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('subscribes to monitors-changed before the initial monitor read', async () => {
+    installFakeWindow();
+    const run = mountMonitorEffect();
+    run();
+    await flush();
+    expect(widgetEffects.listeners.get('monitors-changed')).toHaveLength(1);
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
+    // Suscribirse primero evita perder un evento emitido antes de la primera lectura.
+    expect(vi.mocked(listen).mock.invocationCallOrder[0]).toBeLessThan(widgetEffects.monitors.mock.invocationCallOrder[0]);
+  });
+
+  it('does not re-read the monitors on a clock', async () => {
+    installFakeWindow();
+    const run = mountMonitorEffect();
+    run();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-reads on monitors-changed and updates geo only when the monitors changed', async () => {
+    installFakeWindow();
+    const run = mountMonitorEffect();
+    run();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
+    const before = widgetEffects.states[SLOT.geo];
+
+    fireMonitorsChanged();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(2);
+    expect(widgetEffects.states[SLOT.geo]).toBe(before);
+
+    widgetEffects.monitors.mockResolvedValue([{ ...monitor, scaleFactor: 2 }]);
+    fireMonitorsChanged();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(3);
+    expect(widgetEffects.states[SLOT.geo]).not.toBe(before);
+    expect(widgetEffects.states[SLOT.geo]).toMatchObject({ sf: 2, area: { x: 0, y: 0, w: 960, h: 540 } });
+  });
+
+  it('unsubscribes from monitors-changed on cleanup', async () => {
+    installFakeWindow();
+    const run = mountMonitorEffect();
+    const cleanup = run();
+    await flush();
+    expect(widgetEffects.listeners.get('monitors-changed')).toHaveLength(1);
+    (cleanup as () => void)();
+    await flush();
+    expect(widgetEffects.unlistened).toContain('monitors-changed');
+  });
+
+  it('unsubscribes when the listener resolves after cleanup', async () => {
+    installFakeWindow();
+    let resolveListen!: (fn: () => void) => void;
+    const unlisten = vi.fn();
+    vi.mocked(listen).mockImplementationOnce(
+      () =>
+        new Promise<() => void>((resolve) => {
+          resolveListen = resolve;
+        }),
+    );
+    const run = mountMonitorEffect();
+    const cleanup = run();
+    await flush();
+    expect(listen).toHaveBeenCalledWith('monitors-changed', expect.any(Function));
+    (cleanup as () => void)();
+    resolveListen(unlisten);
+    await flush();
+    expect(unlisten).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -705,16 +705,26 @@ export function Widget() {
   const dockMonitor = config ? config.dockMonitor : null;
   useEffect(() => {
     let alive = true;
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
     const update = () =>
       resolveGeo(dockMonitor).then((g) => {
         if (!alive || !g) return;
         setGeo((old) => (old && JSON.stringify(old) === JSON.stringify(g) ? old : g));
       });
+    // El backend es quien vigila los monitores; el front no sondea por reloj.
+    // La suscripción va antes de la lectura inicial para no perder un evento.
+    listen('monitors-changed', update)
+      .then((fn) => {
+        if (disposed) fn();
+        else unlisten = fn;
+      })
+      .catch(console.warn);
     update();
-    const id = window.setInterval(update, 15_000);
     return () => {
       alive = false;
-      window.clearInterval(id);
+      disposed = true;
+      unlisten?.();
     };
   }, [dockMonitor]);
 

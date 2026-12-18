@@ -15,6 +15,7 @@ mod i18n;
 mod installer_locale;
 mod login;
 mod model;
+mod monitor_watch;
 // La política pura de la bandeja unificada de Nexo (#281): ids y acciones del
 // menú del hub, sin Tauri. Se compila en todas las plataformas para poder
 // testearla; el plugin en sí sólo se registra en Windows.
@@ -1565,6 +1566,7 @@ fn start_main_ui(app: &AppHandle) -> tauri::Result<()> {
     }
 
     apply_shortcuts(app, &cfg.shortcuts);
+    monitor_watch::start(app.clone());
     // En Windows la bandeja la crea el plugin de Nexo de forma lazy (según el
     // hub); fuera de Windows se crea aquí como siempre. (#281)
     #[cfg(not(windows))]
@@ -2017,6 +2019,11 @@ pub fn run() {
                         }
                     }
                 }
+            }
+            // La escala está en la firma y GDK no avisa de ella: se revisa en el momento.
+            if let WindowEvent::ScaleFactorChanged { .. } = event {
+                let app = window.app_handle().clone();
+                tauri::async_runtime::spawn_blocking(move || monitor_watch::recheck(&app));
             }
             // La ventana se destruyó (#314, S18): su vigilancia se borra — no
             // hay ventana a la que devolver a su pantalla.
