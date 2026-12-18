@@ -1,7 +1,7 @@
 # #314 PR2 · la reconciliación no pisa la elección, y los pendientes del owner
 
 > Qué es: el tercer slice de la PR2 de #314. Atiende lo que el owner pidió el 18/12 al aprobar la PR 1.2: que la reconciliación no pierda la pantalla elegida, que los reintentos paren con la ventana oculta y tres menores.
-> Estado: implementado y verificado en `feat/314-pr2-un-escritor`, sobre los commits de T23 y T9, **sin commit**. Sin push y sin PR; cada commit se pide antes al contributor.
+> Estado: implementado y verificado en `feat/314-pr2-un-escritor`, sobre los commits de T23 y T9, commit `9b8a177`. Sin push y sin PR; cada commit se pide antes al contributor.
 
 ## Specs
 
@@ -26,11 +26,11 @@
 
 ## Tasks
 
-- T1 | S1, S3 | worker | hecho | — — `decide_config_reconcile` recibe si la pantalla elegida sigue conectada y si hay un rechazo abierto; ayudante puro para lo primero y `refusal_open` sobre `MoveWatch`; tests de comportamiento (los casos existentes se conservan).
-- T2 | S2 | worker | hecho | — — La cadena de rechazos para con la ventana oculta, como la de «no supe»; test con el seam `visible`.
-- T3 | S4 | worker | hecho | — — Los tres menores.
-- T4 | S1-S5 | inline | hecho | — — Checks, línea `Risk`, verificación independiente y el plan.
-- T5 | S5 | inline | pendiente | — — Avisar al contributor y pedir el OK del commit.
+- T1 | S1, S3 | worker | hecho | 9b8a177 — `decide_config_reconcile` recibe si la pantalla elegida sigue conectada y si hay un rechazo abierto; ayudante puro para lo primero y `refusal_open` sobre `MoveWatch`; tests de comportamiento (los casos existentes se conservan).
+- T2 | S2 | worker | hecho | 9b8a177 — La cadena de rechazos para con la ventana oculta, como la de «no supe»; test con el seam `visible`.
+- T3 | S4 | worker | hecho | 9b8a177 — Los tres menores.
+- T4 | S1-S5 | inline | hecho | 9b8a177 — Checks, línea `Risk`, verificación independiente y el plan.
+- T5 | S5 | inline | hecho | 9b8a177 — Avisar al contributor y pedir el OK del commit.
 
 ## Log
 

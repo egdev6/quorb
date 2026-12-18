@@ -218,7 +218,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T6 | S6 | inline | hecho | — — el camino de #314 acotado a Linux (`#[cfg(target_os = "linux")]`), stub en las demás plataformas y el gate de #180 intacto.
 - T7 | S7, S9, S13 | inline | hecho | — — el compositor como capacidad (`CompositorFrame`, Hyprland de referencia, `Unavailable` como degradación); el corrimiento **medido** en cada comprobación y las pantallas alcanzables.
 - T8 | S8 | inline | hecho | — — el detalle entra con el helper compartido, sin copia de la regla.
-- T9 | S10 | worker | hecho | — — el backend vigila las pantallas y avisa por evento (`monitors-changed`). Detalle en `314-pr2-t9-eventos.md`.
+- T9 | S10 | worker | hecho | c3efc60 — el backend vigila las pantallas y avisa por evento (`monitors-changed`). Detalle en `314-pr2-t9-eventos.md`.
 - T10 | S11 | inline | hecho | — — la puerta de arrastre en el backend (`set_drag_active`) y en el front (`onGripDown`/`onGripUp`), con red de seguridad.
 - T21 | S11 | inline | hecho | — — la puerta caduca sola a los 10 s y el front la renueva cada 3 s mientras dura el gesto.
 - T22 | S11 | inline | hecho | — — la corrección no pelea con quien mueve la ventana: difiere 400 ms, enfriamiento de 2 s tras un rechazo, nada se mueve si el compositor no lista la ventana y el aviso sale una vez por episodio.
@@ -232,7 +232,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T18 | S6 | inline | hecho | — — la firma del monitor incluye el área de trabajo y la escala: lo que el frontend usa para colocar.
 - T19 | S6 | inline | hecho | — — los tests que dependen de la regla quedan `#[cfg(target_os = "linux")]`, para que `cargo test --locked` compile en Windows y macOS.
 - T20 | S11 | inline | hecho | — — la puerta vive en la regla y se consulta **antes** de decidir.
-- T23 | S14 | inline | hecho | — — el backend como único escritor de `dockMonitor`: el frontend propone, el backend decide y escribe. **Ahora importa más**: con T11 y T41 hecha en la PR 1.2 hay **dos escritores** de `dockMonitor` (el frontend al soltar el arrastre propio y el backend al observar la pantalla dueña); el owner lo sabe por el texto de la PR y esta tarea es la que lo deja en uno.
+- T23 | S14 | inline | hecho | e836128 — el backend como único escritor de `dockMonitor`: el frontend propone, el backend decide y escribe. **Ahora importa más**: con T11 y T41 hecha en la PR 1.2 hay **dos escritores** de `dockMonitor` (el frontend al soltar el arrastre propio y el backend al observar la pantalla dueña); el owner lo sabe por el texto de la PR y esta tarea es la que lo deja en uno.
 - T25 | S1-S13 | inline | hecho | — — el corte en tres unidades encadenadas: la regla pura, el backend como autoridad y la reacción del frontend.
 - T27 | S1-S13 | inline | hecho | — — la verificación de cada unidad por separado.
 - T29 | S1-S13 | inline | hecho | `2821e85` — rebase sobre `upstream/main` (121 commits): conflictos resueltos, checks verdes (`cargo test --locked --lib`, `npm test` 392, `npx biome ci`, inventario i18n, `cargo fmt --check`).
@@ -246,7 +246,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T37 | S22 | inline | hecho | `c4edc2e` — el intento se reprograma solo; una lectura fallida no cierra el episodio.
 - T38 | D18 | inline | hecho | `c4edc2e` — la regla es de la tira y de su panel de detalle (filtro por etiqueta en el handler del `Moved` y en el camino de la vigilancia).
 - T39 | S19-S22 | inline | hecho | `82a68a7` — «no supe» no cierra el episodio; la ventana del gesto también se vigila; la ventana oculta para el ciclo y el «no supe» tiene retroceso y tope; en el vacío el destino es el monitor elegido con desempate estable. Y los cuatro menores: el camino de la recuperación decide sólo en X11/XWayland, `Superseded` es cancelación, el detalle se recupera sin anclaje y una ventana destruida no vuelve a la vigilancia.
-- T40 | S19 | worker | hecho | — — **entró en la PR2** (detalle en `314-pr2-t40-hyprland.md`; el socket sólo avisa de altas, bajas y recargas de config): la capacidad del compositor gana una suscripción a sus cambios (el socket de eventos de Hyprland) para que la recuperación no espere al retroceso. Es el trabajo de PR2 (T9: el backend vigila las pantallas y avisa por evento) y encaja en `compositor.rs`, junto a la capacidad de la dueña (`window_owner()`), que sale con esta PR (D26) y vuelve con PR2.
+- T40 | S19 | worker | hecho | 81f2338 — **entró en la PR2** (detalle en `314-pr2-t40-hyprland.md`; el socket sólo avisa de altas, bajas y recargas de config): la capacidad del compositor gana una suscripción a sus cambios (el socket de eventos de Hyprland) para que la recuperación no espere al retroceso. Es el trabajo de PR2 (T9: el backend vigila las pantallas y avisa por evento) y encaja en `compositor.rs`, junto a la capacidad de la dueña (`window_owner()`), que sale con esta PR (D26) y vuelve con PR2.
 - T41 | S14 | inline | hecho | la PR 1.2 (`odd/tasks/314-pr1.2-retries.md`, T41) — **PR2**: la reconciliación del config. Cuando la persona arrastra la tira con el compositor, el backend escribe `dockMonitor` (la pantalla dueña) → el config sigue a la realidad y el panel de detalle va con la tira. Es el punto 1 del owner («el config solo cambia cuando la persona arrastra o elige otra pantalla») y la pieza que hoy falta para que la tira y su panel no se separen.
 - T42 | S23, D23 | inline | hecho | `fe127f4` — `hyprctl` con límite de tiempo y fuera de los workers async, con su prueba.
 - T43 | S24, D24 | worker | hecho | `85d9548` — los reintentos y el retroceso salen a la PR 1.2; queda el intento diferido.
@@ -254,7 +254,7 @@ Lo que faltaba no era más regla: era **el marco del usuario**.
 - T45 | S25 | worker | hecho | `3e54c36` — identificadores de Rust en inglés (producción y pruebas).
 - T46 | S24 | worker | hecho | `79ecb45` — comentarios de producción reducidos al porqué; lo demás, a este documento.
 - T47 | S28 | contributor | pendiente | — — la evidencia en vivo del detalle recuperado y del arrastre del compositor sin ruido en el log; el DPI mixto se declara no probado si no se prueba.
-- T48 | S19 | worker | hecho | — — lo que el owner pidió el 18/12: la reconciliación no pisa la pantalla elegida (desconectada o con un rechazo abierto), los reintentos paran con la ventana oculta y tres menores. Detalle y límites en `314-pr2-reconciliacion.md`.
+- T48 | S19 | worker | hecho | 9b8a177 — lo que el owner pidió el 18/12: la reconciliación no pisa la pantalla elegida (desconectada o con un rechazo abierto), los reintentos paran con la ventana oculta y tres menores. Detalle y límites en `314-pr2-reconciliacion.md`.
 
 ## Riesgo
 

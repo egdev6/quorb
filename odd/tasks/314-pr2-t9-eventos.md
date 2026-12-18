@@ -1,7 +1,7 @@
 # #314 PR2 · T9: el backend vigila los monitores y avisa por evento
 
 > Qué es: el segundo slice de la PR2 de #314. El backend compara una firma de los monitores y emite `monitors-changed` sólo si cambió; el frontend deja de releer cada 15 s y escucha el evento.
-> Estado: implementado y verificado en `feat/314-pr2-un-escritor`, sobre el commit de T23, **sin commit**. Sin push y sin PR; cada commit se pide antes al contributor. El plan completo sigue en `314-pr2-visibility.md`.
+> Estado: implementado y verificado en `feat/314-pr2-un-escritor`, sobre el commit de T23, commit `c3efc60`. Sin push y sin PR; cada commit se pide antes al contributor. El plan completo sigue en `314-pr2-visibility.md`.
 
 ## Specs
 
@@ -31,10 +31,10 @@
 
 ## Tasks
 
-- T1 | S1-S5 | worker | hecho | — — Backend: `monitor_watch.rs` con la firma, la puerta de cambio (primera lectura sólo registra, lectura fallida no emite), `check_and_notify` con lector y emisor inyectables y la tarea de 5 s; disparadores de GDK (sólo Linux) y de `ScaleFactorChanged`; cableado en `lib.rs`.
-- T2 | S1, S3 | worker | hecho | — — Frontend: `Widget.tsx` escucha `monitors-changed` en vez de `setInterval(…, 15_000)` y mantiene la lectura inicial; tests por comportamiento.
-- T3 | S1-S5 | inline | hecho | — — Checks, línea `Risk`, verificación independiente, y T9 hecho en el plan (T40 queda pendiente por decisión).
-- T4 | — | inline | pendiente | — — Avisar al contributor y pedir el OK del commit.
+- T1 | S1-S5 | worker | hecho | c3efc60 — Backend: `monitor_watch.rs` con la firma, la puerta de cambio (primera lectura sólo registra, lectura fallida no emite), `check_and_notify` con lector y emisor inyectables y la tarea de 5 s; disparadores de GDK (sólo Linux) y de `ScaleFactorChanged`; cableado en `lib.rs`.
+- T2 | S1, S3 | worker | hecho | c3efc60 — Frontend: `Widget.tsx` escucha `monitors-changed` en vez de `setInterval(…, 15_000)` y mantiene la lectura inicial; tests por comportamiento.
+- T3 | S1-S5 | inline | hecho | c3efc60 — Checks, línea `Risk`, verificación independiente, y T9 hecho en el plan (T40 queda pendiente por decisión).
+- T4 | — | inline | hecho | c3efc60 — Avisar al contributor y pedir el OK del commit.
 
 ## Log
 

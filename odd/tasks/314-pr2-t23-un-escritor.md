@@ -1,7 +1,7 @@
 # #314 PR2 · T23: el backend es el único escritor de `dockMonitor`
 
 > Qué es: el primer slice de la PR2 de #314. El frontend deja de escribir `dockMonitor` y sólo propone al soltar la tira; el backend valida y escribe.
-> Estado: implementado y verificado en `feat/314-pr2-un-escritor` (sobre `main` 9dded2b), **sin commit**. Sin push y sin PR; el commit sólo con el OK del contributor. El plan completo de la PR2 sigue en `314-pr2-visibility.md`.
+> Estado: implementado y verificado en `feat/314-pr2-un-escritor` (sobre `main` 9dded2b), commit `e836128`. Sin push y sin PR; el commit sólo con el OK del contributor. El plan completo de la PR2 sigue en `314-pr2-visibility.md`.
 
 ## Specs
 
@@ -21,12 +21,12 @@
 
 ## Tasks
 
-- T1 | S1 | worker | hecho | — — `WidgetPatch` sin `dock_monitor` y `apply_saved_config`: el guardado completo conserva `dock_monitor`. Pruebas en `config.rs` por efecto.
-- T2 | S2 | worker | hecho | — — `DockPlacement` + `apply_dock_placement` (valida; la entrada rechazada deja la config intacta) y el comando `set_dock_placement` registrado.
-- T3 | S1, S2 | worker | hecho | — — Frontend: `api.setDockPlacement`, `WidgetPatch` sin `dockMonitor`, y el drop de `Widget.tsx` propone en vez de escribir. `auto-hide.test.ts` adaptado.
-- T4 | S3 | inline | hecho | — — Nombres reales comparados (ver S3).
-- T5 | S1-S4 | inline | hecho | — — Checks (cargo test, vitest, tsc, biome), línea `Risk`, y T23 pasa a hecho en `314-pr2-visibility.md`.
-- T6 | S4 | inline | pendiente | — — Avisar al contributor y pedir el OK del commit.
+- T1 | S1 | worker | hecho | e836128 — `WidgetPatch` sin `dock_monitor` y `apply_saved_config`: el guardado completo conserva `dock_monitor`. Pruebas en `config.rs` por efecto.
+- T2 | S2 | worker | hecho | e836128 — `DockPlacement` + `apply_dock_placement` (valida; la entrada rechazada deja la config intacta) y el comando `set_dock_placement` registrado.
+- T3 | S1, S2 | worker | hecho | e836128 — Frontend: `api.setDockPlacement`, `WidgetPatch` sin `dockMonitor`, y el drop de `Widget.tsx` propone en vez de escribir. `auto-hide.test.ts` adaptado.
+- T4 | S3 | inline | hecho | e836128 — Nombres reales comparados (ver S3).
+- T5 | S1-S4 | inline | hecho | e836128 — Checks (cargo test, vitest, tsc, biome), línea `Risk`, y T23 pasa a hecho en `314-pr2-visibility.md`.
+- T6 | S4 | inline | hecho | e836128 — Avisar al contributor y pedir el OK del commit.
 
 ## Log
 

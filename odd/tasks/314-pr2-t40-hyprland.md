@@ -1,7 +1,7 @@
 # #314 PR2 · T40: el vigilante de monitores también escucha los eventos de Hyprland
 
 > Qué es: el cuarto slice de la PR2 de #314. El backend se suscribe al socket de eventos de Hyprland y un evento de monitores dispara la revisión que ya hacía el vigilante (T9).
-> Estado: implementado y verificado en `feat/314-pr2-un-escritor`, sobre los commits de T23, T9 y la reconciliación, **sin commit**; sin prueba en vivo (decisión del contributor, ver L6). Sin push y sin PR; cada commit se pide antes al contributor.
+> Estado: implementado y verificado en `feat/314-pr2-un-escritor`, sobre los commits de T23, T9 y la reconciliación, commit `81f2338`; sin prueba en vivo (decisión del contributor, ver L6). Sin push y sin PR; cada commit se pide antes al contributor.
 
 ## Specs
 
@@ -29,9 +29,9 @@
 
 ## Tasks
 
-- T1 | S1, S3 | worker | hecho | — — Módulo `hyprland_events.rs` (Linux): ruta del socket, filtro de eventos de monitores, lectura de líneas tolerante a bytes inválidos, hilo; sin Hyprland no hace nada. Tests por comportamiento, también contra un socket Unix de prueba.
-- T2 | S1, S3 | worker | hecho | — — `monitor_watch.rs`: escalera de reintentos tras un evento de Hyprland, cableado en `start`; los 5 tests de la firma pasan a uno.
-- T3 | S1-S4 | inline | hecho | — — Checks, línea `Risk`, verificador independiente y T40 hecho en el plan.
+- T1 | S1, S3 | worker | hecho | 81f2338 — Módulo `hyprland_events.rs` (Linux): ruta del socket, filtro de eventos de monitores, lectura de líneas tolerante a bytes inválidos, hilo; sin Hyprland no hace nada. Tests por comportamiento, también contra un socket Unix de prueba.
+- T2 | S1, S3 | worker | hecho | 81f2338 — `monitor_watch.rs`: escalera de reintentos tras un evento de Hyprland, cableado en `start`; los 5 tests de la firma pasan a uno.
+- T3 | S1-S4 | inline | hecho | 81f2338 — Checks, línea `Risk`, verificador independiente y T40 hecho en el plan.
 - T4 | S1 | contributor | descartada | — — Prueba en vivo con el HDMI: el contributor decidió no hacerla; la PR la declara como no probada.
 
 ## Log
