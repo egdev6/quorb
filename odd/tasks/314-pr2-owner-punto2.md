@@ -22,3 +22,5 @@
 - L1 (owner, #403, 2026-12-19): punto 2 del comentario (verbatim en S1).
 - L2 (contributor): «Vale claro con el finally realmente se tiene cuando la promesa termina aprobado ese cambio».
 - L3 (cierre 2026-12-19): el `finally` cubre el `listen` rechazado (la lectura inicial se hace igual y `update` ya tiene su guard `alive`). Un aviso que llega entre el registro y la lectura del `finally` dispara dos lecturas; es inocuo por la dedup de `setGeo` (`Widget.tsx:712-714`). No se tocó `use-widget-startup.ts:91` (`config-changed` sin esperar, lectura de config en paralelo): es otra ventana, fuera de este punto. Verificación independiente: no pedida para este slice; los tests nuevos prueban el efecto, no el orden de llamadas.
+
+- L3 (commit): `64934a0`.

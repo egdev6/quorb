@@ -26,3 +26,5 @@
 - L2 (contributor, 2026-12-19): «siendo en caso para mi entran lo que va de una, mas menor 2, 3 y 4 por que la 3 por que de esa forma realmente tenemos garantizado el soporte a los hyprland events» — el 3 se implementa en código (no queda sólo como límite declarado).
 - L3 (contributor, 2026-12-19): «la publicacion por lo tanto la correcion del pr body y los comentario no se hacen todavia... por el momento soolo lo que sea posible hacer local» — la edición del cuerpo de la PR (punto 3, cifras, límites) y los comentarios quedan para el final; este slice es sólo local.
 - L4 (cierre 2026-12-19): límite que queda del bucle de reconexión: si el socket desaparece y no vuelve, el hilo reintenta cada 5 s en silencio; y sigue sin haber evento de posición, escala ni resolución (eso lo cubren GDK y el temporizador de 5 s). Verificación independiente: no pedida para este slice.
+
+- L5 (commit): `405cc07`.
