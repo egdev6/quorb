@@ -5,6 +5,7 @@
 use std::io::{BufRead, BufReader};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 const MONITOR_EVENTS: [&str; 5] = [
     "monitoradded",
@@ -14,12 +15,27 @@ const MONITOR_EVENTS: [&str; 5] = [
     "configreloaded",
 ];
 
-pub(crate) fn socket_path(runtime_dir: Option<&str>, signature: Option<&str>) -> Option<PathBuf> {
-    let runtime_dir = runtime_dir.filter(|s| !s.is_empty())?;
-    let signature = signature.filter(|s| !s.is_empty())?;
-    Some(PathBuf::from(format!(
-        "{runtime_dir}/hypr/{signature}/.socket2.sock"
-    )))
+/// Espera entre reintentos: el socket puede no existir todavía o cerrarse.
+const RETRY_DELAY: Duration = Duration::from_secs(5);
+
+/// Candidatos en orden: `$XDG_RUNTIME_DIR` y, si no está, el `/tmp/hypr` histórico.
+pub(crate) fn socket_candidates(
+    runtime_dir: Option<&str>,
+    signature: Option<&str>,
+) -> Vec<PathBuf> {
+    let Some(signature) = signature.filter(|s| !s.is_empty()) else {
+        return Vec::new();
+    };
+    let mut paths = Vec::new();
+    if let Some(runtime_dir) = runtime_dir.filter(|s| !s.is_empty()) {
+        paths.push(PathBuf::from(format!(
+            "{runtime_dir}/hypr/{signature}/.socket2.sock"
+        )));
+    }
+    paths.push(PathBuf::from(format!(
+        "/tmp/hypr/{signature}/.socket2.sock"
+    )));
+    paths
 }
 
 pub(crate) fn is_monitor_event(line: &str) -> bool {
@@ -43,20 +59,45 @@ pub(crate) fn connect_and_forward(path: &Path, on_event: impl FnMut()) -> std::i
     Ok(())
 }
 
+/// Atiende el socket y reintenta si se cierra o no existe; `wait` falso termina.
+pub(crate) fn forward_with_retry(
+    candidates: &[PathBuf],
+    on_event: impl Fn(),
+    wait: impl Fn() -> bool,
+) {
+    loop {
+        if let Some(path) = candidates.iter().find(|p| p.exists()) {
+            match connect_and_forward(path, || on_event()) {
+                Ok(()) => eprintln!("quorb: Hyprland cerró el socket de eventos; se reconecta"),
+                Err(e) => eprintln!("quorb: no pude conectar al socket de Hyprland: {e}"),
+            }
+        }
+        if !wait() {
+            return;
+        }
+    }
+}
+
 pub(crate) fn start(on_event: impl Fn() + Send + 'static) {
     let runtime_dir = std::env::var("XDG_RUNTIME_DIR").ok();
     let signature = std::env::var("HYPRLAND_INSTANCE_SIGNATURE").ok();
-    let Some(path) = socket_path(runtime_dir.as_deref(), signature.as_deref()) else {
+    let candidates = socket_candidates(runtime_dir.as_deref(), signature.as_deref());
+    if candidates.is_empty() {
         return;
-    };
+    }
     let spawned = std::thread::Builder::new()
         .name("hyprland-events".into())
         .spawn(move || {
-            let reason = connect_and_forward(&path, move || on_event())
-                .map_or_else(|e| format!("sin conexión: {e}"), |_| "cerrado".to_string());
-            eprintln!("quorb: Hyprland: {reason}; sólo quedan GDK y el temporizador");
+            forward_with_retry(
+                &candidates,
+                || on_event(),
+                || {
+                    std::thread::sleep(RETRY_DELAY);
+                    true
+                },
+            );
         });
-    // Sin hilo no hay reintento posible: una sola línea y sigue GDK + temporizador.
+    // Sin hilo siguen GDK y el temporizador.
     if let Err(e) = spawned {
         eprintln!("quorb: no pude escuchar los eventos de Hyprland: {e}");
     }
@@ -69,20 +110,42 @@ mod tests {
     use std::io::{Cursor, Write};
     use std::os::unix::net::UnixListener;
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    /// Ruta corta para el socket de prueba: `sun_path` admite 108 bytes.
+    fn short_sock(tag: &str) -> PathBuf {
+        let name = format!("q{}-{tag}.sock", std::process::id());
+        let dir = std::env::temp_dir();
+        let base = if dir.as_os_str().len() + name.len() + 1 > 100 {
+            PathBuf::from("/tmp")
+        } else {
+            dir
+        };
+        base.join(name)
+    }
 
     #[test]
-    fn socket_path_builds_path_and_rejects_missing_parts() {
+    fn socket_candidates_tries_runtime_dir_then_the_legacy_path() {
         assert_eq!(
-            socket_path(Some("/run/user/1000"), Some("sig1")),
-            Some(PathBuf::from("/run/user/1000/hypr/sig1/.socket2.sock"))
+            socket_candidates(Some("/run/user/1000"), Some("sig1")),
+            vec![
+                PathBuf::from("/run/user/1000/hypr/sig1/.socket2.sock"),
+                PathBuf::from("/tmp/hypr/sig1/.socket2.sock"),
+            ]
         );
-        for (rt, sig) in [
-            (None, Some("sig1")),
-            (Some("/run"), None),
-            (Some(""), Some("sig1")),
-            (Some("/run"), Some("")),
-        ] {
-            assert_eq!(socket_path(rt, sig), None, "{rt:?} {sig:?}");
+        // Sin XDG_RUNTIME_DIR sólo queda la ruta histórica.
+        assert_eq!(
+            socket_candidates(None, Some("sig1")),
+            vec![PathBuf::from("/tmp/hypr/sig1/.socket2.sock")]
+        );
+        assert_eq!(
+            socket_candidates(Some(""), Some("sig1")),
+            vec![PathBuf::from("/tmp/hypr/sig1/.socket2.sock")]
+        );
+        for (rt, sig) in [(None, None), (Some("/run"), None), (Some("/run"), Some(""))] {
+            assert!(socket_candidates(rt, sig).is_empty(), "{rt:?} {sig:?}");
         }
     }
 
@@ -148,7 +211,7 @@ mod tests {
     /// Un socket Unix real: dos eventos entre tres líneas y fin de stream.
     #[test]
     fn connect_and_forward_reads_from_unix_socket() {
-        let path = std::env::temp_dir().join(format!("quorb-hypr-{}.sock", std::process::id()));
+        let path = short_sock("conn");
         let _ = std::fs::remove_file(&path);
         let listener = UnixListener::bind(&path).unwrap();
         let server = std::thread::spawn(move || {
@@ -162,5 +225,41 @@ mod tests {
         assert!(result.is_ok(), "connect_and_forward: {result:?}");
         server.join().unwrap();
         assert_eq!(calls.get(), 2);
+    }
+
+    /// Tras cerrarse el socket se reconecta y el siguiente evento llega igual.
+    #[test]
+    fn forward_with_retry_reconnects_after_the_socket_closes() {
+        let path = short_sock("retry");
+        let _ = std::fs::remove_file(&path);
+        let listener = UnixListener::bind(&path).unwrap();
+        let (tx, rx) = mpsc::channel::<()>();
+        let stop = AtomicBool::new(false);
+        let candidate = path.clone();
+        std::thread::scope(|scope| {
+            let handle = scope.spawn(|| {
+                forward_with_retry(
+                    &[candidate],
+                    || {
+                        let _ = tx.send(());
+                    },
+                    || {
+                        std::thread::sleep(Duration::from_millis(5));
+                        !stop.load(Ordering::Relaxed)
+                    },
+                );
+            });
+            let (mut first, _) = listener.accept().unwrap();
+            first.write_all(b"monitoradded>>A\n").unwrap();
+            drop(first);
+            let (mut second, _) = listener.accept().unwrap();
+            second.write_all(b"monitorremoved>>A\n").unwrap();
+            assert!(rx.recv_timeout(Duration::from_secs(5)).is_ok());
+            assert!(rx.recv_timeout(Duration::from_secs(5)).is_ok());
+            stop.store(true, Ordering::Relaxed);
+            drop(second);
+            handle.join().unwrap();
+        });
+        let _ = std::fs::remove_file(&path);
     }
 }

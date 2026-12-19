@@ -18,6 +18,7 @@
 
 ## Límites declarados (para decirlos en la PR)
 
+- **Término**: Ajustes no tiene selector de pantalla; la «pantalla elegida» es la que la persona deja al soltar la tira (`set_dock_placement`). La cita del owner en S1 conserva el término original para no alterar la cita.
 - Un rechazo en el arranque con la pantalla elegida **conectada**: la escritura de la reconciliación precede al primer rechazo, así que el primer intento aún puede escribir la pantalla donde quedó la ventana.
 - Al reconectar la pantalla elegida, la tira vuelve sola porque `monitors-changed` (T9) hace que el frontend recoloque sobre `dockMonitor`; si el compositor lo rechaza, se repite el límite anterior.
 - Con la pantalla elegida desconectada, un arrastre de la persona con el compositor a otra pantalla no actualiza la config.
