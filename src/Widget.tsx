@@ -713,14 +713,16 @@ export function Widget() {
         setGeo((old) => (old && JSON.stringify(old) === JSON.stringify(g) ? old : g));
       });
     // El backend es quien vigila los monitores; el front no sondea por reloj.
-    // La suscripción va antes de la lectura inicial para no perder un evento.
+    // La lectura inicial espera al registro: un aviso en esa ventana se pierde.
     listen('monitors-changed', update)
       .then((fn) => {
         if (disposed) fn();
         else unlisten = fn;
       })
-      .catch(console.warn);
-    update();
+      .catch(console.warn)
+      .finally(() => {
+        if (alive) update();
+      });
     return () => {
       alive = false;
       disposed = true;

@@ -1857,15 +1857,32 @@ describe('the strip follows monitor changes by event (#314)', () => {
     vi.useRealTimers();
   });
 
-  it('subscribes to monitors-changed before the initial monitor read', async () => {
+  it('waits for the monitors-changed subscription before the initial read', async () => {
     installFakeWindow();
+    let resolveListen!: (fn: () => void) => void;
+    vi.mocked(listen).mockImplementationOnce(
+      () =>
+        new Promise<() => void>((resolve) => {
+          resolveListen = resolve;
+        }),
+    );
     const run = mountMonitorEffect();
     run();
     await flush();
-    expect(widgetEffects.listeners.get('monitors-changed')).toHaveLength(1);
+    // Con el registro en vuelo no se lee: ese aviso se perdería.
+    expect(widgetEffects.monitors).not.toHaveBeenCalled();
+    resolveListen(() => {});
+    await flush();
     expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
-    // Suscribirse primero evita perder un evento emitido antes de la primera lectura.
-    expect(vi.mocked(listen).mock.invocationCallOrder[0]).toBeLessThan(widgetEffects.monitors.mock.invocationCallOrder[0]);
+  });
+
+  it('reads the monitors even when the subscription fails', async () => {
+    installFakeWindow();
+    vi.mocked(listen).mockImplementationOnce(() => Promise.reject(new Error('sin eventos')));
+    const run = mountMonitorEffect();
+    run();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
   });
 
   it('does not re-read the monitors on a clock', async () => {
