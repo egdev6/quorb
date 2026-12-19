@@ -92,6 +92,33 @@ export function reconcileLive(current: AppConfig, patch: Partial<AppConfig>, con
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
+ * Adopta una config que cambió fuera de Ajustes sin pisar lo que no se guardó;
+ * `null` cuando es sólo el eco de los propios autosaves vivos.
+ */
+export function applyExternalConfig(
+  baseline: AppConfig,
+  draft: AppConfig,
+  external: AppConfig,
+  live: Partial<AppConfig>,
+): { baseline: AppConfig; draft: AppConfig } | null {
+  const known = withCanonicalLive(baseline, live);
+  if (deepEqual(known, external)) return null;
+  return { baseline: external, draft: reconcileSaved(known, external, draft) };
+}
+
+/**
+ * Vivos confirmados después de una foto: los que cambiaron respecto de ella.
+ * Re-aplicar los que ya coincidían pisaría un cambio externo más nuevo.
+ */
+export function liveConfirmedAfter(before: Partial<AppConfig>, after: Partial<AppConfig>): Partial<AppConfig> {
+  const out: Partial<AppConfig> = {};
+  for (const key of Object.keys(after) as (keyof AppConfig)[]) {
+    if (!Object.is(after[key], before[key])) out[key] = after[key] as never;
+  }
+  return out;
+}
+
+/**
  * Reconcilia el guardado con ediciones hechas mientras estaba en vuelo:
  * `base` = lo enviado, `saved` = canónico del backend, `latest` = borrador actual.
  * Los campos no tocados adoptan lo canónico; los tocados conservan la edición,

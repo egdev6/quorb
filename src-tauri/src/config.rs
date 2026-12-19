@@ -225,11 +225,15 @@ impl AppConfig {
         }
     }
 
-    /// Guardado completo de Ajustes: reemplaza todo menos `dock_monitor`, que
-    /// sólo escribe el backend, para que una foto vieja no pise la pantalla.
+    /// Guardado completo de Ajustes: reemplaza todo menos el acople de la tira,
+    /// que sólo escriben el arrastre y el backend.
     pub fn apply_saved_config(&mut self, incoming: AppConfig) {
+        let dock_edge = self.dock_edge.clone();
+        let dock_offset = self.dock_offset;
         let dock_monitor = self.dock_monitor.clone();
         *self = incoming;
+        self.dock_edge = dock_edge;
+        self.dock_offset = dock_offset;
         self.dock_monitor = dock_monitor;
     }
 
@@ -1151,22 +1155,27 @@ mod tests {
         assert!(cfg.hidden_providers.is_empty());
     }
 
-    /// El guardado completo de Ajustes conserva la pantalla actual del backend,
-    /// pero toma todos los demás campos de la config entrante.
+    /// Conserva el acople de la tira y toma el resto de la config entrante.
     #[test]
-    fn apply_saved_config_keeps_current_dock_monitor_and_takes_the_rest() {
+    fn apply_saved_config_keeps_current_dock_placement_and_takes_the_rest() {
         let mut current = AppConfig::default();
-        current.dock_monitor = Some("eDP-1".into());
+        current.dock_edge = "right".into();
+        current.dock_offset = 0.25;
+        current.dock_monitor = Some("HDMI-A-1".into());
         let incoming = AppConfig {
             dock_edge: "left".into(),
             dock_offset: 0.75,
             refresh_minutes: 17,
             compact: true,
-            dock_monitor: Some("HDMI-A-1".into()),
+            dock_monitor: Some("eDP-1".into()),
             ..Default::default()
         };
         let mut expected = incoming.clone();
-        expected.dock_monitor = Some("eDP-1".into());
+        expected.dock_edge = "right".into();
+        expected.dock_offset = 0.25;
+        expected.dock_monitor = Some("HDMI-A-1".into());
+        current.apply_saved_config(incoming.clone());
+        assert_eq!(current, expected);
         current.apply_saved_config(incoming);
         assert_eq!(current, expected);
     }
