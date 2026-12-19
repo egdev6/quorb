@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { persistEmailTestAlerts } from './lib/email';
+import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart';
 import { useAppName } from './lib/app-identity';
@@ -8,7 +9,8 @@ import { configKeyFor, isAccountVisible, setAccountVisibility } from './lib/sett
 import type { Account, AccountProvider, AppConfig, Locale, SecretStatus } from './lib/types';
 import { ACCOUNT_SECRETS, accountsOf, newAccount, secretKey } from './lib/accounts';
 import { normalizeHex } from './lib/palette';
-import { isDirty, isSettingsDirty, reconcileLive, reconcileSaved, withCanonicalLive } from './lib/settings-dirty';
+import { applyExternalConfig, isDirty, isSettingsDirty, liveConfirmedAfter, reconcileLive, reconcileSaved, withCanonicalLive } from './lib/settings-dirty';
+import { createConfigSync } from './lib/settings-config-sync';
 import { quitStateFrom, registerNexoQuitState, type NexoQuitState } from './lib/nexo-quit';
 import { createLiveCloseHandler, createLiveSaver, type LiveSaver, type LiveState } from './lib/settings-live';
 import { createAutostartController } from './lib/autostart-controller';
@@ -60,6 +62,9 @@ export function Settings() {
   const locale = useLocale();
   const [cfg, setCfg] = useState<AppConfig | null>(null);
   const [baseline, setBaseline] = useState<AppConfig | null>(null);
+  // Espejo del estado para la suscripción: el efecto no se recrea en cada render.
+  const syncStateRef = useRef<{ baseline: AppConfig | null; draft: AppConfig | null }>({ baseline: null, draft: null });
+  syncStateRef.current = { baseline, draft: cfg };
   const [secrets, setSecrets] = useState<SecretStatus>({});
   // CLIs de login instalados (Claude Code, Codex, Gemini): se avisa antes de pulsar
   // «Iniciar sesión» y se detecta solo cuando se instala (cada 5 s o al volver a la ventana).
@@ -363,6 +368,25 @@ export function Settings() {
     };
   }, []);
 
+  // Adopta la config que cambian otros sin pisar los campos manuales sin guardar.
+  useEffect(() => {
+    const sync = createConfigSync({
+      listen: (onChange) => listen('config-changed', onChange),
+      getConfig: () => api.getConfig(),
+      current: () => {
+        const s = syncStateRef.current;
+        if (!aliveRef.current || !s.baseline || !s.draft) return null;
+        return { baseline: s.baseline, draft: s.draft, live: liveRef.current?.latestLive() ?? {} };
+      },
+      apply: (next) => {
+        if (!aliveRef.current) return;
+        setBaseline(next.baseline);
+        setCfg(next.draft);
+      },
+    });
+    return () => sync.dispose();
+  }, []);
+
   if (!cfg) return <div className="q-settings" />;
 
   const dirty = isSettingsDirty(baseline, cfg, autostartState.confirmed, autostartDraft);
@@ -396,9 +420,13 @@ export function Settings() {
     if (savingRef.current) return false;
     savingRef.current = true;
     setSaving(true);
-    const snapshot = withCanonicalLive(cfg, liveRef.current?.latestLive() ?? {}); // los campos vivos toman el canónico, no el borrador viejo
+    // Lee el backend antes de armar la instantánea: un cambio externo sin aviso no se pisa.
+    const live = liveRef.current?.latestLive() ?? {};
+    const fresh = await api.getConfig().catch(() => null);
+    const merged = fresh && baseline ? applyExternalConfig(baseline, cfg, fresh, live) : null;
+    const snapshot = merged ? merged.draft : withCanonicalLive(cfg, live);
     const desired = autostartDraft; // instantánea del borrador al pulsar Guardar
-    const cfgDirtyNow = isDirty(baseline, snapshot);
+    const cfgDirtyNow = isDirty(merged ? merged.baseline : baseline, snapshot);
     const autostartDirtyNow = autostartState.confirmed !== null && desired !== null && desired !== autostartState.confirmed;
     let message: string | null = null;
     let persisted = false;
@@ -411,7 +439,14 @@ export function Settings() {
           autostartDesired: desired ?? autostartState.confirmed ?? false,
         },
         {
-          saveConfig: (s) => enqueueCanonicalConfig(enqueueSave, s, () => liveRef.current?.latestLive() ?? {}),
+          // Con fusión, la instantánea viene de la lectura fresca: sólo se superponen
+          // los vivos confirmados después de esa foto.
+          saveConfig: (s) =>
+            enqueueCanonicalConfig(
+              enqueueSave,
+              s,
+              merged ? () => liveConfirmedAfter(live, liveRef.current?.latestLive() ?? {}) : () => liveRef.current?.latestLive() ?? {},
+            ),
           applyAutostart: (d) => autostartController.apply(d),
         },
       );
