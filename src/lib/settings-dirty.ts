@@ -107,6 +107,21 @@ export function applyExternalConfig(
 }
 
 /**
+ * Borrador tras un guardado manual exitoso (paso de `save()` de Ajustes): lo que la
+ * persona editó mientras se guardaba se conserva y el resto adopta lo canónico.
+ *
+ * ¿Qué tocó la persona? Se mide contra la versión de la que salió su borrador. Con
+ * fusión (`merged`), la instantánea ya trae el cambio ajeno que el borrador nunca
+ * vio: medir contra ella haría pasar el valor viejo por una edición y lo dejaría
+ * en el borrador, para revertir el cambio en el guardado siguiente. Por eso se mide
+ * contra el borrador del clic (`draftAtClick`); sin fusión la instantánea es esa
+ * misma versión más los vivos canónicos.
+ */
+export function reconcileAfterSave(o: { draftAtClick: AppConfig; snapshot: AppConfig; merged: boolean; saved: AppConfig; latest: AppConfig }): AppConfig {
+  return reconcileSaved(o.merged ? o.draftAtClick : o.snapshot, o.saved, o.latest);
+}
+
+/**
  * Vivos confirmados después de una foto: los que cambiaron respecto de ella.
  * Re-aplicar los que ya coincidían pisaría un cambio externo más nuevo.
  */

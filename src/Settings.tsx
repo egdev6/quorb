@@ -9,7 +9,7 @@ import { configKeyFor, isAccountVisible, setAccountVisibility } from './lib/sett
 import type { Account, AccountProvider, AppConfig, Locale, SecretStatus } from './lib/types';
 import { ACCOUNT_SECRETS, accountsOf, newAccount, secretKey } from './lib/accounts';
 import { normalizeHex } from './lib/palette';
-import { applyExternalConfig, isDirty, isSettingsDirty, liveConfirmedAfter, reconcileLive, reconcileSaved, withCanonicalLive } from './lib/settings-dirty';
+import { applyExternalConfig, isDirty, isSettingsDirty, liveConfirmedAfter, reconcileAfterSave, reconcileLive, withCanonicalLive } from './lib/settings-dirty';
 import { createConfigSync } from './lib/settings-config-sync';
 import { quitStateFrom, registerNexoQuitState, type NexoQuitState } from './lib/nexo-quit';
 import { createLiveCloseHandler, createLiveSaver, type LiveSaver, type LiveState } from './lib/settings-live';
@@ -459,7 +459,7 @@ export function Settings() {
         const savedCfg = result.config.saved;
         // No descartes ediciones hechas mientras se guardaba: adopta lo canónico
         // del backend salvo en los campos que el usuario tocó después.
-        setCfg((latest) => (latest ? reconcileSaved(snapshot, savedCfg, latest) : savedCfg));
+        setCfg((latest) => (latest ? reconcileAfterSave({ draftAtClick: cfg, snapshot, merged: merged !== null, saved: savedCfg, latest }) : savedCfg));
         const [errors, warnings, status] = await Promise.all([
           api.shortcutErrors().catch(() => []),
           api.shortcutWarnings().catch(() => []),

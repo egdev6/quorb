@@ -6,6 +6,7 @@ import {
   isSettingsDirty,
   liveConfirmedAfter,
   liveSaveConfig,
+  reconcileAfterSave,
   reconcileLive,
   reconcileSaved,
   withCanonicalLive,
@@ -261,7 +262,12 @@ describe('instantánea del guardado manual con cambio externo (S1c)', () => {
     const queue = createWriteQueue();
     const enqueue = (build: () => AppConfig) => queue.run(async () => (sent = build()));
     const run = () => enqueueCanonicalConfig(enqueue, snapshot, merged ? () => liveConfirmedAfter(live, o.liveInQueue) : () => o.liveInQueue);
-    return { merged, cfgDirty, run, sent: () => sent };
+    /** Paso posterior al guardado: el backend devuelve lo enviado y `latest` es el borrador actual. */
+    const afterSave = (latest: AppConfig) => {
+      if (!sent) throw new Error('afterSave antes de run()');
+      return reconcileAfterSave({ draftAtClick: o.cfg, snapshot, merged: merged !== null, saved: sent, latest });
+    };
+    return { merged, cfgDirty, run, afterSave, sent: () => sent };
   };
 
   it('un vivo confirmado en la cola antes del guardado no se pierde', async () => {
@@ -303,5 +309,65 @@ describe('instantánea del guardado manual con cambio externo (S1c)', () => {
     });
     await sim.run();
     expect(sim.sent()?.dockEdge).toBe('right');
+  });
+
+  describe('reconciliación posterior al guardado', () => {
+    const x = ['codex', 'claude'];
+
+    it('un cambio ajeno visto sólo en la lectura fresca no deja el borrador sucio', async () => {
+      const base = config();
+      const cfg = { ...base, refreshMinutes: 12 };
+      const sim = simulate({ baseline: base, cfg, fresh: config({ providerOrder: x }), liveAtClick: {}, liveInQueue: {} });
+      expect(sim.merged).not.toBeNull();
+      await sim.run();
+      const saved = sim.sent() as AppConfig;
+      expect(saved.providerOrder).toEqual(x);
+      // Ajustes no aplicó la fusión a su estado: el borrador sigue siendo el de antes del clic.
+      const draft = sim.afterSave(cfg);
+      expect(draft.providerOrder).toEqual(x);
+      expect(draft.refreshMinutes).toBe(12);
+      expect(isDirty(saved, draft)).toBe(false);
+    });
+
+    it('un segundo guardado no revierte el cambio ajeno', async () => {
+      const base = config();
+      const cfg = { ...base, refreshMinutes: 12 };
+      const first = simulate({ baseline: base, cfg, fresh: config({ providerOrder: x }), liveAtClick: {}, liveInQueue: {} });
+      await first.run();
+      const saved = first.sent() as AppConfig;
+      const draft = first.afterSave(cfg);
+      // El `config-changed` tardío y el segundo clic: el backend ya tiene lo guardado.
+      const second = simulate({ baseline: saved, cfg: draft, fresh: saved, liveAtClick: {}, liveInQueue: {} });
+      expect(second.merged).toBeNull();
+      await second.run();
+      expect(second.sent()?.providerOrder).toEqual(x);
+      expect(second.sent()?.refreshMinutes).toBe(12);
+    });
+
+    it('con fusión, lo que la persona editó mientras se guardaba se conserva', async () => {
+      const base = config();
+      const cfg = { ...base, refreshMinutes: 12 };
+      const sim = simulate({ baseline: base, cfg, fresh: config({ providerOrder: x }), liveAtClick: {}, liveInQueue: {} });
+      await sim.run();
+      const saved = sim.sent() as AppConfig;
+      const draft = sim.afterSave({ ...cfg, hiddenProviders: ['codex'] });
+      expect(draft.hiddenProviders).toEqual(['codex']);
+      expect(draft.providerOrder).toEqual(x);
+      expect(isDirty(saved, draft)).toBe(true);
+    });
+
+    it('sin fusión sigue igual: lo editado durante el guardado se conserva y el resto adopta lo canónico', async () => {
+      const base = config();
+      const cfg = { ...base, refreshMinutes: 12 };
+      const sim = simulate({ baseline: base, cfg, fresh: base, liveAtClick: {}, liveInQueue: {} });
+      expect(sim.merged).toBeNull();
+      await sim.run();
+      const saved = sim.sent() as AppConfig;
+      const untouched = sim.afterSave(cfg);
+      expect(untouched).toEqual(saved);
+      const edited = sim.afterSave({ ...cfg, hiddenProviders: ['codex'] });
+      expect(edited.hiddenProviders).toEqual(['codex']);
+      expect(edited.refreshMinutes).toBe(12);
+    });
   });
 });
