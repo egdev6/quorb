@@ -53,24 +53,56 @@ pub(crate) fn forward_monitor_events(reader: impl BufRead, mut on_event: impl Fn
     }
 }
 
-pub(crate) fn connect_and_forward(path: &Path, on_event: impl FnMut()) -> std::io::Result<()> {
+pub(crate) fn connect_and_forward(
+    path: &Path,
+    on_connect: impl FnOnce(),
+    on_event: impl FnMut(),
+) -> std::io::Result<()> {
     let stream = UnixStream::connect(path)?;
+    on_connect();
     forward_monitor_events(BufReader::new(stream), on_event);
     Ok(())
 }
 
 /// Atiende el socket y reintenta si se cierra o no existe; `wait` falso termina.
+/// Avisa por `report` sólo cuando cambia el estado: una conexión viva que se cierra
+/// siempre, y un fallo de conexión una vez mientras se repita el mismo error (un
+/// archivo de socket huérfano no genera un aviso cada 5 s). Si el archivo desaparece,
+/// el siguiente fallo vuelve a avisarse.
 pub(crate) fn forward_with_retry(
     candidates: &[PathBuf],
     on_event: impl Fn(),
     wait: impl Fn() -> bool,
+    mut report: impl FnMut(&str),
 ) {
+    let mut last_error: Option<String> = None;
+    let mut connected_before = false;
     loop {
         if let Some(path) = candidates.iter().find(|p| p.exists()) {
-            match connect_and_forward(path, || on_event()) {
-                Ok(()) => eprintln!("quorb: Hyprland cerró el socket de eventos; se reconecta"),
-                Err(e) => eprintln!("quorb: no pude conectar al socket de Hyprland: {e}"),
+            match connect_and_forward(
+                path,
+                || {
+                    if connected_before {
+                        on_event();
+                    }
+                    connected_before = true;
+                },
+                || on_event(),
+            ) {
+                Ok(()) => {
+                    report("quorb: Hyprland cerró el socket de eventos; se reconecta");
+                    last_error = None;
+                }
+                Err(e) => {
+                    let msg = format!("quorb: no pude conectar al socket de Hyprland: {e}");
+                    if last_error.as_deref() != Some(msg.as_str()) {
+                        report(&msg);
+                        last_error = Some(msg);
+                    }
+                }
             }
+        } else {
+            last_error = None;
         }
         if !wait() {
             return;
@@ -85,6 +117,9 @@ pub(crate) fn start(on_event: impl Fn() + Send + 'static) {
     if candidates.is_empty() {
         return;
     }
+    // Hilo desacoplado a propósito: se descarta el JoinHandle y el bucle vive hasta
+    // que termina el proceso; no hay cierre ordenado porque sólo espera y duerme,
+    // y el sistema operativo lo termina al salir.
     let spawned = std::thread::Builder::new()
         .name("hyprland-events".into())
         .spawn(move || {
@@ -95,6 +130,7 @@ pub(crate) fn start(on_event: impl Fn() + Send + 'static) {
                     std::thread::sleep(RETRY_DELAY);
                     true
                 },
+                |msg| eprintln!("{msg}"),
             );
         });
     // Sin hilo siguen GDK y el temporizador.
@@ -220,7 +256,7 @@ mod tests {
             stream.write_all(payload).unwrap();
         });
         let calls = Cell::new(0);
-        let result = connect_and_forward(&path, || calls.set(calls.get() + 1));
+        let result = connect_and_forward(&path, || {}, || calls.set(calls.get() + 1));
         let _ = std::fs::remove_file(&path);
         assert!(result.is_ok(), "connect_and_forward: {result:?}");
         server.join().unwrap();
@@ -247,6 +283,7 @@ mod tests {
                         std::thread::sleep(Duration::from_millis(5));
                         !stop.load(Ordering::Relaxed)
                     },
+                    |_| {},
                 );
             });
             let (mut first, _) = listener.accept().unwrap();
@@ -261,5 +298,91 @@ mod tests {
             handle.join().unwrap();
         });
         let _ = std::fs::remove_file(&path);
+    }
+
+    /// Al reconectar se revisan los monitores una vez; la primera conexión no avisa.
+    #[test]
+    fn forward_with_retry_checks_monitors_once_after_reconnecting() {
+        let path = short_sock("review");
+        let _ = std::fs::remove_file(&path);
+        let listener = UnixListener::bind(&path).unwrap();
+        let (tx, rx) = mpsc::channel::<()>();
+        let stop = AtomicBool::new(false);
+        let candidate = path.clone();
+        std::thread::scope(|scope| {
+            let handle = scope.spawn(|| {
+                forward_with_retry(
+                    &[candidate],
+                    || {
+                        let _ = tx.send(());
+                    },
+                    || {
+                        std::thread::sleep(Duration::from_millis(5));
+                        !stop.load(Ordering::Relaxed)
+                    },
+                    |_| {},
+                );
+            });
+            let (first, _) = listener.accept().unwrap();
+            drop(first);
+            let (second, _) = listener.accept().unwrap();
+            let checked = rx.recv_timeout(Duration::from_secs(2)).is_ok();
+            stop.store(true, Ordering::Relaxed);
+            drop(second);
+            handle.join().unwrap();
+            assert!(checked, "debe revisar los monitores al reconectar");
+        });
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(rx.try_iter().count(), 0, "no debe haber eventos extra");
+    }
+
+    /// Hyprland caído con el archivo del socket aún en disco: el mismo error no se
+    /// repite en cada reintento, se avisa una sola vez.
+    #[test]
+    fn forward_with_retry_reports_a_persistent_failure_once() {
+        let path = short_sock("stale");
+        let _ = std::fs::remove_file(&path);
+        std::fs::write(&path, b"").unwrap();
+        let rounds = Cell::new(0);
+        let mut reports: Vec<String> = Vec::new();
+        forward_with_retry(
+            std::slice::from_ref(&path),
+            || {},
+            || {
+                rounds.set(rounds.get() + 1);
+                rounds.get() < 4
+            },
+            |msg| reports.push(msg.to_string()),
+        );
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(rounds.get(), 4, "el bucle reintentó cuatro veces");
+        assert_eq!(reports.len(), 1, "avisos: {reports:?}");
+        assert!(reports[0].contains("no pude conectar"));
+    }
+
+    /// Si el archivo desaparece y vuelve a fallar, es otro estado: se avisa de nuevo.
+    #[test]
+    fn forward_with_retry_reports_again_after_the_socket_file_disappears() {
+        let path = short_sock("flap");
+        let _ = std::fs::remove_file(&path);
+        std::fs::write(&path, b"").unwrap();
+        let rounds = Cell::new(0);
+        let mut reports: Vec<String> = Vec::new();
+        forward_with_retry(
+            std::slice::from_ref(&path),
+            || {},
+            || {
+                rounds.set(rounds.get() + 1);
+                match rounds.get() {
+                    1 => std::fs::remove_file(&path).unwrap(),
+                    2 => std::fs::write(&path, b"").unwrap(),
+                    _ => {}
+                }
+                rounds.get() < 3
+            },
+            |msg| reports.push(msg.to_string()),
+        );
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(reports.len(), 2, "avisos: {reports:?}");
     }
 }
