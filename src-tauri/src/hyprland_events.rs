@@ -64,6 +64,13 @@ pub(crate) fn connect_and_forward(
     Ok(())
 }
 
+/// Aviso de la reconexión; `start` lo escribe en stderr (el texto vive allí, en el log).
+#[derive(Debug, PartialEq)]
+pub(crate) enum Notice {
+    Closed,
+    ConnectFailed(String),
+}
+
 /// Atiende el socket y reintenta si se cierra o no existe; `wait` falso termina.
 /// Avisa por `report` sólo cuando cambia el estado: una conexión viva que se cierra
 /// siempre, y un fallo de conexión una vez mientras se repita el mismo error (un
@@ -73,7 +80,7 @@ pub(crate) fn forward_with_retry(
     candidates: &[PathBuf],
     on_event: impl Fn(),
     wait: impl Fn() -> bool,
-    mut report: impl FnMut(&str),
+    mut report: impl FnMut(Notice),
 ) {
     let mut last_error: Option<String> = None;
     let mut connected_before = false;
@@ -90,13 +97,13 @@ pub(crate) fn forward_with_retry(
                 || on_event(),
             ) {
                 Ok(()) => {
-                    report("quorb: Hyprland cerró el socket de eventos; se reconecta");
+                    report(Notice::Closed);
                     last_error = None;
                 }
                 Err(e) => {
-                    let msg = format!("quorb: no pude conectar al socket de Hyprland: {e}");
+                    let msg = e.to_string();
                     if last_error.as_deref() != Some(msg.as_str()) {
-                        report(&msg);
+                        report(Notice::ConnectFailed(msg.clone()));
                         last_error = Some(msg);
                     }
                 }
@@ -130,7 +137,14 @@ pub(crate) fn start(on_event: impl Fn() + Send + 'static) {
                     std::thread::sleep(RETRY_DELAY);
                     true
                 },
-                |msg| eprintln!("{msg}"),
+                |notice| match notice {
+                    Notice::Closed => {
+                        eprintln!("quorb: Hyprland cerró el socket de eventos; se reconecta")
+                    }
+                    Notice::ConnectFailed(e) => {
+                        eprintln!("quorb: no pude conectar al socket de Hyprland: {e}")
+                    }
+                },
             );
         });
     // Sin hilo siguen GDK y el temporizador.
@@ -344,7 +358,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         std::fs::write(&path, b"").unwrap();
         let rounds = Cell::new(0);
-        let mut reports: Vec<String> = Vec::new();
+        let mut reports: Vec<Notice> = Vec::new();
         forward_with_retry(
             std::slice::from_ref(&path),
             || {},
@@ -352,12 +366,12 @@ mod tests {
                 rounds.set(rounds.get() + 1);
                 rounds.get() < 4
             },
-            |msg| reports.push(msg.to_string()),
+            |notice| reports.push(notice),
         );
         let _ = std::fs::remove_file(&path);
         assert_eq!(rounds.get(), 4, "el bucle reintentó cuatro veces");
         assert_eq!(reports.len(), 1, "avisos: {reports:?}");
-        assert!(reports[0].contains("no pude conectar"));
+        assert!(matches!(reports[0], Notice::ConnectFailed(_)));
     }
 
     /// Si el archivo desaparece y vuelve a fallar, es otro estado: se avisa de nuevo.
@@ -367,7 +381,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         std::fs::write(&path, b"").unwrap();
         let rounds = Cell::new(0);
-        let mut reports: Vec<String> = Vec::new();
+        let mut reports: Vec<Notice> = Vec::new();
         forward_with_retry(
             std::slice::from_ref(&path),
             || {},
@@ -380,7 +394,7 @@ mod tests {
                 }
                 rounds.get() < 3
             },
-            |msg| reports.push(msg.to_string()),
+            |notice| reports.push(notice),
         );
         let _ = std::fs::remove_file(&path);
         assert_eq!(reports.len(), 2, "avisos: {reports:?}");
