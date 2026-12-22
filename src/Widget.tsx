@@ -1455,11 +1455,16 @@ export function Widget() {
     const sample = async () => {
       const seen = await askNative();
       if (!seen) return;
-      // La verdad nativa sobre el puntero (#154): corrige el `enter` del
-      // detalle que el WebView transparente no entregó, y también el de la
-      // tira (#278). El tracker informa lo que vio y la regla única decide
-      // (#278): una evidencia posterior de "dentro" cancela el cierre armado.
-      presenceRef.sample(seen.widget, seen.detail);
+      try {
+        // La verdad nativa sobre el puntero (#154): corrige el `enter` del
+        // detalle que el WebView transparente no entregó, y también el de la
+        // tira (#278). El tracker informa lo que vio y la regla única decide
+        // (#278): una evidencia posterior de "dentro" cancela el cierre armado.
+        presenceRef.sample(seen.widget, seen.detail);
+      } catch {
+        // El tracker no puede lanzar en producción (sólo refs, `setState` y
+        // `setTimeout`), pero el muestreo degrada en silencio: nunca adivina.
+      }
     };
 
     // El cierre por hover pregunta la verdad nativa antes de cerrar (#278):
