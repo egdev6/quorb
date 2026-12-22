@@ -732,16 +732,28 @@ export function Widget() {
   const dockMonitor = config ? config.dockMonitor : null;
   useEffect(() => {
     let alive = true;
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
     const update = () =>
       resolveGeo(dockMonitor).then((g) => {
         if (!alive || !g) return;
         setGeo((old) => (old && JSON.stringify(old) === JSON.stringify(g) ? old : g));
       });
-    update();
-    const id = window.setInterval(update, 15_000);
+    // El backend es quien vigila los monitores; el front no sondea por reloj.
+    // La lectura inicial espera al registro: un aviso en esa ventana se pierde.
+    listen('monitors-changed', update)
+      .then((fn) => {
+        if (disposed) fn();
+        else unlisten = fn;
+      })
+      .catch(console.warn)
+      .finally(() => {
+        if (alive) update();
+      });
     return () => {
       alive = false;
-      window.clearInterval(id);
+      disposed = true;
+      unlisten?.();
     };
   }, [dockMonitor]);
 
@@ -1678,7 +1690,7 @@ export function Widget() {
         if (!current() || !mon) return;
         const g = geoOf(mon);
         const snap = nearestEdge(g.area, cx / g.sf, cy / g.sf);
-        const saved = await api.patchConfig({ dockEdge: snap.edge, dockOffset: snap.offset, dockMonitor: g.monitor });
+        const saved = await api.setDockPlacement({ dockEdge: snap.edge, dockOffset: snap.offset, dockMonitor: g.monitor });
         if (!current()) return;
         setGeo(g);
         applyConfig(saved);

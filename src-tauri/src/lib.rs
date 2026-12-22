@@ -11,10 +11,13 @@ mod config_transaction;
 mod detail_geometry;
 mod email;
 mod history;
+#[cfg(target_os = "linux")]
+mod hyprland_events;
 mod i18n;
 mod installer_locale;
 mod login;
 mod model;
+mod monitor_watch;
 // La política pura de la bandeja unificada de Nexo (#281): ids y acciones del
 // menú del hub, sin Tauri. Se compila en todas las plataformas para poder
 // testearla; el plugin en sí sólo se registra en Windows.
@@ -500,7 +503,7 @@ fn save_config(
     state: State<'_, AppState>,
     config: AppConfig,
 ) -> Result<AppConfig, String> {
-    let (old, config) = update_config(&state, |current| *current = config)?;
+    let (old, config) = update_config(&state, |current| current.apply_saved_config(config))?;
     // La invalidación de 9Router ya ocurrió dentro de la transacción de config.
     // Las cuentas eliminadas se llevan sus secretos del almacén del sistema.
     for gone in old
@@ -577,11 +580,26 @@ fn patch_config(
     })
 }
 
+/// El frontend propone el acople de la tira; el backend valida y escribe borde,
+/// desplazamiento y pantalla en una transacción, y lo publica por `config-changed`.
+#[tauri::command]
+fn set_dock_placement(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    placement: config::DockPlacement,
+) -> Result<AppConfig, String> {
+    placement.validate()?;
+    let (_, config) = update_config(&state, |current| current.apply_dock_placement(placement))?;
+    let _ = app.emit("config-changed", &config);
+    Ok(config)
+}
+
 /// La pantalla de la tira sigue a la observada (#314, S12).
 ///
 /// La escritura va por la transacción atómica (nunca el archivo a mano) y
 /// sale por `config-changed`: el front lo ve al momento y el detalle va con la
 /// tira en vez de quedarse en la pantalla anterior.
+#[cfg(target_os = "linux")]
 pub(crate) fn write_dock_monitor(app: &AppHandle, monitor: &str) -> Result<(), String> {
     let state = app
         .try_state::<AppState>()
@@ -1551,6 +1569,7 @@ fn start_main_ui(app: &AppHandle) -> tauri::Result<()> {
     }
 
     apply_shortcuts(app, &cfg.shortcuts);
+    monitor_watch::start(app.clone());
     // En Windows la bandeja la crea el plugin de Nexo de forma lazy (según el
     // hub); fuera de Windows se crea aquí como siempre. (#281)
     #[cfg(not(windows))]
@@ -2004,6 +2023,11 @@ pub fn run() {
                     }
                 }
             }
+            // La escala está en la firma y GDK no avisa de ella: se revisa en el momento.
+            if let WindowEvent::ScaleFactorChanged { .. } = event {
+                let app = window.app_handle().clone();
+                tauri::async_runtime::spawn_blocking(move || monitor_watch::recheck(&app));
+            }
             // La ventana se destruyó (#314, S18): su vigilancia se borra — no
             // hay ventana a la que devolver a su pantalla.
             if let WindowEvent::Destroyed = event {
@@ -2038,6 +2062,7 @@ pub fn run() {
             save_config,
             choose_locale,
             patch_config,
+            set_dock_placement,
             secret_status,
             set_secret,
             email_status,

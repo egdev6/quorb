@@ -108,6 +108,8 @@ pub use crate::visibility::Anchor;
 struct DragGate {
     deadline: Option<std::time::Instant>,
     seq: u64,
+    /// El vigilante de la caducidad tiene dueño único (#314, S4).
+    watcher: bool,
 }
 
 fn drag_state() -> &'static std::sync::Mutex<DragGate> {
@@ -536,6 +538,8 @@ pub(crate) fn decide_config_reconcile(
     observed: Option<&str>,
     configured: Option<&str>,
     dragging: bool,
+    configured_present: bool,
+    refusal_open: bool,
 ) -> Option<String> {
     // Sólo la tira escribe la config (#314, S12): el panel es de la tira.
     if label != crate::WIDGET {
@@ -551,6 +555,11 @@ pub(crate) fn decide_config_reconcile(
     if Some(observed) == configured {
         return None;
     }
+    // Con una pantalla elegida, sólo se sigue si sigue conectada y no hay un
+    // rechazo abierto (#314, S1): la elección de la persona no se pisa.
+    if configured.is_some() && (!configured_present || refusal_open) {
+        return None;
+    }
     Some(observed.to_string())
 }
 
@@ -564,15 +573,34 @@ pub(crate) fn reconcile_owner_monitor<W: FnOnce(&str) -> Result<(), String>>(
     observed: Option<&str>,
     configured: Option<&str>,
     dragging: bool,
+    configured_present: bool,
+    refusal_open: bool,
     write: W,
 ) -> Option<String> {
-    let Some(target) = decide_config_reconcile(label, observed, configured, dragging) else {
+    let Some(target) = decide_config_reconcile(
+        label,
+        observed,
+        configured,
+        dragging,
+        configured_present,
+        refusal_open,
+    ) else {
         return None;
     };
     if let Err(error) = write(&target) {
         eprintln!("quorb:#314: no se pudo seguir la pantalla de la tira: {error}");
     }
     Some(target)
+}
+
+/// Compara por nombre con el compositor: si el config y el compositor nombran
+/// distinto la misma pantalla, se da por desconectada (no se pisa, pero
+/// tampoco se sigue) (#314, S1).
+#[cfg(target_os = "linux")]
+pub(crate) fn screen_is_connected(name: &str, monitors: &[crate::visibility::Monitor]) -> bool {
+    monitors
+        .iter()
+        .any(|monitor| monitor.name.as_deref() == Some(name))
 }
 
 /// La pantalla que dice la observación (#314, D15): la dueña de la
@@ -616,6 +644,9 @@ pub(crate) async fn recover_after_move(
     }
     // El monitor preferido de este camino es el del **config**: el respaldo.
     let chosen = dock_monitor(window);
+    let configured_present = chosen.as_deref().is_some_and(|name| {
+        screen_is_connected(name, inputs.compositor_monitors.as_deref().unwrap_or(&[]))
+    });
     // La config sigue a la pantalla observada (#314, S12/S14): sin esto, el
     // panel se queda en la pantalla anterior y la tira se separa de él.
     reconcile_owner_monitor(
@@ -629,6 +660,8 @@ pub(crate) async fn recover_after_move(
         .as_deref(),
         chosen.as_deref(),
         dragging(),
+        configured_present,
+        refusal_open(window.label()),
         |monitor| crate::write_dock_monitor(tauri::Manager::app_handle(window), monitor),
     );
     let Some(current) = inputs.current else {
@@ -717,6 +750,7 @@ async fn move_window_to(
 /// El aviso sale una vez por episodio: el motivo se dice una vez.
 #[cfg(target_os = "linux")]
 pub(crate) fn note_refusal(label: &str, now: Instant) -> bool {
+    let visible = window_visible(label);
     let (warn, wait) = {
         let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
         let watch = watches.entry(label.to_string()).or_default();
@@ -727,8 +761,11 @@ pub(crate) fn note_refusal(label: &str, now: Instant) -> bool {
         let wait = watch.refuse(now);
         (watch.warn_refusal(), wait)
     };
-    // El reintento se programa **fuera** del lock de la vigilancia.
-    schedule_attempt(label, wait);
+    // El reintento se programa **fuera** del lock y sólo con la ventana
+    // visible: una ventana oculta en la bandeja no tiene nada que corregir.
+    if visible {
+        schedule_attempt(label, wait);
+    }
     warn
 }
 
@@ -742,6 +779,10 @@ pub(crate) fn prepare_attempt(label: &str, now: Instant, attempt: u64, gate_arme
         } else {
             Step::Superseded
         };
+    }
+    // Una ventana oculta no está en ninguna pantalla: su cadena para (#314, S2).
+    if !window_visible(label) {
+        return Step::Hidden;
     }
     // La ventana puede morir entre la guarda y la espera: el hilo de UI la
     // destruye en cualquier momento.
@@ -794,6 +835,19 @@ fn ask_visibility(window: Option<&tauri::WebviewWindow>, forced: Option<bool>) -
     visible
 }
 
+/// La visibilidad de la ventana, con la pregunta fuera del lock (#314).
+#[cfg(target_os = "linux")]
+fn window_visible(label: &str) -> bool {
+    let (window, forced) = {
+        let watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+        match watches.get(label) {
+            Some(watch) => (watch.window.clone(), watch.visible),
+            None => (None, None),
+        }
+    };
+    ask_visibility(window.as_ref(), forced)
+}
+
 /// Un «no supe» no cierra el episodio (#314, S4): la ventana sigue sin saber
 /// dónde está, así que el intento se reprograma con el retroceso creciente.
 ///
@@ -801,18 +855,7 @@ fn ask_visibility(window: Option<&tauri::WebviewWindow>, forced: Option<bool>) -
 /// ventana oculta no está en ninguna pantalla: su ciclo para.
 #[cfg(target_os = "linux")]
 pub(crate) fn resolve_unknown(label: &str, now: Instant) {
-    // La pregunta va **fuera** del lock: `is_visible` es un viaje al hilo de
-    // UI y el hilo de UI puede pedir el mismo lock (#314).
-    let visible = {
-        let (window, forced) = {
-            let watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
-            match watches.get(label) {
-                Some(watch) => (watch.window.clone(), watch.visible),
-                None => (None, None),
-            }
-        };
-        ask_visibility(window.as_ref(), forced)
-    };
+    let visible = window_visible(label);
     let wait = {
         let mut watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
         let watch = watches.entry(label.to_string()).or_default();
@@ -822,7 +865,7 @@ pub(crate) fn resolve_unknown(label: &str, now: Instant) {
         }
         let count = watch.note_unknown();
         if !visible || count > UNKNOWN_MAX {
-            // El ciclo se para: un movimiento nuevo o la colocación lo reinician.
+            // El ciclo se para: no se programa más.
             watch.close_unknown();
             None
         } else {
@@ -858,12 +901,32 @@ pub(crate) fn drag_gate_expired() -> bool {
     }
 }
 
-#[cfg(all(target_os = "linux", not(test)))]
-fn gate_deadline() -> Option<Instant> {
-    drag_state()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .deadline
+/// Reclama la propiedad del vigilante de la caducidad (#314, S4): sólo uno
+/// corre a la vez.
+#[cfg(target_os = "linux")]
+pub(crate) fn claim_gate_watcher() -> bool {
+    let mut gate = drag_state().lock().unwrap_or_else(|e| e.into_inner());
+    if gate.watcher {
+        return false;
+    }
+    gate.watcher = true;
+    true
+}
+
+/// La espera del vigilante; sin plazo suelta la propiedad en la misma guarda
+/// para no perder un rearme que llegue a la vez (#314, S4).
+#[cfg(target_os = "linux")]
+pub(crate) fn next_gate_wait() -> Option<Duration> {
+    let mut gate = drag_state().lock().unwrap_or_else(|e| e.into_inner());
+    match gate.deadline {
+        Some(deadline) => {
+            Some(deadline.saturating_duration_since(Instant::now()) + Duration::from_millis(50))
+        }
+        None => {
+            gate.watcher = false;
+            None
+        }
+    }
 }
 
 /// El vigilante de la caducidad, sin su temporizador (#314, S2): cuando el
@@ -883,13 +946,13 @@ pub(crate) async fn guard_gate_expiry(wait: Duration) {
 #[cfg(target_os = "linux")]
 fn watch_gate_expiry() {
     #[cfg(not(test))]
-    tauri::async_runtime::spawn(async {
-        while let Some(deadline) = gate_deadline() {
-            let wait =
-                deadline.saturating_duration_since(Instant::now()) + Duration::from_millis(50);
-            guard_gate_expiry(wait).await;
-        }
-    });
+    if claim_gate_watcher() {
+        tauri::async_runtime::spawn(async {
+            while let Some(wait) = next_gate_wait() {
+                guard_gate_expiry(wait).await;
+            }
+        });
+    }
 }
 
 /// Las ventanas a las que la regla de visibilidad se aplica (#314): la
@@ -1022,6 +1085,13 @@ pub(crate) fn close_episode(label: &str) {
     }
 }
 
+/// Si esa ventana tiene un rechazo abierto (#314, S1); sin vigilancia, no.
+#[cfg(target_os = "linux")]
+pub(crate) fn refusal_open(label: &str) -> bool {
+    let watches = window_watches().lock().unwrap_or_else(|e| e.into_inner());
+    watches.get(label).is_some_and(|watch| watch.refusal_open())
+}
+
 #[cfg(target_os = "linux")]
 async fn attempt_correction(window: &tauri::WebviewWindow, attempt: u64) {
     let label = window.label().to_string();
@@ -1029,8 +1099,9 @@ async fn attempt_correction(window: &tauri::WebviewWindow, attempt: u64) {
     // programa el reintento de las ventanas vigiladas (#314, S2).
     retry_on_gate_expiry();
     match prepare_attempt(&label, Instant::now(), attempt, dragging()) {
-        // La puerta armada u otro intento más reciente: ese manda.
-        Step::GateArmed | Step::Superseded => return,
+        // La puerta armada, otro intento más reciente o la ventana oculta: no
+        // se corrige ni se reprograma.
+        Step::GateArmed | Step::Superseded | Step::Hidden => return,
         // El enfriamiento o el «no supe» siguen mandando: el intento quedó
         // reprogramado.
         Step::Wait(_) => return,
@@ -1109,6 +1180,8 @@ pub(crate) enum Step {
     GateArmed,
     /// Otro intento es más reciente: ese manda (no habría dos cadenas).
     Superseded,
+    /// La ventana está oculta: no se corrige ni se reprograma (#314, S2).
+    Hidden,
     /// El enfriamiento o el «no supe» siguen mandando: el intento se
     /// reprograma dentro del plazo.
     Wait(Duration),
@@ -1166,6 +1239,11 @@ impl MoveWatch {
     pub(crate) fn next_attempt(&mut self) -> u64 {
         self.attempt += 1;
         self.attempt
+    }
+
+    /// Hay un rechazo abierto en el episodio (#314, S1).
+    pub(crate) fn refusal_open(&self) -> bool {
+        self.refusals > 0
     }
 
     /// Dentro del mismo episodio el aviso no se repite.

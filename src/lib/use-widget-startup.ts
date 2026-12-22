@@ -26,6 +26,9 @@ import type { AppConfig } from './types';
  *  colocación/la config sigan pendientes (Widget.tsx; #271). */
 export const STARTUP_SHOW_DELAY_MS = 2500;
 
+/** Reintentos de una relectura fuera del arranque: no marca fallo definitivo. */
+const REFRESH_RETRY = { attempts: 3, baseDelayMs: 400, maxDelayMs: 2000 };
+
 export interface WidgetStartupOptions {
   /** Se llama a los 2,5 s si la ventana aún no se ha mostrado (red de seguridad). */
   onReadyToShow?: () => void;
@@ -72,6 +75,25 @@ export function useWidgetStartup(options: WidgetStartupOptions = {}): WidgetStar
   useEffect(() => {
     const controller = new AbortController();
     const startedAt = generation.current;
+    let off: (() => void) | null = null;
+    // Gana la última relectura emitida: el arranque, emitido antes, puede aplicar
+    // en medio y la guarda por `generation` invalidaría una relectura más nueva.
+    let issued = 0;
+    let applied = 0;
+    // Relectura del aviso y de después del registro: sus fallos no son el fallo
+    // definitivo del arranque y se agotan en silencio.
+    const refresh = () => {
+      const seq = ++issued;
+      return retryWithBackoff(() => api.getConfig(), { ...REFRESH_RETRY, signal: controller.signal })
+        .then((c) => {
+          if (controller.signal.aborted || seq < applied) return;
+          applied = seq;
+          applyConfig(c);
+        })
+        .catch(() => {
+          /* reintentos agotados: el próximo aviso lo resuelve */
+        });
+    };
     // Solo el fallo del PRIMER getConfig (reintentos agotados) es «fallo
     // definitivo»: los fallos posteriores de config-changed no deben sacar al
     // widget del estado pendiente (revisión PR #271, precisión 1).
@@ -88,21 +110,20 @@ export function useWidgetStartup(options: WidgetStartupOptions = {}): WidgetStar
         setConfigFailed(true);
         setConfigError(e instanceof Error ? e.message : String(e));
       });
-    const off = listen('config-changed', () => {
-      const startedAt = generation.current;
-      api
-        .getConfig()
-        .then((c) => {
-          if (controller.signal.aborted || generation.current !== startedAt) return;
-          applyConfig(c);
-        })
-        .catch(() => {
-          /* la próxima lectura (o el reintento manual) lo resuelve */
-        });
-    });
+    listen('config-changed', () => void refresh())
+      .then((unlisten) => {
+        if (controller.signal.aborted) {
+          unlisten();
+          return;
+        }
+        off = unlisten;
+        // Cubre un aviso emitido entre la lectura inicial y el registro.
+        void refresh();
+      })
+      .catch(console.warn);
     return () => {
       controller.abort();
-      off.then((f) => f());
+      off?.();
     };
   }, [applyConfig]);
 

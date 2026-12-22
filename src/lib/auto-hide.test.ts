@@ -4,6 +4,7 @@ import { Widget, nextDragSeq } from '../Widget';
 import { createElement, isValidElement, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import hook from './useDockReveal.ts?raw';
+import { listen } from '@tauri-apps/api/event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   finishReveal,
@@ -162,6 +163,7 @@ const widgetEffects = vi.hoisted(() => ({
   cursorPosition: vi.fn(),
   monitors: vi.fn(),
   patch: vi.fn(),
+  placement: vi.fn(),
   stateWrite: vi.fn(),
   cancel: vi.fn(async () => {}),
   // La puerta del arrastre (#314): el backend tiene que saber si la persona
@@ -173,6 +175,7 @@ const widgetEffects = vi.hoisted(() => ({
   // El gesto del compositor (#180/#314): `startDragging` delega el movimiento.
   startDragging: vi.fn(async () => {}),
   listeners: new Map<string, ((event?: { payload?: unknown }) => void)[]>(),
+  unlistened: [] as string[],
   // Hook results isolated from the useState slots: text scale (#228) and reveal phase.
   textScale: undefined as number | undefined,
   phase: undefined as RevealPhase | undefined,
@@ -236,6 +239,7 @@ vi.mock('./api', () => ({
     setWidgetBounds: widgetEffects.bounds,
     setSurfaceClip: widgetEffects.clip,
     patchConfig: widgetEffects.patch,
+    setDockPlacement: widgetEffects.placement,
     cancelWidgetPlacement: widgetEffects.cancel,
     setDragActive: widgetEffects.drag,
     dragSessionSeq: widgetEffects.dragSeq,
@@ -260,7 +264,9 @@ vi.mock('@tauri-apps/api/event', () => ({
     const list = widgetEffects.listeners.get(name) ?? [];
     list.push(handler);
     widgetEffects.listeners.set(name, list);
-    return () => {};
+    return () => {
+      widgetEffects.unlistened.push(name);
+    };
   }),
   emitTo: vi.fn(),
 }));
@@ -764,7 +770,7 @@ describe('Widget effect mutation ordering', () => {
         if (!delayBeforeDispatch) releasePosition();
       });
     });
-    widgetEffects.patch.mockImplementation(async (patch: { dockEdge: Edge; dockOffset: number; dockMonitor: string | null }) => ({
+    widgetEffects.placement.mockImplementation(async (patch: { dockEdge: Edge; dockOffset: number; dockMonitor: string | null }) => ({
       accounts: [],
       nineRouter: { baseUrl: '' },
       ...patch,
@@ -805,13 +811,13 @@ describe('Widget effect mutation ordering', () => {
     const up = grip.onPointerUp(pointer(1000));
     await flush();
     const earlyReads = widgetEffects.outerPosition.mock.calls.length - 1;
-    const earlySnaps = widgetEffects.patch.mock.calls.length;
+    const earlySnaps = widgetEffects.placement.mock.calls.length;
     let snapCommitted = false;
     let cleanupSnap = () => {};
     const commitSnapIfReady = async () => {
       // Model React's post-pointerup commit once config and dragging state change.
       // Use Widget's actual placement effect to apply the resulting native bounds.
-      if (!snapCommitted && widgetEffects.states[SLOT.dragging] === false && widgetEffects.patch.mock.calls.length > 0) {
+      if (!snapCommitted && widgetEffects.states[SLOT.dragging] === false && widgetEffects.placement.mock.calls.length > 0) {
         const cleanup = commitWidget().placement.run();
         if (typeof cleanup === 'function') cleanupSnap = cleanup;
         snapCommitted = true;
@@ -869,7 +875,7 @@ describe('Widget effect mutation ordering', () => {
     widgetEffects.setPosition.mockImplementation(async (next: { x: number; y: number }) => {
       position = { ...next };
     });
-    widgetEffects.patch.mockImplementation(async (patch: { dockEdge: Edge; dockOffset: number }) => ({
+    widgetEffects.placement.mockImplementation(async (patch: { dockEdge: Edge; dockOffset: number; dockMonitor: string | null }) => ({
       accounts: [],
       nineRouter: { baseUrl: '' },
       ...patch,
@@ -943,9 +949,20 @@ describe('Widget effect mutation ordering', () => {
     await flush();
     await f.grip.onPointerUp(f.pointer(40));
     const snap = nearestEdge(geo.area, 760 + 408 * expected, 40 * expected);
-    expect(widgetEffects.patch).toHaveBeenCalledTimes(1);
-    expect(widgetEffects.patch.mock.calls[0][0]).toMatchObject({ dockEdge: snap.edge, dockOffset: snap.offset });
+    expect(widgetEffects.placement).toHaveBeenCalledTimes(1);
+    expect(widgetEffects.placement.mock.calls[0][0]).toMatchObject({ dockEdge: snap.edge, dockOffset: snap.offset });
     expect(widgetEffects.states[SLOT.dragging]).toBe(false);
+  });
+
+  it('proposes the placement to the backend on drop instead of writing dockMonitor (#314)', async () => {
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    await f.grip.onPointerUp(f.pointer(40));
+    const snap = nearestEdge(geo.area, 760 + 8, 40);
+    expect(widgetEffects.placement).toHaveBeenCalledTimes(1);
+    expect(widgetEffects.placement).toHaveBeenCalledWith({ dockEdge: snap.edge, dockOffset: snap.offset, dockMonitor: 'display' });
+    expect(widgetEffects.patch.mock.calls.some((call) => 'dockMonitor' in (call[0] as Record<string, unknown>))).toBe(false);
   });
 
   it.each([
@@ -1028,7 +1045,7 @@ describe('Widget effect mutation ordering', () => {
     for (const release of [...releases]) release();
     await flush();
     expect(widgetEffects.setPosition).toHaveBeenCalledTimes(1);
-    expect(widgetEffects.patch).not.toHaveBeenCalled();
+    expect(widgetEffects.placement).not.toHaveBeenCalled();
     if (cancel === 'new gesture') expect(widgetEffects.states[SLOT.dragging]).toBe(true);
   });
 
@@ -1049,12 +1066,12 @@ describe('Widget effect mutation ordering', () => {
     releaseRead({ x: 760, y: 0 });
     await oldUp;
     await flush();
-    expect({ patches: widgetEffects.patch.mock.calls.length, dragging: widgetEffects.states[SLOT.dragging] }).toEqual({ patches: 0, dragging: true });
+    expect({ patches: widgetEffects.placement.mock.calls.length, dragging: widgetEffects.states[SLOT.dragging] }).toEqual({ patches: 0, dragging: true });
     f.acceptFrame(1000, 8);
     await flush();
     await f.grip.onPointerUp(f.pointer(1000, 8));
-    expect(widgetEffects.patch).toHaveBeenCalledTimes(1);
-    expect(widgetEffects.patch.mock.calls[0][0]).toMatchObject({ dockEdge: 'bottom' });
+    expect(widgetEffects.placement).toHaveBeenCalledTimes(1);
+    expect(widgetEffects.placement.mock.calls[0][0]).toMatchObject({ dockEdge: 'bottom' });
   });
 
   it('does not snap or write state after unmount during a pointerup read', async () => {
@@ -1074,7 +1091,7 @@ describe('Widget effect mutation ordering', () => {
     const writes = widgetEffects.stateWrite.mock.calls.length;
     releaseRead({ x: 760, y: 0 });
     await up;
-    expect(widgetEffects.patch).not.toHaveBeenCalled();
+    expect(widgetEffects.placement).not.toHaveBeenCalled();
     expect(widgetEffects.stateWrite).toHaveBeenCalledTimes(writes);
   });
 
@@ -1082,7 +1099,7 @@ describe('Widget effect mutation ordering', () => {
     const f = dragFixture();
     if (failure === 'origin') widgetEffects.outerPosition.mockRejectedValueOnce(new Error('origin failed'));
     if (failure === 'move') widgetEffects.setPosition.mockRejectedValueOnce(new Error('move failed'));
-    if (failure === 'snap') widgetEffects.patch.mockRejectedValueOnce(new Error('snap failed'));
+    if (failure === 'snap') widgetEffects.placement.mockRejectedValueOnce(new Error('snap failed'));
     f.grip.onPointerDown(f.pointer(40));
     await flush();
     if (failure === 'origin') {
@@ -1099,7 +1116,7 @@ describe('Widget effect mutation ordering', () => {
     await flush();
     await f.grip.onPointerUp(f.pointer(1000, 8));
     expect(widgetEffects.states[SLOT.dragging]).toBe(false);
-    expect(widgetEffects.patch.mock.calls.at(-1)?.[0]).toMatchObject({ dockEdge: 'bottom' });
+    expect(widgetEffects.placement.mock.calls.at(-1)?.[0]).toMatchObject({ dockEdge: 'bottom' });
   });
 
   it.each(['onPointerUp', 'onPointerCancel'] as const)('preserves RAF coalescing and settles the accepted frame on %s', async (finish) => {
@@ -1114,7 +1131,7 @@ describe('Widget effect mutation ordering', () => {
     await f.grip[finish](f.pointer(1000));
     expect(widgetEffects.setPosition).toHaveBeenCalledTimes(1);
     expect(widgetEffects.setPosition.mock.calls[0][0]).toMatchObject({ x: 760, y: 960 });
-    expect(widgetEffects.patch.mock.calls[0][0]).toMatchObject({ dockEdge: 'bottom' });
+    expect(widgetEffects.placement.mock.calls[0][0]).toMatchObject({ dockEdge: 'bottom' });
     expect(widgetEffects.states[SLOT.dragging]).toBe(false);
   });
 
@@ -1124,13 +1141,13 @@ describe('Widget effect mutation ordering', () => {
     await flush();
     await f.grip.onPointerUp(f.pointer(1000, 8));
     expect(widgetEffects.states[SLOT.dragging]).toBe(true);
-    expect(widgetEffects.patch).not.toHaveBeenCalled();
+    expect(widgetEffects.placement).not.toHaveBeenCalled();
     f.grip.onPointerMove(f.pointer(1000));
     expect(f.frames.size).toBe(1);
     await f.grip.onPointerUp(f.pointer(1000));
     expect(f.frames.size).toBe(0);
     expect(widgetEffects.setPosition).not.toHaveBeenCalled();
-    expect(widgetEffects.patch.mock.calls[0][0]).toMatchObject({ dockEdge: 'top' });
+    expect(widgetEffects.placement.mock.calls[0][0]).toMatchObject({ dockEdge: 'top' });
     expect(widgetEffects.states[SLOT.dragging]).toBe(false);
   });
 
@@ -1139,7 +1156,7 @@ describe('Widget effect mutation ordering', () => {
     f.grip.onPointerDown(f.pointer(40));
     await flush();
     let releasePatch!: (config: unknown) => void;
-    widgetEffects.patch.mockImplementationOnce(
+    widgetEffects.placement.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           releasePatch = resolve;
@@ -1147,7 +1164,7 @@ describe('Widget effect mutation ordering', () => {
     );
     const oldUp = f.grip.onPointerUp(f.pointer(40));
     await flush();
-    expect(widgetEffects.patch).toHaveBeenCalledTimes(1);
+    expect(widgetEffects.placement).toHaveBeenCalledTimes(1);
     if (cancel === 'new gesture') f.grip.onPointerDown(f.pointer(40, 8));
     else if (typeof f.unmount === 'function') f.unmount();
     const writes = widgetEffects.stateWrite.mock.calls.length;
@@ -1784,6 +1801,156 @@ describe('the detail follows the strip when the backend reconciles the screen (#
     expect(widget).toContain('resolveGeo(dockMonitor)');
     // …así que el panel se recalcula al momento, sin esperar al sondeo.
     expect(widget).toContain('}, [dockMonitor]);');
+  });
+});
+
+// #314 (S1, S3): el backend vigila los monitores y avisa por `monitors-changed`;
+// el front reacciona al evento y no sondea por reloj.
+describe('the strip follows monitor changes by event (#314)', () => {
+  const monitor = { name: 'display', scaleFactor: 1, position: { x: 0, y: 0 }, size: { width: 1920, height: 1080 } };
+  const geo = {
+    area: { x: 0, y: 0, w: 1920, h: 1080 },
+    sf: 1,
+    monitor: 'display',
+    screen: { x: 0, y: 0, width: 1920, height: 1080 },
+  };
+  const config = { dockMonitor: 'display', accounts: [], nineRouter: { baseUrl: '' } };
+
+  const flush = async () => {
+    for (let i = 0; i < 24; i++) await Promise.resolve();
+  };
+  /** `window` con temporizadores para que el efecto del monitor pueda montarse. */
+  const installFakeWindow = () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {
+      setTimeout: globalThis.setTimeout,
+      clearTimeout: globalThis.clearTimeout,
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
+    });
+  };
+  /** Renderiza el Widget y devuelve el efecto del monitor (su única dependencia es `dockMonitor`). */
+  const mountMonitorEffect = () => {
+    widgetEffects.states[SLOT.config] = config;
+    widgetEffects.states[SLOT.geo] = geo;
+    widgetEffects.states[SLOT.stripSize] = { w: 400, h: 80 };
+    widgetEffects.stateIndex = 0;
+    widgetEffects.refIndex = 0;
+    widgetEffects.effects = [];
+    renderToStaticMarkup(createElement(Widget));
+    const effect = widgetEffects.effects.find((e) => e.deps?.length === 1 && e.deps[0] === 'display');
+    expect(effect).toBeDefined();
+    if (!effect) throw new Error('efecto del monitor no encontrado');
+    return () => effect.run();
+  };
+  const fireMonitorsChanged = () => {
+    for (const handler of widgetEffects.listeners.get('monitors-changed') ?? []) handler();
+  };
+
+  beforeEach(() => {
+    widgetEffects.listeners.delete('monitors-changed');
+    widgetEffects.unlistened = [];
+    widgetEffects.monitors.mockResolvedValue([monitor]);
+  });
+
+  afterEach(() => {
+    widgetEffects.listeners.delete('monitors-changed');
+    widgetEffects.states = [];
+    widgetEffects.refs = [];
+    widgetEffects.effects = [];
+    vi.resetAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('waits for the monitors-changed subscription before the initial read', async () => {
+    installFakeWindow();
+    let resolveListen!: (fn: () => void) => void;
+    vi.mocked(listen).mockImplementationOnce(
+      () =>
+        new Promise<() => void>((resolve) => {
+          resolveListen = resolve;
+        }),
+    );
+    const run = mountMonitorEffect();
+    run();
+    await flush();
+    // Con el registro en vuelo no se lee: ese aviso se perdería.
+    expect(widgetEffects.monitors).not.toHaveBeenCalled();
+    resolveListen(() => {});
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the monitors even when the subscription fails', async () => {
+    installFakeWindow();
+    vi.mocked(listen).mockImplementationOnce(() => Promise.reject(new Error('sin eventos')));
+    const run = mountMonitorEffect();
+    run();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not re-read the monitors on a clock', async () => {
+    installFakeWindow();
+    const run = mountMonitorEffect();
+    run();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-reads on monitors-changed and updates geo only when the monitors changed', async () => {
+    installFakeWindow();
+    const run = mountMonitorEffect();
+    run();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
+    const before = widgetEffects.states[SLOT.geo];
+
+    fireMonitorsChanged();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(2);
+    expect(widgetEffects.states[SLOT.geo]).toBe(before);
+
+    widgetEffects.monitors.mockResolvedValue([{ ...monitor, scaleFactor: 2 }]);
+    fireMonitorsChanged();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(3);
+    expect(widgetEffects.states[SLOT.geo]).not.toBe(before);
+    expect(widgetEffects.states[SLOT.geo]).toMatchObject({ sf: 2, area: { x: 0, y: 0, w: 960, h: 540 } });
+  });
+
+  it('unsubscribes from monitors-changed on cleanup', async () => {
+    installFakeWindow();
+    const run = mountMonitorEffect();
+    const cleanup = run();
+    await flush();
+    expect(widgetEffects.listeners.get('monitors-changed')).toHaveLength(1);
+    (cleanup as () => void)();
+    await flush();
+    expect(widgetEffects.unlistened).toContain('monitors-changed');
+  });
+
+  it('unsubscribes when the listener resolves after cleanup', async () => {
+    installFakeWindow();
+    let resolveListen!: (fn: () => void) => void;
+    const unlisten = vi.fn();
+    vi.mocked(listen).mockImplementationOnce(
+      () =>
+        new Promise<() => void>((resolve) => {
+          resolveListen = resolve;
+        }),
+    );
+    const run = mountMonitorEffect();
+    const cleanup = run();
+    await flush();
+    expect(listen).toHaveBeenCalledWith('monitors-changed', expect.any(Function));
+    (cleanup as () => void)();
+    resolveListen(unlisten);
+    await flush();
+    expect(unlisten).toHaveBeenCalledTimes(1);
   });
 });
 

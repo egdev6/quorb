@@ -10,6 +10,7 @@
 // de los slots del mock (los setters los actualizan) en lugar de re-renderizar.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { listen } from '@tauri-apps/api/event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useWidgetStartup, STARTUP_SHOW_DELAY_MS } from './use-widget-startup';
 import { SKIP, STARTUP_SLOT, STARTUP_STATES, STARTUP_STATE_COUNT } from './test-slots';
@@ -207,11 +208,11 @@ describe('useWidgetStartup wiring (#271)', () => {
 
   it('a late startup read does not overwrite a newer config applied by config-changed (race)', async () => {
     useFakeWindowTimers();
-    // El arranque queda pendiente; mientras tanto `config-changed` lee y aplica
-    // una config más nueva.
+    // El arranque queda pendiente; la relectura y `config-changed` aplican antes.
     const startup = deferred();
     state.getConfig
       .mockReturnValueOnce(startup.promise) // arranque (lento)
+      .mockResolvedValueOnce({ locale: 'en' }) // relectura tras el registro
       .mockResolvedValueOnce({ locale: 'en' }); // config-changed (llega antes)
     const p = probe();
     p.load.run();
@@ -224,6 +225,93 @@ describe('useWidgetStartup wiring (#271)', () => {
     // El arranque resuelve DESPUÉS con una config vieja: no debe pisarla.
     startup.resolve({ locale: 'es' });
     await flush();
+    expect(p.read().config).toEqual({ locale: 'en' });
+    expect(p.read().configFailed).toBe(false);
+  });
+
+  it('re-reads the config once the config-changed subscription resolves', async () => {
+    useFakeWindowTimers();
+    const startup = deferred();
+    state.getConfig.mockReturnValueOnce(startup.promise); // arranque (lento)
+    state.getConfig.mockResolvedValue({ locale: 'en' }); // relectura posterior
+    let resolveListen!: (fn: () => void) => void;
+    vi.mocked(listen).mockImplementationOnce(
+      () =>
+        new Promise<() => void>((resolve) => {
+          resolveListen = resolve;
+        }),
+    );
+    const p = probe();
+    p.load.run();
+    await flush();
+    // Con el registro en vuelo no hay relectura: ese aviso se perdería.
+    expect(state.getConfig).toHaveBeenCalledTimes(1);
+    resolveListen(() => {});
+    await flush();
+    expect(state.getConfig).toHaveBeenCalledTimes(2);
+    expect(p.read().config).toEqual({ locale: 'en' });
+
+    // La lectura del arranque, que llega tarde, no pisa la de la relectura.
+    startup.resolve({ locale: 'es' });
+    await flush();
+    expect(p.read().config).toEqual({ locale: 'en' });
+  });
+
+  it('a rejected config-changed subscription does not stop the initial load', async () => {
+    useFakeWindowTimers();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.mocked(listen).mockImplementationOnce(() => Promise.reject(new Error('sin eventos')));
+    state.getConfig.mockResolvedValue({ locale: 'en' });
+    const p = probe();
+    p.load.run();
+    await flush();
+    expect(p.read().config).toEqual({ locale: 'en' });
+    expect(p.read().configFailed).toBe(false);
+    warn.mockRestore();
+  });
+
+  it('a startup read applied in between does not discard a newer re-read', async () => {
+    useFakeWindowTimers();
+    // El arranque aplica cuando la relectura ya salió: la más nueva tiene que ganar.
+    const startup = deferred();
+    state.getConfig
+      .mockReturnValueOnce(startup.promise) // arranque (lento)
+      .mockRejectedValueOnce(new Error('sin backend')) // relectura: primer intento
+      .mockResolvedValue({ locale: 'en' }); // relectura: reintento
+    let resolveListen!: (fn: () => void) => void;
+    vi.mocked(listen).mockImplementationOnce(
+      () =>
+        new Promise<() => void>((resolve) => {
+          resolveListen = resolve;
+        }),
+    );
+    const p = probe();
+    p.load.run();
+    await flush();
+    resolveListen(() => {});
+    await flush();
+    startup.resolve({ locale: 'es' });
+    await flush();
+    expect(p.read().config).toEqual({ locale: 'es' });
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(p.read().config).toEqual({ locale: 'en' });
+  });
+
+  it('retries a failed re-read and applies the config when the backend answers', async () => {
+    useFakeWindowTimers();
+    state.getConfig
+      .mockResolvedValueOnce({ locale: 'es' }) // arranque
+      .mockRejectedValueOnce(new Error('sin backend')) // relectura, primer intento
+      .mockResolvedValue({ locale: 'en' }); // relectura, segundo intento
+    const p = probe();
+    p.load.run();
+    await flush();
+    // La config del arranque quedó aplicada aunque la relectura falló.
+    expect(p.read().config).toEqual({ locale: 'es' });
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    // El reintento de la relectura la reemplaza por la del backend, sin marcar fallo.
     expect(p.read().config).toEqual({ locale: 'en' });
     expect(p.read().configFailed).toBe(false);
   });
