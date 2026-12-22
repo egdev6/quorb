@@ -92,6 +92,48 @@ export function reconcileLive(current: AppConfig, patch: Partial<AppConfig>, con
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
+ * Adopta una config que cambió fuera de Ajustes sin pisar lo que no se guardó;
+ * `null` cuando es sólo el eco de los propios autosaves vivos.
+ */
+export function applyExternalConfig(
+  baseline: AppConfig,
+  draft: AppConfig,
+  external: AppConfig,
+  live: Partial<AppConfig>,
+): { baseline: AppConfig; draft: AppConfig } | null {
+  const known = withCanonicalLive(baseline, live);
+  if (deepEqual(known, external)) return null;
+  return { baseline: external, draft: reconcileSaved(known, external, draft) };
+}
+
+/**
+ * Borrador tras un guardado manual exitoso (paso de `save()` de Ajustes): lo que la
+ * persona editó mientras se guardaba se conserva y el resto adopta lo canónico.
+ *
+ * ¿Qué tocó la persona? Se mide contra la versión de la que salió su borrador. Con
+ * fusión (`merged`), la instantánea ya trae el cambio ajeno que el borrador nunca
+ * vio: medir contra ella haría pasar el valor viejo por una edición y lo dejaría
+ * en el borrador, para revertir el cambio en el guardado siguiente. Por eso se mide
+ * contra el borrador del clic (`draftAtClick`); sin fusión la instantánea es esa
+ * misma versión más los vivos canónicos.
+ */
+export function reconcileAfterSave(o: { draftAtClick: AppConfig; snapshot: AppConfig; merged: boolean; saved: AppConfig; latest: AppConfig }): AppConfig {
+  return reconcileSaved(o.merged ? o.draftAtClick : o.snapshot, o.saved, o.latest);
+}
+
+/**
+ * Vivos confirmados después de una foto: los que cambiaron respecto de ella.
+ * Re-aplicar los que ya coincidían pisaría un cambio externo más nuevo.
+ */
+export function liveConfirmedAfter(before: Partial<AppConfig>, after: Partial<AppConfig>): Partial<AppConfig> {
+  const out: Partial<AppConfig> = {};
+  for (const key of Object.keys(after) as (keyof AppConfig)[]) {
+    if (!Object.is(after[key], before[key])) out[key] = after[key] as never;
+  }
+  return out;
+}
+
+/**
  * Reconcilia el guardado con ediciones hechas mientras estaba en vuelo:
  * `base` = lo enviado, `saved` = canónico del backend, `latest` = borrador actual.
  * Los campos no tocados adoptan lo canónico; los tocados conservan la edición,
