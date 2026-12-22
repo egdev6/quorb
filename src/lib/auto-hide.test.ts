@@ -157,6 +157,10 @@ const widgetEffects = vi.hoisted(() => ({
   innerSize: vi.fn(),
   outerPosition: vi.fn(),
   setPosition: vi.fn(),
+  // #278: la pregunta nativa de macOS — las dos ventanas y el punto del
+  // cursor. Las dos superficies, para que el muestreo sepa dónde está.
+  windows: vi.fn(),
+  cursorPosition: vi.fn(),
   monitors: vi.fn(),
   patch: vi.fn(),
   placement: vi.fn(),
@@ -252,6 +256,8 @@ vi.mock('@tauri-apps/api/window', () => ({
     startDragging: widgetEffects.startDragging,
   }),
   availableMonitors: widgetEffects.monitors,
+  getAllWindows: widgetEffects.windows,
+  cursorPosition: widgetEffects.cursorPosition,
 }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn(async (name: string, handler: (event?: { payload?: unknown }) => void) => {
@@ -2262,6 +2268,9 @@ describe('hover presence wiring', () => {
     vi.stubGlobal('window', {
       setTimeout: globalThis.setTimeout,
       clearTimeout: globalThis.clearTimeout,
+      // #278: el muestreo nativo de macOS es un intervalo.
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
       // The viewport of the strip: the reorder hold needs to know if the
       // pointer was released inside the window.
       innerWidth: 1920,
@@ -2270,6 +2279,13 @@ describe('hover presence wiring', () => {
     // #264/S23: el hit-test que lee el orbe bajo el puntero al soltar un orbe.
     // En este arnés no hay layout, así que el orbe es fijo.
     hitOrb.id = 'a';
+    // #278: la verdad nativa de macOS. La tira está en 0,0 (400×80) y el
+    // detalle debajo (400×200); el puntero está sobre el detalle.
+    widgetEffects.windows.mockResolvedValue([
+      { label: 'widget', outerPosition: async () => ({ x: 0, y: 0 }), outerSize: async () => ({ width: 400, height: 80 }) },
+      { label: 'detail', outerPosition: async () => ({ x: 0, y: 80 }), outerSize: async () => ({ width: 400, height: 200 }) },
+    ]);
+    widgetEffects.cursorPosition.mockResolvedValue({ x: 10, y: 90 });
     vi.stubGlobal('document', {
       // Un hit-test sin orbe (el puntero sobre el fondo de la tira) devuelve
       // `null`: no hay orbe bajo el puntero (#264/S31).
@@ -2681,6 +2697,225 @@ describe('hover presence wiring', () => {
     expect(widgetEffects.states[SLOT.panel]).toMatchObject({ providerId: 'a' });
     await vi.advanceTimersByTimeAsync(1);
     expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+  });
+
+  // #278: una salida tardía no puede cerrar el detalle con el puntero encima.
+  // La salida llega fuera de la ventana de 250 ms, así que el modelo la toma
+  // como autoridad; después, una evidencia de "dentro" cancela el cierre.
+  it('keeps the detail open when a late leave is followed by a native sample inside the detail (#278)', async () => {
+    const { dock, detail } = await wire();
+    dock.onMouseEnter();
+    detail('enter');
+    // La verdad nativa, antes de la salida: el puntero está sobre el detalle.
+    nativePresence().sample(false, true);
+    // La salida de la tira llega mucho después: es la única evidencia que
+    // queda, y el modelo dice que el puntero está fuera.
+    await vi.advanceTimersByTimeAsync(3000);
+    dock.onMouseLeave();
+    // El puntero nunca se movió: la siguiente muestra nativa lo dice otra vez.
+    nativePresence().sample(false, true);
+    await vi.advanceTimersByTimeAsync(280);
+    expect(widgetEffects.states[SLOT.panel]).toMatchObject({ providerId: 'a' });
+  });
+
+  // #278: la misma salida tardía, pero el puntero está sobre la tira: la
+  // muestra restaura también la presencia de la tira.
+  it('restores the strip presence when the native sample finds the pointer on the strip (#278)', async () => {
+    const { dock } = await wire();
+    dock.onMouseEnter();
+    await vi.advanceTimersByTimeAsync(3000);
+    dock.onMouseLeave();
+    expect(widgetEffects.states[SLOT.inside]).toBe(false);
+    // La verdad nativa: el puntero está sobre la tira.
+    nativePresence().sample(true, false);
+    expect(widgetEffects.states[SLOT.inside]).toBe(true);
+    await vi.advanceTimersByTimeAsync(280);
+    expect(widgetEffects.states[SLOT.panel]).toMatchObject({ providerId: 'a' });
+  });
+
+  // #278: la regla vive por un ref, así que una regla congelada en el primer
+  // render dejaría el anclaje viejo (el bug de #264/L15).
+  it('uses the rule of the latest render, not a frozen one (#278)', async () => {
+    await wire(true, { providerId: 'a', anchored: true });
+    const tracker = nativePresence();
+    // El segundo render desancla el panel: la regla nueva tiene que verlo.
+    await wire(false, { providerId: 'a', anchored: false });
+    expect(nativePresence()).toBe(tracker);
+    nativePresence().sample(false, false);
+    await vi.advanceTimersByTimeAsync(280);
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+  });
+
+  // #278: en Windows no hay muestreo nativo: la decisión es del DOM.
+  it('decides the close from the DOM on Windows, with no native sampling (#278)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Windows NT 10.0' });
+    const { dock } = await wire();
+    const callsBefore = widgetEffects.cursorPosition.mock.calls.length;
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    presenceEffect?.run();
+    await flush();
+    expect(widgetEffects.refs[SLOT.nativeAskRef].current).toBeNull();
+    dock.onMouseEnter();
+    dock.onMouseLeave();
+    await vi.advanceTimersByTimeAsync(279);
+    expect(widgetEffects.states[SLOT.panel]).toMatchObject({ providerId: 'a' });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+    expect(widgetEffects.cursorPosition.mock.calls.length).toBe(callsBefore);
+  });
+
+  // #278: una confirmación nativa que nunca resuelve deja el panel abierto
+  // (limitación conocida, D4), y una entrada posterior lo desbloquea.
+  it('unblocks the close after a native confirmation that never answers (#278)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' });
+    const { dock } = await wire();
+    widgetEffects.cursorPosition.mockImplementation(() => new Promise(() => {}));
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    presenceEffect?.run();
+    await flush();
+    dock.onMouseEnter();
+    dock.onMouseLeave();
+    await vi.advanceTimersByTimeAsync(280);
+    await flush();
+    // La pregunta nativa quedó colgada: el cierre no ocurre.
+    expect(widgetEffects.states[SLOT.panel]).toMatchObject({ providerId: 'a' });
+    // Una entrada posterior cancela el timer colgado y la salida siguiente
+    // vuelve a armar el cierre.
+    dock.onMouseEnter();
+    widgetEffects.cursorPosition.mockResolvedValue({ x: 5000, y: 5000 });
+    dock.onMouseLeave();
+    await vi.advanceTimersByTimeAsync(280);
+    await flush();
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+  });
+
+  // #278: tras una confirmación que cancela el cierre, la salida real cierra.
+  it('closes the panel on a real exit after a confirmation cancelled the close (#278)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' });
+    const { dock } = await wire();
+    widgetEffects.cursorPosition.mockResolvedValue({ x: 10, y: 40 });
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    presenceEffect?.run();
+    await flush();
+    dock.onMouseEnter();
+    dock.onMouseLeave();
+    await vi.advanceTimersByTimeAsync(280);
+    await flush();
+    // La confirmación vio el puntero sobre la tira: el panel sigue abierto.
+    expect(widgetEffects.states[SLOT.panel]).toMatchObject({ providerId: 'a' });
+    // Ahora el puntero se fue de verdad: el cierre ocurre.
+    widgetEffects.cursorPosition.mockResolvedValue({ x: 5000, y: 5000 });
+    nativePresence().sample(false, false);
+    await vi.advanceTimersByTimeAsync(280);
+    await flush();
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+  });
+
+  // #278/S10: la vida del atajo de 8 s NO se confirma con la muestra nativa.
+  it('closes the eight-second shortcut without asking the native truth (#278/S10)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' });
+    await wire();
+    widgetEffects.cursorPosition.mockResolvedValue({ x: 5000, y: 5000 });
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    expect(presenceEffect).toBeDefined();
+    presenceEffect?.run();
+    await flush();
+    await openShortcut();
+    // La verdad nativa dice "dentro": si el atajo se confirmara, no cerraría.
+    const ask = vi.fn(async () => true);
+    widgetEffects.refs[SLOT.nativeAskRef].current = ask;
+    await vi.advanceTimersByTimeAsync(7999);
+    expect(widgetEffects.states[SLOT.panel]).toEqual({ providerId: 'a', anchored: false });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  // #278: una confirmación nativa VIEJA que responde "dentro" no puede cancelar
+  // un cierre más nuevo (armed by later evidence).
+  it('does not let an older native confirmation cancel a newer pending close (#278)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' });
+    const { dock } = await wire();
+    let release: (v: { x: number; y: number }) => void = () => {};
+    const hung = new Promise<{ x: number; y: number }>((r) => {
+      release = r;
+    });
+    widgetEffects.cursorPosition.mockResolvedValueOnce({ x: 5000, y: 5000 });
+    widgetEffects.cursorPosition.mockImplementationOnce(() => hung);
+    widgetEffects.cursorPosition.mockResolvedValue({ x: 5000, y: 5000 });
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    expect(presenceEffect).toBeDefined();
+    presenceEffect?.run();
+    await flush();
+    dock.onMouseEnter();
+    dock.onMouseLeave(); // arma el cierre #1
+    await vi.advanceTimersByTimeAsync(280); // dispara: la confirmación #1 queda pendiente
+    dock.onMouseEnter();
+    dock.onMouseLeave(); // nueva evidencia: arma el cierre #2
+    release({ x: 10, y: 40 }); // la confirmación VIEJA responde "dentro"
+    await flush();
+    await vi.advanceTimersByTimeAsync(280);
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+  });
+
+  // #278: la degradación nativa (sin posición de cursor / sin bounds) no bloquea el cierre.
+  it('keeps the hover close unblocked when the native answer degrades (#278)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' });
+    const { dock } = await wire();
+    widgetEffects.cursorPosition.mockRejectedValue(new Error('sin posición de cursor'));
+    widgetEffects.windows.mockResolvedValue([]);
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    expect(presenceEffect).toBeDefined();
+    presenceEffect?.run();
+    await flush();
+    dock.onMouseEnter();
+    dock.onMouseLeave();
+    await vi.advanceTimersByTimeAsync(280);
+    await flush();
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+  });
+
+  // #278: una pregunta nativa que rechaza no puede bloquear el cierre. Sin
+  // el `catch`, además, la promesa quedaría sin manejar y vitest la reporta
+  // como error no manejado.
+  it('closes the panel when the native confirmation rejects (#278)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' });
+    const { dock } = await wire();
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    presenceEffect?.run();
+    await flush();
+    // La pregunta nativa falla: en producción el muestreo traga todo, pero el
+    // cierre no puede depender de eso.
+    widgetEffects.refs[SLOT.nativeAskRef].current = () => Promise.reject(new Error('pregunta nativa rechazada'));
+    dock.onMouseEnter();
+    dock.onMouseLeave();
+    await vi.advanceTimersByTimeAsync(280);
+    await flush();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+  });
+
+  // #278: en macOS el DOM puede perder la salida de una ventana transparente
+  // (#154), así que el cierre por hover pregunta la verdad nativa antes de
+  // cerrar: con el puntero encima, el panel no se cierra.
+  it('asks the native truth before closing the detail on macOS (#278)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' });
+    const { dock } = await wire();
+    // La verdad nativa: el cursor está sobre la tira (0,0 400×80).
+    widgetEffects.cursorPosition.mockResolvedValue({ x: 10, y: 40 });
+    // El efecto de macOS publica la pregunta nativa y hace el primer muestreo.
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    expect(presenceEffect).toBeDefined();
+    presenceEffect?.run();
+    await flush();
+    // El DOM ve la entrada en la tira.
+    dock.onMouseEnter();
+    // Y la salida llega igual y arma el cierre, aunque el cursor siga encima.
+    dock.onMouseLeave();
+    // El cierre dispara antes del siguiente muestreo (400 ms): lo decide la
+    // pregunta nativa.
+    await vi.advanceTimersByTimeAsync(280);
+    expect(widgetEffects.states[SLOT.panel]).toMatchObject({ providerId: 'a' });
   });
 
   // #264/S21: si no hay ningún cierre pendiente, la salida lo arma. Es el

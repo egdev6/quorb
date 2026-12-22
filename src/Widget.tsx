@@ -451,6 +451,20 @@ export function Widget() {
   const closeTimer = useRef<number | undefined>(undefined);
   const openTimer = useRef<number | undefined>(undefined);
   /**
+   * The latest presence rule. The tracker that observes the native cursor
+   * outlives the render that created it, so it reaches the rule through this
+   * ref: the rule reads the live state, not the state of the first render
+   * (#264/L15).
+   */
+  const applyPresenceRef = useRef<(target: PointerTarget) => void>(() => {});
+  /**
+   * Where the pointer really is, when the platform can answer it: macOS
+   * samples the global cursor because the DOM can lose the `mouseleave` of a
+   * transparent window (#154). `null` on the platforms with no native answer
+   * (Linux and Windows), where the DOM decides.
+   */
+  const nativeAskRef = useRef<(() => Promise<boolean>) | null>(null);
+  /**
    * Native cursor presence (#154): on macOS the DOM can stop delivering
    * `mouseleave` in transparent non-activating windows, pinning the popup.
    * While the popup is open we sample the global cursor position against the
@@ -459,13 +473,8 @@ export function Widget() {
   const presenceRef = useRef(
     createDetailPresence({
       isOpen: () => detailStateRef.current != null,
-      scheduleClose: () => {
-        // Direct close timer: never gated by the DOM-only presence, which is
-        // exactly what gets stuck on macOS.
-        cancelClose(closeTimer);
-        armClose(CLOSE_DELAY);
-      },
-      cancelClose: () => cancelClose(closeTimer),
+      // The tracker observes; the rule decides (#278).
+      applyPresence: (target) => applyPresenceRef.current(target),
     }),
   ).current;
   const shown = useRef(false);
@@ -508,24 +517,42 @@ export function Widget() {
     if (previous === 'widget' && presence.target !== 'widget') reorderHold.current = NO_HOLD;
   };
 
+  /**
+   * One rule, one place: what the close timer does, given where the pointer
+   * is (#278).
+   *
+   * Every source of presence evidence goes through here: the DOM transitions
+   * of both surfaces, the native crossing relay (Linux) and the native sample
+   * (macOS). Before this rule there were two: the DOM path armed and cancelled
+   * the close here, and the native tracker armed and cancelled it in hooks of
+   * its own — so a close armed by one source could not be cancelled by the
+   * other, and a late exit closed the panel with the pointer on it.
+   */
+  const applyPresence = (target: PointerTarget) => {
+    const previous = hoverPresence();
+    // #264/S21: an exit that arrives with the pointer already outside and a
+    // close already running does not re-arm it: the close that is running is
+    // the one that closes the panel, and re-arming it would push the close
+    // back by another 280 ms. With no close pending the exit still arms it:
+    // that is the recovery of a close that was cancelled on the way.
+    if (previous.target === 'outside' && target === 'outside' && closeTimer.current !== undefined) return;
+    setHoverPresence({ target, at: Date.now() });
+    // The close is armed only while the pointer is outside both surfaces.
+    if (shouldArmClose(target)) scheduleClose();
+    else cancelClose(closeTimer);
+  };
+  // The rule outlives the render that created it: the sources that observe
+  // the pointer reach it through the ref.
+  applyPresenceRef.current = applyPresence;
+
   /** A pointer transition reported by one of the two surfaces. */
   const applyHover = (event: HoverTransition) => {
     // Entry between native samples ends shortcut grace, without feeding
     // ordinary hover into the native presence tracker.
     if (event.kind === 'enter') presenceRef.entryDuringShortcutGrace(event.surface);
     const at = Date.now();
-    const previous = hoverPresence();
-    const next = nextPointerTarget(previous, { ...event, at });
-    // #264/S21: an exit that arrives with the pointer already outside and a
-    // close already running does not re-arm it: the close that is running is
-    // the one that closes the panel, and re-arming it would push the close
-    // back by another 280 ms. With no close pending the exit still arms it:
-    // that is the recovery of a close that was cancelled on the way.
-    if (previous.target === 'outside' && next.target === 'outside' && closeTimer.current !== undefined) return;
-    setHoverPresence(next);
-    // The close is armed only while the pointer is outside both surfaces.
-    if (shouldArmClose(next.target)) scheduleClose();
-    else cancelClose(closeTimer);
+    const next = nextPointerTarget(hoverPresence(), { ...event, at });
+    applyPresence(next.target);
   };
 
   const edge: Edge = config && isEdge(config.dockEdge) ? config.dockEdge : 'top';
@@ -1105,11 +1132,41 @@ export function Widget() {
   /**
    * Arms the close of the panel and keeps the id of the timer (#264/S21):
    * with the id, "is a close pending?" can be answered.
+   *
+   * `confirmNative` asks the native truth before closing (#278): on macOS the
+   * DOM can lose the `mouseleave` of a transparent window (#154), so the panel
+   * closes only if the pointer is really outside both surfaces. The
+   * shortcut's eight seconds are not confirmed: that lifetime is not the close
+   * by hover (the owner, #278).
    */
-  const armClose = (delay: number) => {
+  const armClose = (delay: number, confirmNative = false) => {
     const id = window.setTimeout(() => {
-      if (closeTimer.current === id) closeTimer.current = undefined;
-      setPanel((current) => (panelHoldsOpen(current) ? current : closePanel()));
+      const closeNow = () => {
+        if (closeTimer.current !== id) return;
+        closeTimer.current = undefined;
+        setPanel((current) => (panelHoldsOpen(current) ? current : closePanel()));
+      };
+      const ask = confirmNative ? nativeAskRef.current : null;
+      // The platform has no native answer (Linux and Windows): the DOM's
+      // decision stands.
+      if (!ask) {
+        closeNow();
+        return;
+      }
+      void ask()
+        .then((inside) => {
+          // The pointer is over a surface: the panel stays open. Only this
+          // confirmation's own close is cancelled: a newer close, armed by
+          // later evidence, is not this confirmation's to cancel.
+          if (inside) {
+            if (closeTimer.current === id) cancelClose(closeTimer);
+            return;
+          }
+          closeNow();
+        })
+        // A native answer that fails leaves no evidence, so the panel closes:
+        // the confirmation never blocks the close for ever.
+        .catch(() => closeNow());
     }, delay);
     closeTimer.current = id;
   };
@@ -1367,14 +1424,14 @@ export function Widget() {
     cancelTimers();
     // Con el panel anclado, el puntero no lo cierra (#170).
     if (panel.anchored) return;
-    armClose(CLOSE_DELAY);
+    // El cierre por hover pregunta la verdad nativa antes de cerrar (#278).
+    armClose(CLOSE_DELAY, true);
   };
 
   // Muestreo nativo de presencia (#154): mientras el popup esté abierto, la
   // posición global del cursor frente a los bounds nativos de ambas ventanas
   // alimenta el tracker. Falla en silencio (Wayland puede no exponer la
   // posición): el muestreo degrada, nunca adivina.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional dependency list; adding the reported values would change when this hook re-runs.
   useEffect(() => {
     if (!panel.providerId) {
       presenceRef.reset();
@@ -1394,28 +1451,40 @@ export function Widget() {
         return null;
       }
     };
-    const sample = async () => {
+    /** One native observation: where is the pointer right now. */
+    const askNative = async (): Promise<{ widget: boolean; detail: boolean } | null> => {
       try {
         const point = await cursorPosition();
         const [widget, detail] = await Promise.all([boundsOf('widget'), boundsOf(DETAIL_WINDOW)]);
-        if (disposed || !widget || !detail) return;
-        const { widget: inWidget, detail: inDetail } = presenceFromPoint(point, widget, detail);
-        // La verdad nativa sobre el puntero (#154): corrige el `enter` del
-        // detalle que el WebView transparente no entregó. Sólo informa la
-        // presencia del detalle; el resto del modelo lo decide el DOM, y el
-        // cierre lo sigue llevando el tracker nativo.
-        // La presencia del detalle se sincroniza en los dos sentidos, como la
-        // bandera DOM de antes: si la verdad nativa dice que el puntero no
-        // está en el detalle, su presencia es nula (si no, el modelo quedaría
-        // con un 'detail' viejo y cancelaría cierres que ya están armados).
-        // The native sample is a fresh observation of the pointer: it keeps
-        // the evidence of the current target up to date, so a `leave` that
-        // arrives glued to it is still the remainder of the same gesture.
-        setHoverPresence(inDetail ? { target: 'detail', at: Date.now() } : forgetSurface(hoverPresence(), 'detail'));
-        presenceRef.sample(inWidget, inDetail);
+        if (disposed || !widget || !detail) return null;
+        return presenceFromPoint(point, widget, detail);
       } catch {
         // Sin posición de cursor (p. ej. Wayland): no hay conclusión.
+        return null;
       }
+    };
+
+    const sample = async () => {
+      const seen = await askNative();
+      if (!seen) return;
+      try {
+        // La verdad nativa sobre el puntero (#154): corrige el `enter` del
+        // detalle que el WebView transparente no entregó, y también el de la
+        // tira (#278). El tracker informa lo que vio y la regla única decide
+        // (#278): una evidencia posterior de "dentro" cancela el cierre armado.
+        presenceRef.sample(seen.widget, seen.detail);
+      } catch {
+        // El tracker no puede lanzar en producción (sólo refs, `setState` y
+        // `setTimeout`), pero el muestreo degrada en silencio: nunca adivina.
+      }
+    };
+
+    // El cierre por hover pregunta la verdad nativa antes de cerrar (#278):
+    // el DOM puede perder la salida de una ventana transparente, y una salida
+    // tardía cerraría el panel con el puntero encima.
+    nativeAskRef.current = async () => {
+      const seen = await askNative();
+      return !!seen && (seen.widget || seen.detail);
     };
     const interval = window.setInterval(() => {
       void sample();
@@ -1424,6 +1493,7 @@ export function Widget() {
     return () => {
       disposed = true;
       window.clearInterval(interval);
+      nativeAskRef.current = null;
     };
   }, [panel.providerId, presenceRef]);
   // #180: drag strategy decision, fetched ONCE at mount (single fast
