@@ -10,8 +10,16 @@
  * using the same close timer, independently of stale DOM presence flags.
  * A shortcut keeps its eight-second timeout until the first DOM or sampled
  * entry into either surface; subsequent exits use the ordinary close delay.
+ *
+ * The tracker only **observes** the native cursor and reports what it saw
+ * (#278): the rule that decides what the close timer does lives in one
+ * place, `applyPresence` in the widget, for every source of presence
+ * evidence. While the tracker decided on its own, a close armed by one
+ * source could not be cancelled by the other, and a late exit closed the
+ * panel with the pointer on it.
  */
 
+import type { PointerTarget } from './hover-presence';
 import type { Os } from './os-detect';
 
 export type PresenceSurface = 'widget' | 'detail';
@@ -32,10 +40,13 @@ export function shouldSampleNativePresence(os: Os): boolean {
 export interface DetailPresenceHooks {
   /** Popup currently open (a detail state is showing). */
   isOpen(): boolean;
-  /** Start (or restart) the close timer. */
-  scheduleClose(): void;
-  /** Cancel a pending close timer. */
-  cancelClose(): void;
+  /**
+   * Report what the native observation saw, so the one rule decides (#278).
+   *
+   * The target is the surface the pointer is on, or `outside` when it is on
+   * neither. The tracker does not decide: it observes.
+   */
+  applyPresence(target: PointerTarget): void;
 }
 
 export interface DetailPresence {
@@ -55,18 +66,15 @@ export interface DetailPresence {
 
 export function createDetailPresence(hooks: DetailPresenceHooks): DetailPresence {
   const inside: Record<PresenceSurface, boolean> = { widget: false, detail: false };
-  let reconciled = false;
   let awaitingEntry = false;
 
   const reset = () => {
     awaitingEntry = false;
-    reconciled = false;
     inside.widget = false;
     inside.detail = false;
   };
 
   const sample = (widget: boolean, detail: boolean) => {
-    const wasInside = inside.widget || inside.detail;
     const anyInside = widget || detail;
     inside.widget = widget;
     inside.detail = detail;
@@ -74,12 +82,12 @@ export function createDetailPresence(hooks: DetailPresenceHooks): DetailPresence
       if (!anyInside) return;
       awaitingEntry = false;
     }
-    // Repeated outside samples must not keep restarting the close delay.
-    if (reconciled && wasInside === anyInside) return;
-    reconciled = true;
     if (!hooks.isOpen()) return;
-    if (anyInside) hooks.cancelClose();
-    else hooks.scheduleClose();
+    // The observation is reported even when it repeats: a later evidence of
+    // the pointer over a surface cancels a close that is already pending
+    // (#278). Re-arming a running close is the rule's business, not this
+    // tracker's (#264/S21).
+    hooks.applyPresence(widget ? 'widget' : detail ? 'detail' : 'outside');
   };
 
   const cursor = (surface: PresenceSurface, next: boolean) => {
