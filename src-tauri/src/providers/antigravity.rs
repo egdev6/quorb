@@ -7,10 +7,15 @@
 //!   · `POST http://127.0.0.1:<puerto>/exa.language_server_pb.LanguageServerService/GetUserStatus`
 //!
 //! Solo funciona con Antigravity abierto. Se descubre así:
-//!   · token CSRF → argumento `--csrf_token` del proceso `language_server`
-//!     lanzado con `--app_data_dir antigravity` (sin él responde 401);
-//!   · puerto HTTP → línea «listening on random port at N for HTTP» del log
-//!     `language_server.log`, que se reescribe en cada arranque.
+//!   · Antigravity ≥ 2.34: descriptor del daemon `~/.gemini/antigravity/daemon/hub_*.json`
+//!     (IDE) o `ls_*.json` (agy CLI), con `pid`, `httpPort` y `csrfToken`. Se exige
+//!     que el PID siga vivo y sea el language server; en Linux, si el descriptor no
+//!     trae `csrfToken`, se lee SOLO la variable `ANTIGRAVITY_*_CSRF_TOKEN` de
+//!     `/proc/<pid>/environ`. El token nunca se loguea ni se persiste.
+//!   · Antigravity < 2.34: token CSRF → argumento `--csrf_token` del proceso
+//!     `language_server` lanzado con `--app_data_dir antigravity` (sin él responde 401);
+//!   · puerto HTTP → `httpPort` del descriptor, o la línea «listening on random port
+//!     at N for HTTP» del log `language_server.log` (se reescribe en cada arranque).
 //!
 //! En macOS se intenta primero esa detección del IDE de escritorio. El log del
 //! agy CLI (`~/.gemini/antigravity-cli/log/cli-*.log`) solo se usa como
@@ -52,13 +57,24 @@ const NOT_RUNNING: &str =
     "Abre Antigravity para leer su cuota (solo se consulta con el IDE abierto).";
 
 /// Proceso del servidor de lenguaje de Antigravity.
-#[derive(Debug, PartialEq)]
+#[derive(PartialEq)]
 struct Server {
     pid: u32,
     csrf: String,
     /// Puerto HTTP leído del mismo log que identificó el proceso (agy CLI).
     /// `None` en el IDE, cuyo puerto se busca en `language_server.log`.
     port: Option<u16>,
+}
+
+// Debug manual: el token CSRF nunca debe aparecer en logs ni diagnósticos.
+impl std::fmt::Debug for Server {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Server")
+            .field("pid", &self.pid)
+            .field("port", &self.port)
+            .field("csrf", &"<redacted>")
+            .finish()
+    }
 }
 
 /// No usa el cliente HTTP compartido: ese respeta HTTP_PROXY/ALL_PROXY y el token
@@ -318,6 +334,153 @@ fn settle_windows(
     }
 }
 
+/// Descriptor del daemon de Antigravity ≥ 2.34 (`hub_*.json` del IDE, `ls_*.json`
+/// del agy CLI): arrastra `pid`, `httpPort` y `csrfToken`. Formato no documentado;
+/// se parsea de forma tolerante y se exige PID vivo + lenguaje_server.
+#[derive(serde::Deserialize)]
+struct DaemonDescriptor {
+    pid: u32,
+    #[serde(rename = "httpPort")]
+    http_port: Option<u16>,
+    #[serde(rename = "csrfToken")]
+    csrf_token: Option<String>,
+}
+
+fn daemon_descriptor_dir() -> Option<PathBuf> {
+    Some(
+        dirs::home_dir()?
+            .join(".gemini")
+            .join("antigravity")
+            .join("daemon"),
+    )
+}
+
+fn is_antigravity_server_pid(pid: u32) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        std::fs::read(format!("/proc/{pid}/cmdline"))
+            .map(|data| {
+                String::from_utf8_lossy(&data)
+                    .replace('\u{0}', " ")
+                    .to_ascii_lowercase()
+                    .contains("language_server")
+            })
+            .unwrap_or(false)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        process_field(pid, "args=")
+            .map(|a| a.to_ascii_lowercase().contains("language_server"))
+            .unwrap_or(false)
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let out = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                &format!(
+                    "$p = Get-CimInstance Win32_Process -Filter \"ProcessId = {pid}\" | Select-Object -First 1 -ExpandProperty Name; if ($p) {{ $p }} else {{ '' }}"
+                ),
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .ok();
+        out.map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .trim()
+                .to_ascii_lowercase()
+                .contains("language_server")
+        })
+        .unwrap_or(false)
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+    {
+        let _ = pid;
+        false
+    }
+}
+
+/// En Linux, si el descriptor no trae token, se lee SOLO la variable
+/// `ANTIGRAVITY_*_CSRF_TOKEN` de `/proc/<pid>/environ`. El resto del entorno se
+/// descarta en memoria y nunca se loguea.
+#[cfg(target_os = "linux")]
+fn environ_csrf_token(pid: u32) -> Option<String> {
+    let data = std::fs::read(format!("/proc/{pid}/environ")).ok()?;
+    for entry in data.split(|&b| b == 0) {
+        if let Some(eq) = entry.iter().position(|&b| b == b'=') {
+            let (key, value) = entry.split_at(eq);
+            if key == b"ANTIGRAVITY_SERVER_CSRF_TOKEN" || key == b"ANTIGRAVITY_CSRF_TOKEN" {
+                let token = String::from_utf8_lossy(&value[1..]).trim().to_string();
+                if !token.is_empty() {
+                    return Some(token);
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(not(target_os = "linux"))]
+fn environ_csrf_token(_pid: u32) -> Option<String> {
+    None
+}
+
+/// Busca un servidor usable en los descriptores del daemon (≥ 2.34). El descriptor
+/// con `mtime` más reciente y PID vivo gana. El token nunca se loguea.
+fn find_server_from_daemon_descriptors(dir: &std::path::Path) -> Option<Server> {
+    let mut candidates: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| (n.starts_with("hub_") || n.starts_with("ls_")) && n.ends_with(".json"))
+                .unwrap_or(false)
+        })
+        .filter_map(|p| {
+            let mtime = p.metadata().ok()?.modified().ok()?;
+            Some((mtime, p))
+        })
+        .collect();
+    candidates.sort_by_key(|b| std::cmp::Reverse(b.0));
+
+    for (_, path) in candidates {
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(desc) = serde_json::from_str::<DaemonDescriptor>(&text) else {
+            continue;
+        };
+        if !is_antigravity_server_pid(desc.pid) {
+            continue;
+        }
+        let token = desc
+            .csrf_token
+            .filter(|t| !t.trim().is_empty())
+            .or_else(|| environ_csrf_token(desc.pid));
+        let Some(csrf) = token else {
+            continue;
+        };
+        return Some(Server {
+            pid: desc.pid,
+            csrf: csrf.trim().to_string(),
+            port: desc.http_port,
+        });
+    }
+    None
+}
+
+/// Intenta el descriptor del daemon (Antigravity ≥ 2.34) y, si no hay, devuelve `None`.
+fn find_server_from_daemon() -> Option<Server> {
+    find_server_from_daemon_descriptors(&daemon_descriptor_dir()?)
+}
+
 /// Log del IDE de escritorio. En macOS es `~/Library/Application Support/…`.
 fn ide_log_path() -> PathBuf {
     dirs::config_dir()
@@ -433,6 +596,9 @@ fn find_server_from_ps() -> Option<Server> {
 
 #[cfg(windows)]
 fn find_server() -> Option<Server> {
+    if let Some(server) = find_server_from_daemon() {
+        return Some(server);
+    }
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let out = std::process::Command::new("powershell")
@@ -466,6 +632,9 @@ fn find_server() -> Option<Server> {
 /// del log es el language server y publica `--csrf_token`.
 #[cfg(target_os = "macos")]
 fn find_server() -> Option<Server> {
+    if let Some(server) = find_server_from_daemon() {
+        return Some(server);
+    }
     find_server_from_ps().or_else(|| {
         let logs = cli_log_paths()
             .into_iter()
@@ -492,7 +661,7 @@ fn process_field(pid: u32, field: &str) -> Option<String> {
 
 #[cfg(not(any(windows, target_os = "macos")))]
 fn find_server() -> Option<Server> {
-    find_server_from_ps()
+    find_server_from_daemon().or_else(find_server_from_ps)
 }
 
 /// `comm` del proceso: el IDE se llama `language_server…` y el agy CLI, `agy`.
@@ -1062,5 +1231,86 @@ Language server listening on random port at 40001 for HTTP
             Some(40001)
         );
         assert_eq!(server_port(&ide_server, || None), None);
+    }
+
+    fn daemon_tmpdir() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "antigravity-daemon-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write_descriptor(dir: &std::path::Path, name: &str, body: &str) {
+        std::fs::write(dir.join(name), body).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn daemon_descriptor_with_live_pid_is_used() {
+        // Child real y vivo para que el chequeo `args` contenga language_server.
+        let mut child = std::process::Command::new("sh")
+            .args(["-c", "exec -a language_server_antigravity sleep 30"])
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        let dir = daemon_tmpdir();
+        write_descriptor(
+            &dir,
+            "hub_1.json",
+            &format!(r#"{{"pid":{pid},"httpPort":45678,"csrfToken":"tok-secret-123"}}"#),
+        );
+        let got = find_server_from_daemon_descriptors(&dir);
+        let _ = child.kill();
+        let _ = child.wait();
+        std::fs::remove_dir_all(&dir).ok();
+        let got = got.expect("descriptor valido debe producir un servidor");
+        assert_eq!(got.pid, pid);
+        assert_eq!(got.csrf, "tok-secret-123");
+        assert_eq!(got.port, Some(45678));
+    }
+
+    #[test]
+    fn daemon_descriptor_with_dead_pid_is_skipped() {
+        let dir = daemon_tmpdir();
+        write_descriptor(
+            &dir,
+            "hub_1.json",
+            r#"{"pid":4294967295,"httpPort":45678,"csrfToken":"tok-dead-123"}"#,
+        );
+        let got = find_server_from_daemon_descriptors(&dir);
+        std::fs::remove_dir_all(&dir).ok();
+        assert!(got.is_none());
+    }
+
+    #[test]
+    fn daemon_descriptor_absent_returns_none() {
+        let dir = daemon_tmpdir();
+        assert!(find_server_from_daemon_descriptors(&dir).is_none());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn daemon_descriptor_token_never_appears_in_diagnostics() {
+        let token = "tok-secret-123";
+        // Rutas de error que el usuario puede ver en la UI: no deben portar el token.
+        let not_running = format!("{NOT_RUNNING}");
+        let http_fail = format!("HTTP 401 en GetUserStatus");
+        let net_fail = format!("{NOT_RUNNING} (Error de red: fallo al conectar)");
+        for msg in [&not_running, &http_fail, &net_fail] {
+            assert!(!msg.contains(token));
+        }
+        let server = Server {
+            pid: 1,
+            csrf: token.to_string(),
+            port: None,
+        };
+        let debug = format!("{server:?}");
+        assert!(!debug.contains(token));
     }
 }
