@@ -1,0 +1,164 @@
+{
+  "app": "Quorb",
+  "format": "quorb.capabilities/v1",
+  "version": "0.10.0",
+  "commit": "7f05845c7566a07e9f37194bc863de8d50ed40df",
+  "capabilities": [
+    {
+      "id": "widget.tira",
+      "kind": "scenario",
+      "purpose": "Mostrar de un vistazo la capacidad disponible y el acceso a Ajustes.",
+      "limits": {
+        "mode": "web",
+        "viewport": {
+          "width": 256,
+          "height": 72
+        }
+      }
+    },
+    {
+      "id": "detalle.historial",
+      "kind": "scenario",
+      "purpose": "Mostrar porcentajes de uso, reinicios e historial de un proveedor.",
+      "limits": {
+        "mode": "web",
+        "viewport": {
+          "width": 330,
+          "height": 260
+        }
+      }
+    },
+    {
+      "id": "overlay.confeti",
+      "kind": "scenario",
+      "purpose": "Mostrar la alerta visual al superar un umbral.",
+      "limits": {
+        "mode": "web",
+        "viewport": {
+          "width": 1920,
+          "height": 1080
+        }
+      }
+    },
+    {
+      "id": "inicio.idioma",
+      "kind": "scenario",
+      "purpose": "Mostrar la elección inicial del idioma sin seleccionar una opción.",
+      "limits": {
+        "mode": "web",
+        "viewport": {
+          "width": 420,
+          "height": 240
+        }
+      }
+    },
+    {
+      "id": "ajustes.proveedores",
+      "kind": "scenario",
+      "purpose": "Mostrar los campos alineados y la lista de proveedores antes y después de desplazarla.",
+      "limits": {
+        "mode": "web",
+        "viewport": {
+          "width": 1040,
+          "height": 920
+        }
+      }
+    },
+    {
+      "id": "ajustes.apariencia",
+      "kind": "scenario",
+      "purpose": "Mostrar los controles de apariencia y su distribución, también con el menú plegado.",
+      "limits": {
+        "mode": "web",
+        "viewport": {
+          "width": 1040,
+          "height": 920
+        }
+      }
+    },
+    {
+      "id": "ajustes.alertas",
+      "kind": "scenario",
+      "purpose": "Mostrar las opciones de aviso cuando se alcanza un límite o se reinicia una cuota.",
+      "limits": {
+        "mode": "web",
+        "viewport": {
+          "width": 1040,
+          "height": 920
+        }
+      }
+    },
+    {
+      "id": "ajustes.atajos",
+      "kind": "scenario",
+      "purpose": "Mostrar dónde configurar los atajos globales de Quorb.",
+      "limits": {
+        "mode": "web",
+        "viewport": {
+          "width": 1040,
+          "height": 920
+        }
+      }
+    },
+    {
+      "id": "ajustes.actualizaciones",
+      "kind": "scenario",
+      "purpose": "Mostrar la versión y el mensaje de que no hay una actualización pendiente.",
+      "limits": {
+        "mode": "web",
+        "viewport": {
+          "width": 1040,
+          "height": 920
+        }
+      }
+    },
+    {
+      "id": "widget.orbes",
+      "kind": "scenario",
+      "purpose": "Mostrar la tira en contexto, abriendo el detalle desde el orbe.",
+      "limits": {
+        "mode": "web",
+        "viewport": {
+          "width": 436,
+          "height": 556
+        }
+      }
+    },
+    {
+      "id": "detalle.panel-ajustado",
+      "kind": "scenario",
+      "purpose": "Mostrar cómo el detalle aprovecha el ancho libre y se reajusta al alto sin recortar el pie.",
+      "limits": {
+        "mode": "web",
+        "viewport": {
+          "width": 380,
+          "height": 526
+        }
+      }
+    },
+    {
+      "id": "ajustes.menu-desplegado",
+      "kind": "scenario",
+      "purpose": "Mostrar la navegación completa con un proveedor pendiente ficticio.",
+      "limits": {
+        "mode": "web",
+        "viewport": {
+          "width": 1040,
+          "height": 920
+        }
+      }
+    },
+    {
+      "id": "ajustes.menu-plegado",
+      "kind": "scenario",
+      "purpose": "Mostrar el plegado del menú y la ayuda al pasar el puntero.",
+      "limits": {
+        "mode": "web",
+        "viewport": {
+          "width": 1040,
+          "height": 920
+        }
+      }
+    }
+  ]
+}

@@ -1,8 +1,10 @@
 import widget from '../Widget.tsx?raw';
-import { Widget } from '../Widget';
+import startup from './use-widget-startup.ts?raw';
+import { Widget, nextDragSeq } from '../Widget';
 import { createElement, isValidElement, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import hook from './useDockReveal.ts?raw';
+import { listen } from '@tauri-apps/api/event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   finishReveal,
@@ -155,11 +157,25 @@ const widgetEffects = vi.hoisted(() => ({
   innerSize: vi.fn(),
   outerPosition: vi.fn(),
   setPosition: vi.fn(),
+  // #278: la pregunta nativa de macOS — las dos ventanas y el punto del
+  // cursor. Las dos superficies, para que el muestreo sepa dónde está.
+  windows: vi.fn(),
+  cursorPosition: vi.fn(),
   monitors: vi.fn(),
   patch: vi.fn(),
+  placement: vi.fn(),
   stateWrite: vi.fn(),
   cancel: vi.fn(async () => {}),
+  // La puerta del arrastre (#314): el backend tiene que saber si la persona
+  // arrastra.
+  drag: vi.fn(async (_active: boolean, _seq: number) => {}),
+  // La semilla de la secuencia del arrastre (#314, S16): el backend dice por
+  // dónde sigue contando el front.
+  dragSeq: vi.fn(async (): Promise<number> => 0),
+  // El gesto del compositor (#180/#314): `startDragging` delega el movimiento.
+  startDragging: vi.fn(async () => {}),
   listeners: new Map<string, ((event?: { payload?: unknown }) => void)[]>(),
+  unlistened: [] as string[],
   // Hook results isolated from the useState slots: text scale (#228) and reveal phase.
   textScale: undefined as number | undefined,
   phase: undefined as RevealPhase | undefined,
@@ -223,7 +239,10 @@ vi.mock('./api', () => ({
     setWidgetBounds: widgetEffects.bounds,
     setSurfaceClip: widgetEffects.clip,
     patchConfig: widgetEffects.patch,
+    setDockPlacement: widgetEffects.placement,
     cancelWidgetPlacement: widgetEffects.cancel,
+    setDragActive: widgetEffects.drag,
+    dragSessionSeq: widgetEffects.dragSeq,
     getConfig: widgetEffects.getConfig,
     openSettings: widgetEffects.openSettings,
   },
@@ -234,15 +253,20 @@ vi.mock('@tauri-apps/api/window', () => ({
     innerSize: widgetEffects.innerSize,
     outerPosition: widgetEffects.outerPosition,
     setPosition: widgetEffects.setPosition,
+    startDragging: widgetEffects.startDragging,
   }),
   availableMonitors: widgetEffects.monitors,
+  getAllWindows: widgetEffects.windows,
+  cursorPosition: widgetEffects.cursorPosition,
 }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn(async (name: string, handler: (event?: { payload?: unknown }) => void) => {
     const list = widgetEffects.listeners.get(name) ?? [];
     list.push(handler);
     widgetEffects.listeners.set(name, list);
-    return () => {};
+    return () => {
+      widgetEffects.unlistened.push(name);
+    };
   }),
   emitTo: vi.fn(),
 }));
@@ -715,7 +739,11 @@ describe('Widget effect mutation ordering', () => {
     let releasePosition!: () => void;
     const frames = new Map<number, FrameRequestCallback>();
     let frameId = 0;
-    vi.stubGlobal('window', { clearTimeout: vi.fn() });
+    vi.stubGlobal('window', {
+      clearTimeout: vi.fn(),
+      setInterval: vi.fn(() => 0),
+      clearInterval: vi.fn(),
+    });
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       frames.set(++frameId, callback);
       return frameId;
@@ -742,7 +770,7 @@ describe('Widget effect mutation ordering', () => {
         if (!delayBeforeDispatch) releasePosition();
       });
     });
-    widgetEffects.patch.mockImplementation(async (patch: { dockEdge: Edge; dockOffset: number; dockMonitor: string | null }) => ({
+    widgetEffects.placement.mockImplementation(async (patch: { dockEdge: Edge; dockOffset: number; dockMonitor: string | null }) => ({
       accounts: [],
       nineRouter: { baseUrl: '' },
       ...patch,
@@ -783,13 +811,13 @@ describe('Widget effect mutation ordering', () => {
     const up = grip.onPointerUp(pointer(1000));
     await flush();
     const earlyReads = widgetEffects.outerPosition.mock.calls.length - 1;
-    const earlySnaps = widgetEffects.patch.mock.calls.length;
+    const earlySnaps = widgetEffects.placement.mock.calls.length;
     let snapCommitted = false;
     let cleanupSnap = () => {};
     const commitSnapIfReady = async () => {
       // Model React's post-pointerup commit once config and dragging state change.
       // Use Widget's actual placement effect to apply the resulting native bounds.
-      if (!snapCommitted && widgetEffects.states[SLOT.dragging] === false && widgetEffects.patch.mock.calls.length > 0) {
+      if (!snapCommitted && widgetEffects.states[SLOT.dragging] === false && widgetEffects.placement.mock.calls.length > 0) {
         const cleanup = commitWidget().placement.run();
         if (typeof cleanup === 'function') cleanupSnap = cleanup;
         snapCommitted = true;
@@ -825,7 +853,11 @@ describe('Widget effect mutation ordering', () => {
     let position = { x: 760, y: 0 };
     const frames = new Map<number, FrameRequestCallback>();
     let frameId = 0;
-    vi.stubGlobal('window', { clearTimeout: vi.fn() });
+    vi.stubGlobal('window', {
+      clearTimeout: vi.fn(),
+      setInterval: vi.fn(() => 0),
+      clearInterval: vi.fn(),
+    });
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       frames.set(++frameId, callback);
       return frameId;
@@ -843,7 +875,7 @@ describe('Widget effect mutation ordering', () => {
     widgetEffects.setPosition.mockImplementation(async (next: { x: number; y: number }) => {
       position = { ...next };
     });
-    widgetEffects.patch.mockImplementation(async (patch: { dockEdge: Edge; dockOffset: number }) => ({
+    widgetEffects.placement.mockImplementation(async (patch: { dockEdge: Edge; dockOffset: number; dockMonitor: string | null }) => ({
       accounts: [],
       nineRouter: { baseUrl: '' },
       ...patch,
@@ -917,9 +949,20 @@ describe('Widget effect mutation ordering', () => {
     await flush();
     await f.grip.onPointerUp(f.pointer(40));
     const snap = nearestEdge(geo.area, 760 + 408 * expected, 40 * expected);
-    expect(widgetEffects.patch).toHaveBeenCalledTimes(1);
-    expect(widgetEffects.patch.mock.calls[0][0]).toMatchObject({ dockEdge: snap.edge, dockOffset: snap.offset });
+    expect(widgetEffects.placement).toHaveBeenCalledTimes(1);
+    expect(widgetEffects.placement.mock.calls[0][0]).toMatchObject({ dockEdge: snap.edge, dockOffset: snap.offset });
     expect(widgetEffects.states[SLOT.dragging]).toBe(false);
+  });
+
+  it('proposes the placement to the backend on drop instead of writing dockMonitor (#314)', async () => {
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    await f.grip.onPointerUp(f.pointer(40));
+    const snap = nearestEdge(geo.area, 760 + 8, 40);
+    expect(widgetEffects.placement).toHaveBeenCalledTimes(1);
+    expect(widgetEffects.placement).toHaveBeenCalledWith({ dockEdge: snap.edge, dockOffset: snap.offset, dockMonitor: 'display' });
+    expect(widgetEffects.patch.mock.calls.some((call) => 'dockMonitor' in (call[0] as Record<string, unknown>))).toBe(false);
   });
 
   it.each([
@@ -1002,7 +1045,7 @@ describe('Widget effect mutation ordering', () => {
     for (const release of [...releases]) release();
     await flush();
     expect(widgetEffects.setPosition).toHaveBeenCalledTimes(1);
-    expect(widgetEffects.patch).not.toHaveBeenCalled();
+    expect(widgetEffects.placement).not.toHaveBeenCalled();
     if (cancel === 'new gesture') expect(widgetEffects.states[SLOT.dragging]).toBe(true);
   });
 
@@ -1023,12 +1066,12 @@ describe('Widget effect mutation ordering', () => {
     releaseRead({ x: 760, y: 0 });
     await oldUp;
     await flush();
-    expect({ patches: widgetEffects.patch.mock.calls.length, dragging: widgetEffects.states[SLOT.dragging] }).toEqual({ patches: 0, dragging: true });
+    expect({ patches: widgetEffects.placement.mock.calls.length, dragging: widgetEffects.states[SLOT.dragging] }).toEqual({ patches: 0, dragging: true });
     f.acceptFrame(1000, 8);
     await flush();
     await f.grip.onPointerUp(f.pointer(1000, 8));
-    expect(widgetEffects.patch).toHaveBeenCalledTimes(1);
-    expect(widgetEffects.patch.mock.calls[0][0]).toMatchObject({ dockEdge: 'bottom' });
+    expect(widgetEffects.placement).toHaveBeenCalledTimes(1);
+    expect(widgetEffects.placement.mock.calls[0][0]).toMatchObject({ dockEdge: 'bottom' });
   });
 
   it('does not snap or write state after unmount during a pointerup read', async () => {
@@ -1048,7 +1091,7 @@ describe('Widget effect mutation ordering', () => {
     const writes = widgetEffects.stateWrite.mock.calls.length;
     releaseRead({ x: 760, y: 0 });
     await up;
-    expect(widgetEffects.patch).not.toHaveBeenCalled();
+    expect(widgetEffects.placement).not.toHaveBeenCalled();
     expect(widgetEffects.stateWrite).toHaveBeenCalledTimes(writes);
   });
 
@@ -1056,7 +1099,7 @@ describe('Widget effect mutation ordering', () => {
     const f = dragFixture();
     if (failure === 'origin') widgetEffects.outerPosition.mockRejectedValueOnce(new Error('origin failed'));
     if (failure === 'move') widgetEffects.setPosition.mockRejectedValueOnce(new Error('move failed'));
-    if (failure === 'snap') widgetEffects.patch.mockRejectedValueOnce(new Error('snap failed'));
+    if (failure === 'snap') widgetEffects.placement.mockRejectedValueOnce(new Error('snap failed'));
     f.grip.onPointerDown(f.pointer(40));
     await flush();
     if (failure === 'origin') {
@@ -1073,7 +1116,7 @@ describe('Widget effect mutation ordering', () => {
     await flush();
     await f.grip.onPointerUp(f.pointer(1000, 8));
     expect(widgetEffects.states[SLOT.dragging]).toBe(false);
-    expect(widgetEffects.patch.mock.calls.at(-1)?.[0]).toMatchObject({ dockEdge: 'bottom' });
+    expect(widgetEffects.placement.mock.calls.at(-1)?.[0]).toMatchObject({ dockEdge: 'bottom' });
   });
 
   it.each(['onPointerUp', 'onPointerCancel'] as const)('preserves RAF coalescing and settles the accepted frame on %s', async (finish) => {
@@ -1088,7 +1131,7 @@ describe('Widget effect mutation ordering', () => {
     await f.grip[finish](f.pointer(1000));
     expect(widgetEffects.setPosition).toHaveBeenCalledTimes(1);
     expect(widgetEffects.setPosition.mock.calls[0][0]).toMatchObject({ x: 760, y: 960 });
-    expect(widgetEffects.patch.mock.calls[0][0]).toMatchObject({ dockEdge: 'bottom' });
+    expect(widgetEffects.placement.mock.calls[0][0]).toMatchObject({ dockEdge: 'bottom' });
     expect(widgetEffects.states[SLOT.dragging]).toBe(false);
   });
 
@@ -1098,13 +1141,13 @@ describe('Widget effect mutation ordering', () => {
     await flush();
     await f.grip.onPointerUp(f.pointer(1000, 8));
     expect(widgetEffects.states[SLOT.dragging]).toBe(true);
-    expect(widgetEffects.patch).not.toHaveBeenCalled();
+    expect(widgetEffects.placement).not.toHaveBeenCalled();
     f.grip.onPointerMove(f.pointer(1000));
     expect(f.frames.size).toBe(1);
     await f.grip.onPointerUp(f.pointer(1000));
     expect(f.frames.size).toBe(0);
     expect(widgetEffects.setPosition).not.toHaveBeenCalled();
-    expect(widgetEffects.patch.mock.calls[0][0]).toMatchObject({ dockEdge: 'top' });
+    expect(widgetEffects.placement.mock.calls[0][0]).toMatchObject({ dockEdge: 'top' });
     expect(widgetEffects.states[SLOT.dragging]).toBe(false);
   });
 
@@ -1113,7 +1156,7 @@ describe('Widget effect mutation ordering', () => {
     f.grip.onPointerDown(f.pointer(40));
     await flush();
     let releasePatch!: (config: unknown) => void;
-    widgetEffects.patch.mockImplementationOnce(
+    widgetEffects.placement.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           releasePatch = resolve;
@@ -1121,7 +1164,7 @@ describe('Widget effect mutation ordering', () => {
     );
     const oldUp = f.grip.onPointerUp(f.pointer(40));
     await flush();
-    expect(widgetEffects.patch).toHaveBeenCalledTimes(1);
+    expect(widgetEffects.placement).toHaveBeenCalledTimes(1);
     if (cancel === 'new gesture') f.grip.onPointerDown(f.pointer(40, 8));
     else if (typeof f.unmount === 'function') f.unmount();
     const writes = widgetEffects.stateWrite.mock.calls.length;
@@ -1374,6 +1417,280 @@ describe('Widget effect mutation ordering', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(widgetEffects.states[SLOT.panel]).toEqual({ providerId: null, anchored: false });
   });
+
+  // ───── la puerta del arrastre (#314) ─────
+  //
+  // Estos tests fijan que la puerta se arma al empezar el arrastre y que
+  // **todos** los caminos de salida la desarman.
+
+  it('arms the backend gate on a native drag and disarms it on release (#314)', async () => {
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    expect(widgetEffects.drag, 'la puerta se arma al empezar el arrastre').toHaveBeenCalledWith(true, expect.any(Number));
+    await f.grip.onPointerUp(f.pointer(40));
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'la puerta se desarma al soltar').toBe(false);
+  });
+
+  it('disarms the gate even when the component is already gone (#314)', async () => {
+    // El desarme no puede depender del guard `current()`: la puerta es una
+    // bandera global del backend, no un estado del componente. Aquí la suelta
+    // empieza y el componente se va mientras el gesto acaba.
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    expect(widgetEffects.drag, 'la puerta se arma al empezar el arrastre').toHaveBeenCalledWith(true, expect.any(Number));
+    const suelta = f.grip.onPointerUp(f.pointer(40));
+    if (typeof f.unmount === 'function') f.unmount();
+    await suelta;
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'la puerta se desarma aunque el componente ya no esté montado').toBe(false);
+  });
+
+  it('sends an increasing sequence with every gate notice (#314)', async () => {
+    // El comando es asíncrono: una renovación en vuelo puede llegar al backend
+    // después del desarme. La secuencia es lo que le permite descartar el aviso
+    // viejo y no volver a armar la puerta.
+    vi.useFakeTimers();
+    const f = dragFixture();
+    vi.stubGlobal('window', {
+      clearTimeout: globalThis.clearTimeout,
+      setTimeout: globalThis.setTimeout,
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
+    });
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    vi.advanceTimersByTime(3000);
+    await f.grip.onPointerUp(f.pointer(40));
+    const secuencias = widgetEffects.drag.mock.calls.map((c) => c[1] as number);
+    expect(secuencias.length, 'hay armado, renovación y desarme').toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < secuencias.length; i++) {
+      expect(secuencias[i], 'la secuencia crece con cada aviso').toBeGreaterThan(secuencias[i - 1]);
+    }
+    // El desarme es el aviso más nuevo: el backend lo aplica aunque llegue
+    // después de una renovación.
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0]).toBe(false);
+    expect(secuencias.at(-1), 'el desarme es el aviso más nuevo').toBe(Math.max(...secuencias));
+  });
+
+  it('disarms the gate when the compositor drag ends without a pointerup (#314)', async () => {
+    // El fallback del modo compositor: bajo el agarre del compositor el
+    // `pointerup` puede no llegar nunca, y el primer `pointermove` sin botones
+    // es la señal de que el gesto terminó. Sin desarmar aquí, el front seguiría
+    // renovando la puerta cada 3 s y la regla quedaría muda hasta el siguiente
+    // clic.
+    vi.useFakeTimers();
+    setDragMode('compositor');
+    widgetEffects.startDragging.mockResolvedValue(undefined);
+    const red = stubRedDeSeguridad();
+    // Un render con el gesto en curso: el efecto se monta con `dragging` true.
+    const { grip } = renderWidget(true);
+    const montar = widgetEffects.effects.find((e) => e.name === 'dragMountLifecycle')!;
+    montar.run();
+    grip.onPointerDown({
+      button: 0,
+      pointerId: 40,
+      preventDefault: vi.fn(),
+    } as unknown as ReactPointerEvent<HTMLSpanElement>);
+    await flush();
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'la puerta se arma al empezar el gesto').toBe(true);
+    const efecto = widgetEffects.effects.find((e) => e.name === 'compositorReleaseNet');
+    expect(efecto, 'la red del compositor está montada').toBeDefined();
+    const cleanup = efecto?.run();
+    red.disparar('pointermove', { buttons: 0 });
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'el gesto terminó: la puerta se desarma').toBe(false);
+    // Y el renewal se detiene: sin esto, el front volvería a armar la puerta.
+    const avisos = widgetEffects.drag.mock.calls.length;
+    vi.advanceTimersByTime(10000);
+    expect(widgetEffects.drag.mock.calls.length, 'el renewal se detiene').toBe(avisos);
+    // Un `pointermove` con el botón pulsado no es el final del gesto.
+    red.disparar('pointermove', { buttons: 1 });
+    expect(widgetEffects.drag.mock.calls.length, 'con el botón pulsado el gesto sigue').toBe(avisos);
+    if (typeof cleanup === 'function') cleanup();
+  });
+
+  it('disarms the gate when the compositor cannot start the drag (#314)', async () => {
+    // Si `startDragging()` falla, el gesto no llegó a empezar y el `pointerup`
+    // no va a llegar: la puerta se desarma aquí o queda armada para siempre.
+    setDragMode('compositor');
+    widgetEffects.startDragging.mockRejectedValue(new Error('sin gesto'));
+    stubRedDeSeguridad();
+    const { grip } = renderWidget(false);
+    const montar = widgetEffects.effects.find((e) => e.name === 'dragMountLifecycle')!;
+    montar.run();
+    grip.onPointerDown({
+      button: 0,
+      pointerId: 40,
+      preventDefault: vi.fn(),
+    } as unknown as ReactPointerEvent<HTMLSpanElement>);
+    await flush();
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'el fallo del gesto desarma la puerta').toBe(false);
+  });
+
+  // La red de seguridad de la puerta: listeners a nivel de documento. El
+  // entorno de test no tiene DOM, así que se stubbea lo justo.
+  const stubRedDeSeguridad = () => {
+    const oyentes = new Map<string, ((event?: unknown) => void)[]>();
+    const add = (name: string, fn: (event?: unknown) => void) => {
+      oyentes.set(name, [...(oyentes.get(name) ?? []), fn]);
+    };
+    const remove = (name: string, fn: (event?: unknown) => void) => {
+      oyentes.set(
+        name,
+        (oyentes.get(name) ?? []).filter((f) => f !== fn),
+      );
+    };
+    vi.stubGlobal('document', { addEventListener: add, removeEventListener: remove });
+    vi.stubGlobal('window', {
+      clearTimeout: globalThis.clearTimeout,
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
+      addEventListener: add,
+      removeEventListener: remove,
+    });
+    return {
+      disparar: (name: string, event?: unknown) => {
+        for (const fn of oyentes.get(name) ?? []) fn(event);
+      },
+    };
+  };
+
+  it('the safety net disarms the gate when the release never reaches the grip (#314)', async () => {
+    // Si el `pointerup` no llega al grip, la puerta no puede quedar armada:
+    // la red de seguridad la desarma.
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    expect(widgetEffects.drag, 'la puerta se arma al empezar el arrastre').toHaveBeenCalledWith(true, expect.any(Number));
+    const red = stubRedDeSeguridad();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragGateLifecycle');
+    expect(efecto, 'la red de seguridad está montada').toBeDefined();
+    const cleanup = efecto?.run();
+    red.disparar('pointerup', { pointerId: 7 });
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'la red desarma la puerta').toBe(false);
+    if (typeof cleanup === 'function') cleanup();
+  });
+
+  it('renews the backend gate while the gesture is active and stops on release (#314)', async () => {
+    // El backend caduca la puerta a los 10 s si el front deja de avisar: si
+    // expirara a mitad de un arrastre largo, el backend empezaría a corregir
+    // la ventana con la persona arrastrándola. El renewal la renueva.
+    vi.useFakeTimers();
+    const f = dragFixture();
+    vi.stubGlobal('window', {
+      clearTimeout: globalThis.clearTimeout,
+      setTimeout: globalThis.setTimeout,
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
+    });
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    const armada = widgetEffects.drag.mock.calls.filter((c) => c[0] === true).length;
+    expect(armada, 'la puerta se arma al empezar el arrastre').toBeGreaterThan(0);
+    // El renewal renueva la puerta antes de que caduque.
+    vi.advanceTimersByTime(3000);
+    expect(widgetEffects.drag.mock.calls.filter((c) => c[0] === true).length, 'la puerta se renueva mientras dura el gesto').toBeGreaterThan(armada);
+    // Al soltar, el renewal se detiene: un desarme fallido no puede dejar la
+    // puerta armada para siempre.
+    await f.grip.onPointerUp(f.pointer(40));
+    const llamadas = widgetEffects.drag.mock.calls.length;
+    vi.advanceTimersByTime(10000);
+    expect(widgetEffects.drag.mock.calls.length, 'el renewal se detiene al soltar').toBe(llamadas);
+  });
+
+  it('stops renewing the gate when the component unmounts (#314)', async () => {
+    // El desmontaje desarma la puerta y para el renewal: si el desarme se
+    // pierde, la puerta caduca sola en el backend, pero el front deja de
+    // renovarla.
+    vi.useFakeTimers();
+    const f = dragFixture();
+    stubRedDeSeguridad();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    expect(widgetEffects.drag.mock.calls.filter((c) => c[0] === true).length).toBeGreaterThan(0);
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragGateLifecycle');
+    expect(efecto, 'la red de seguridad está montada').toBeDefined();
+    const cleanup = efecto?.run();
+    if (typeof cleanup === 'function') cleanup();
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'al desmontar, la puerta queda desarmada').toBe(false);
+    const llamadas = widgetEffects.drag.mock.calls.length;
+    vi.advanceTimersByTime(10000);
+    expect(widgetEffects.drag.mock.calls.length, 'el renewal se detiene al desmontar').toBe(llamadas);
+  });
+
+  it('the gate is disarmed when the window loses the focus (#314)', async () => {
+    // La ventana que pierde el foco deja de ser la de la persona: la puerta
+    // se desarma, o la regla quedaría muerta para el resto de la sesión.
+    const f = dragFixture();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    const red = stubRedDeSeguridad();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragGateLifecycle');
+    expect(efecto, 'la red de seguridad está montada').toBeDefined();
+    const cleanup = efecto?.run();
+    red.disparar('blur');
+    expect(widgetEffects.drag.mock.calls.at(-1)?.[0], 'la red desarma la puerta').toBe(false);
+    if (typeof cleanup === 'function') cleanup();
+  });
+
+  // ───── la semilla de la secuencia (#314, S16) ─────
+  //
+  // El contador del front se reinicia con cada carga del webview y el del
+  // backend no: la semilla que da el backend es la base con la que el front
+  // sigue contando. Estos tests van **antes** del de la semilla buena: la
+  // base del módulo es estado compartido y, una vez elevada, ya no distingue
+  // al fallback del reloj.
+  const SECUENCIA_ALTA = 1_000_000_000;
+
+  it('the drag sequence only grows (#314, S16)', () => {
+    // Dentro de una sesión los números suben de a uno (así una renovación
+    // tardía se sigue descartando) y la base los pone por encima de lo que el
+    // backend ya aplicó.
+    expect(nextDragSeq(0, 0)).toBe(1);
+    expect(nextDragSeq(7, 0)).toBe(8);
+    expect(nextDragSeq(3, 100)).toBe(100);
+    expect(nextDragSeq(100, 50)).toBe(101);
+  });
+
+  it('asks the backend for the drag sequence seed when it mounts (#314, S16)', async () => {
+    widgetEffects.dragSeq.mockResolvedValueOnce(0);
+    dragFixture();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragSeqSeed');
+    expect(efecto, 'el front pide la semilla al montar').toBeDefined();
+    efecto?.run();
+    await flush();
+    expect(widgetEffects.dragSeq, 'la semilla se pide al backend').toHaveBeenCalled();
+  });
+
+  it('keeps a valid base when the seed request fails (#314, S16)', async () => {
+    // La red: si el pedido al backend falla, el front sigue con la base del
+    // reloj (nunca cero), así que su primer aviso no lo descarta el backend
+    // como viejo.
+    widgetEffects.dragSeq.mockRejectedValueOnce(new Error('sin backend'));
+    const f = dragFixture();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragSeqSeed');
+    efecto?.run();
+    await flush();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    const seq = widgetEffects.drag.mock.calls.at(-1)?.[1] as number;
+    expect(seq, 'el front no queda con base cero').toBeGreaterThan(SECUENCIA_ALTA);
+  });
+
+  it('uses the seed of the backend as the base of the notices (#314, S16)', async () => {
+    // La semilla manda: es mayor que el reloj del sistema, así que el primer
+    // aviso del front queda por encima de lo que el backend ya aplicó.
+    const semilla = 10_000_000_000_000;
+    widgetEffects.dragSeq.mockResolvedValueOnce(semilla);
+    const f = dragFixture();
+    const efecto = widgetEffects.effects.find((e) => e.name === 'dragSeqSeed');
+    efecto?.run();
+    await flush();
+    f.grip.onPointerDown(f.pointer(40));
+    await flush();
+    const seq = widgetEffects.drag.mock.calls.at(-1)?.[1] as number;
+    expect(seq, 'el aviso lleva la base que dio el backend').toBeGreaterThanOrEqual(semilla);
+  });
 });
 
 describe('the localized placement reason', () => {
@@ -1475,6 +1792,168 @@ describe('the localized placement reason', () => {
 // «Cargando…»/«Ajustes» en pending, nombres en inglés al resolver, fallo
 // definitivo con «Reintentar» + tools en `es`, un error ajeno que no rompe el
 // neutro, y la colocación normal (efecto real) mostrando antes del temporizador.
+describe('the detail follows the strip when the backend reconciles the screen (#314)', () => {
+  it('the front re-derives the geometry from the config when the backend writes it', () => {
+    // El backend avisa por `config-changed` y el front vuelve a leer la config…
+    expect(startup).toContain("listen('config-changed'");
+    // …y la geometía se resuelve con el monitor de esa config…
+    expect(widget).toContain('const dockMonitor = config ? config.dockMonitor : null;');
+    expect(widget).toContain('resolveGeo(dockMonitor)');
+    // …así que el panel se recalcula al momento, sin esperar al sondeo.
+    expect(widget).toContain('}, [dockMonitor]);');
+  });
+});
+
+// #314 (S1, S3): el backend vigila los monitores y avisa por `monitors-changed`;
+// el front reacciona al evento y no sondea por reloj.
+describe('the strip follows monitor changes by event (#314)', () => {
+  const monitor = { name: 'display', scaleFactor: 1, position: { x: 0, y: 0 }, size: { width: 1920, height: 1080 } };
+  const geo = {
+    area: { x: 0, y: 0, w: 1920, h: 1080 },
+    sf: 1,
+    monitor: 'display',
+    screen: { x: 0, y: 0, width: 1920, height: 1080 },
+  };
+  const config = { dockMonitor: 'display', accounts: [], nineRouter: { baseUrl: '' } };
+
+  const flush = async () => {
+    for (let i = 0; i < 24; i++) await Promise.resolve();
+  };
+  /** `window` con temporizadores para que el efecto del monitor pueda montarse. */
+  const installFakeWindow = () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {
+      setTimeout: globalThis.setTimeout,
+      clearTimeout: globalThis.clearTimeout,
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
+    });
+  };
+  /** Renderiza el Widget y devuelve el efecto del monitor (su única dependencia es `dockMonitor`). */
+  const mountMonitorEffect = () => {
+    widgetEffects.states[SLOT.config] = config;
+    widgetEffects.states[SLOT.geo] = geo;
+    widgetEffects.states[SLOT.stripSize] = { w: 400, h: 80 };
+    widgetEffects.stateIndex = 0;
+    widgetEffects.refIndex = 0;
+    widgetEffects.effects = [];
+    renderToStaticMarkup(createElement(Widget));
+    const effect = widgetEffects.effects.find((e) => e.deps?.length === 1 && e.deps[0] === 'display');
+    expect(effect).toBeDefined();
+    if (!effect) throw new Error('efecto del monitor no encontrado');
+    return () => effect.run();
+  };
+  const fireMonitorsChanged = () => {
+    for (const handler of widgetEffects.listeners.get('monitors-changed') ?? []) handler();
+  };
+
+  beforeEach(() => {
+    widgetEffects.listeners.delete('monitors-changed');
+    widgetEffects.unlistened = [];
+    widgetEffects.monitors.mockResolvedValue([monitor]);
+  });
+
+  afterEach(() => {
+    widgetEffects.listeners.delete('monitors-changed');
+    widgetEffects.states = [];
+    widgetEffects.refs = [];
+    widgetEffects.effects = [];
+    vi.resetAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('waits for the monitors-changed subscription before the initial read', async () => {
+    installFakeWindow();
+    let resolveListen!: (fn: () => void) => void;
+    vi.mocked(listen).mockImplementationOnce(
+      () =>
+        new Promise<() => void>((resolve) => {
+          resolveListen = resolve;
+        }),
+    );
+    const run = mountMonitorEffect();
+    run();
+    await flush();
+    // Con el registro en vuelo no se lee: ese aviso se perdería.
+    expect(widgetEffects.monitors).not.toHaveBeenCalled();
+    resolveListen(() => {});
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the monitors even when the subscription fails', async () => {
+    installFakeWindow();
+    vi.mocked(listen).mockImplementationOnce(() => Promise.reject(new Error('sin eventos')));
+    const run = mountMonitorEffect();
+    run();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not re-read the monitors on a clock', async () => {
+    installFakeWindow();
+    const run = mountMonitorEffect();
+    run();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-reads on monitors-changed and updates geo only when the monitors changed', async () => {
+    installFakeWindow();
+    const run = mountMonitorEffect();
+    run();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(1);
+    const before = widgetEffects.states[SLOT.geo];
+
+    fireMonitorsChanged();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(2);
+    expect(widgetEffects.states[SLOT.geo]).toBe(before);
+
+    widgetEffects.monitors.mockResolvedValue([{ ...monitor, scaleFactor: 2 }]);
+    fireMonitorsChanged();
+    await flush();
+    expect(widgetEffects.monitors).toHaveBeenCalledTimes(3);
+    expect(widgetEffects.states[SLOT.geo]).not.toBe(before);
+    expect(widgetEffects.states[SLOT.geo]).toMatchObject({ sf: 2, area: { x: 0, y: 0, w: 960, h: 540 } });
+  });
+
+  it('unsubscribes from monitors-changed on cleanup', async () => {
+    installFakeWindow();
+    const run = mountMonitorEffect();
+    const cleanup = run();
+    await flush();
+    expect(widgetEffects.listeners.get('monitors-changed')).toHaveLength(1);
+    (cleanup as () => void)();
+    await flush();
+    expect(widgetEffects.unlistened).toContain('monitors-changed');
+  });
+
+  it('unsubscribes when the listener resolves after cleanup', async () => {
+    installFakeWindow();
+    let resolveListen!: (fn: () => void) => void;
+    const unlisten = vi.fn();
+    vi.mocked(listen).mockImplementationOnce(
+      () =>
+        new Promise<() => void>((resolve) => {
+          resolveListen = resolve;
+        }),
+    );
+    const run = mountMonitorEffect();
+    const cleanup = run();
+    await flush();
+    expect(listen).toHaveBeenCalledWith('monitors-changed', expect.any(Function));
+    (cleanup as () => void)();
+    resolveListen(unlisten);
+    await flush();
+    expect(unlisten).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('Widget startup wiring (#271, revisión)', () => {
   const geo = {
     area: { x: 0, y: 0, w: 1920, h: 1080 },
@@ -1789,6 +2268,9 @@ describe('hover presence wiring', () => {
     vi.stubGlobal('window', {
       setTimeout: globalThis.setTimeout,
       clearTimeout: globalThis.clearTimeout,
+      // #278: el muestreo nativo de macOS es un intervalo.
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
       // The viewport of the strip: the reorder hold needs to know if the
       // pointer was released inside the window.
       innerWidth: 1920,
@@ -1797,6 +2279,13 @@ describe('hover presence wiring', () => {
     // #264/S23: el hit-test que lee el orbe bajo el puntero al soltar un orbe.
     // En este arnés no hay layout, así que el orbe es fijo.
     hitOrb.id = 'a';
+    // #278: la verdad nativa de macOS. La tira está en 0,0 (400×80) y el
+    // detalle debajo (400×200); el puntero está sobre el detalle.
+    widgetEffects.windows.mockResolvedValue([
+      { label: 'widget', outerPosition: async () => ({ x: 0, y: 0 }), outerSize: async () => ({ width: 400, height: 80 }) },
+      { label: 'detail', outerPosition: async () => ({ x: 0, y: 80 }), outerSize: async () => ({ width: 400, height: 200 }) },
+    ]);
+    widgetEffects.cursorPosition.mockResolvedValue({ x: 10, y: 90 });
     vi.stubGlobal('document', {
       // Un hit-test sin orbe (el puntero sobre el fondo de la tira) devuelve
       // `null`: no hay orbe bajo el puntero (#264/S31).
@@ -2208,6 +2697,225 @@ describe('hover presence wiring', () => {
     expect(widgetEffects.states[SLOT.panel]).toMatchObject({ providerId: 'a' });
     await vi.advanceTimersByTimeAsync(1);
     expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+  });
+
+  // #278: una salida tardía no puede cerrar el detalle con el puntero encima.
+  // La salida llega fuera de la ventana de 250 ms, así que el modelo la toma
+  // como autoridad; después, una evidencia de "dentro" cancela el cierre.
+  it('keeps the detail open when a late leave is followed by a native sample inside the detail (#278)', async () => {
+    const { dock, detail } = await wire();
+    dock.onMouseEnter();
+    detail('enter');
+    // La verdad nativa, antes de la salida: el puntero está sobre el detalle.
+    nativePresence().sample(false, true);
+    // La salida de la tira llega mucho después: es la única evidencia que
+    // queda, y el modelo dice que el puntero está fuera.
+    await vi.advanceTimersByTimeAsync(3000);
+    dock.onMouseLeave();
+    // El puntero nunca se movió: la siguiente muestra nativa lo dice otra vez.
+    nativePresence().sample(false, true);
+    await vi.advanceTimersByTimeAsync(280);
+    expect(widgetEffects.states[SLOT.panel]).toMatchObject({ providerId: 'a' });
+  });
+
+  // #278: la misma salida tardía, pero el puntero está sobre la tira: la
+  // muestra restaura también la presencia de la tira.
+  it('restores the strip presence when the native sample finds the pointer on the strip (#278)', async () => {
+    const { dock } = await wire();
+    dock.onMouseEnter();
+    await vi.advanceTimersByTimeAsync(3000);
+    dock.onMouseLeave();
+    expect(widgetEffects.states[SLOT.inside]).toBe(false);
+    // La verdad nativa: el puntero está sobre la tira.
+    nativePresence().sample(true, false);
+    expect(widgetEffects.states[SLOT.inside]).toBe(true);
+    await vi.advanceTimersByTimeAsync(280);
+    expect(widgetEffects.states[SLOT.panel]).toMatchObject({ providerId: 'a' });
+  });
+
+  // #278: la regla vive por un ref, así que una regla congelada en el primer
+  // render dejaría el anclaje viejo (el bug de #264/L15).
+  it('uses the rule of the latest render, not a frozen one (#278)', async () => {
+    await wire(true, { providerId: 'a', anchored: true });
+    const tracker = nativePresence();
+    // El segundo render desancla el panel: la regla nueva tiene que verlo.
+    await wire(false, { providerId: 'a', anchored: false });
+    expect(nativePresence()).toBe(tracker);
+    nativePresence().sample(false, false);
+    await vi.advanceTimersByTimeAsync(280);
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+  });
+
+  // #278: en Windows no hay muestreo nativo: la decisión es del DOM.
+  it('decides the close from the DOM on Windows, with no native sampling (#278)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Windows NT 10.0' });
+    const { dock } = await wire();
+    const callsBefore = widgetEffects.cursorPosition.mock.calls.length;
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    presenceEffect?.run();
+    await flush();
+    expect(widgetEffects.refs[SLOT.nativeAskRef].current).toBeNull();
+    dock.onMouseEnter();
+    dock.onMouseLeave();
+    await vi.advanceTimersByTimeAsync(279);
+    expect(widgetEffects.states[SLOT.panel]).toMatchObject({ providerId: 'a' });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+    expect(widgetEffects.cursorPosition.mock.calls.length).toBe(callsBefore);
+  });
+
+  // #278: una confirmación nativa que nunca resuelve deja el panel abierto
+  // (limitación conocida, D4), y una entrada posterior lo desbloquea.
+  it('unblocks the close after a native confirmation that never answers (#278)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' });
+    const { dock } = await wire();
+    widgetEffects.cursorPosition.mockImplementation(() => new Promise(() => {}));
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    presenceEffect?.run();
+    await flush();
+    dock.onMouseEnter();
+    dock.onMouseLeave();
+    await vi.advanceTimersByTimeAsync(280);
+    await flush();
+    // La pregunta nativa quedó colgada: el cierre no ocurre.
+    expect(widgetEffects.states[SLOT.panel]).toMatchObject({ providerId: 'a' });
+    // Una entrada posterior cancela el timer colgado y la salida siguiente
+    // vuelve a armar el cierre.
+    dock.onMouseEnter();
+    widgetEffects.cursorPosition.mockResolvedValue({ x: 5000, y: 5000 });
+    dock.onMouseLeave();
+    await vi.advanceTimersByTimeAsync(280);
+    await flush();
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+  });
+
+  // #278: tras una confirmación que cancela el cierre, la salida real cierra.
+  it('closes the panel on a real exit after a confirmation cancelled the close (#278)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' });
+    const { dock } = await wire();
+    widgetEffects.cursorPosition.mockResolvedValue({ x: 10, y: 40 });
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    presenceEffect?.run();
+    await flush();
+    dock.onMouseEnter();
+    dock.onMouseLeave();
+    await vi.advanceTimersByTimeAsync(280);
+    await flush();
+    // La confirmación vio el puntero sobre la tira: el panel sigue abierto.
+    expect(widgetEffects.states[SLOT.panel]).toMatchObject({ providerId: 'a' });
+    // Ahora el puntero se fue de verdad: el cierre ocurre.
+    widgetEffects.cursorPosition.mockResolvedValue({ x: 5000, y: 5000 });
+    nativePresence().sample(false, false);
+    await vi.advanceTimersByTimeAsync(280);
+    await flush();
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+  });
+
+  // #278/S10: la vida del atajo de 8 s NO se confirma con la muestra nativa.
+  it('closes the eight-second shortcut without asking the native truth (#278/S10)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' });
+    await wire();
+    widgetEffects.cursorPosition.mockResolvedValue({ x: 5000, y: 5000 });
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    expect(presenceEffect).toBeDefined();
+    presenceEffect?.run();
+    await flush();
+    await openShortcut();
+    // La verdad nativa dice "dentro": si el atajo se confirmara, no cerraría.
+    const ask = vi.fn(async () => true);
+    widgetEffects.refs[SLOT.nativeAskRef].current = ask;
+    await vi.advanceTimersByTimeAsync(7999);
+    expect(widgetEffects.states[SLOT.panel]).toEqual({ providerId: 'a', anchored: false });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  // #278: una confirmación nativa VIEJA que responde "dentro" no puede cancelar
+  // un cierre más nuevo (armed by later evidence).
+  it('does not let an older native confirmation cancel a newer pending close (#278)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' });
+    const { dock } = await wire();
+    let release: (v: { x: number; y: number }) => void = () => {};
+    const hung = new Promise<{ x: number; y: number }>((r) => {
+      release = r;
+    });
+    widgetEffects.cursorPosition.mockResolvedValueOnce({ x: 5000, y: 5000 });
+    widgetEffects.cursorPosition.mockImplementationOnce(() => hung);
+    widgetEffects.cursorPosition.mockResolvedValue({ x: 5000, y: 5000 });
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    expect(presenceEffect).toBeDefined();
+    presenceEffect?.run();
+    await flush();
+    dock.onMouseEnter();
+    dock.onMouseLeave(); // arma el cierre #1
+    await vi.advanceTimersByTimeAsync(280); // dispara: la confirmación #1 queda pendiente
+    dock.onMouseEnter();
+    dock.onMouseLeave(); // nueva evidencia: arma el cierre #2
+    release({ x: 10, y: 40 }); // la confirmación VIEJA responde "dentro"
+    await flush();
+    await vi.advanceTimersByTimeAsync(280);
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+  });
+
+  // #278: la degradación nativa (sin posición de cursor / sin bounds) no bloquea el cierre.
+  it('keeps the hover close unblocked when the native answer degrades (#278)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' });
+    const { dock } = await wire();
+    widgetEffects.cursorPosition.mockRejectedValue(new Error('sin posición de cursor'));
+    widgetEffects.windows.mockResolvedValue([]);
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    expect(presenceEffect).toBeDefined();
+    presenceEffect?.run();
+    await flush();
+    dock.onMouseEnter();
+    dock.onMouseLeave();
+    await vi.advanceTimersByTimeAsync(280);
+    await flush();
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+  });
+
+  // #278: una pregunta nativa que rechaza no puede bloquear el cierre. Sin
+  // el `catch`, además, la promesa quedaría sin manejar y vitest la reporta
+  // como error no manejado.
+  it('closes the panel when the native confirmation rejects (#278)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' });
+    const { dock } = await wire();
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    presenceEffect?.run();
+    await flush();
+    // La pregunta nativa falla: en producción el muestreo traga todo, pero el
+    // cierre no puede depender de eso.
+    widgetEffects.refs[SLOT.nativeAskRef].current = () => Promise.reject(new Error('pregunta nativa rechazada'));
+    dock.onMouseEnter();
+    dock.onMouseLeave();
+    await vi.advanceTimersByTimeAsync(280);
+    await flush();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(widgetEffects.states[SLOT.panel]).toEqual(NO_PANEL);
+  });
+
+  // #278: en macOS el DOM puede perder la salida de una ventana transparente
+  // (#154), así que el cierre por hover pregunta la verdad nativa antes de
+  // cerrar: con el puntero encima, el panel no se cierra.
+  it('asks the native truth before closing the detail on macOS (#278)', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' });
+    const { dock } = await wire();
+    // La verdad nativa: el cursor está sobre la tira (0,0 400×80).
+    widgetEffects.cursorPosition.mockResolvedValue({ x: 10, y: 40 });
+    // El efecto de macOS publica la pregunta nativa y hace el primer muestreo.
+    const presenceEffect = widgetEffects.effects.find((e) => e.deps?.length === 2 && e.deps[1] === nativePresence());
+    expect(presenceEffect).toBeDefined();
+    presenceEffect?.run();
+    await flush();
+    // El DOM ve la entrada en la tira.
+    dock.onMouseEnter();
+    // Y la salida llega igual y arma el cierre, aunque el cursor siga encima.
+    dock.onMouseLeave();
+    // El cierre dispara antes del siguiente muestreo (400 ms): lo decide la
+    // pregunta nativa.
+    await vi.advanceTimersByTimeAsync(280);
+    expect(widgetEffects.states[SLOT.panel]).toMatchObject({ providerId: 'a' });
   });
 
   // #264/S21: si no hay ningún cierre pendiente, la salida lo arma. Es el

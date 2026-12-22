@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       source_run_id:
-        description: Producer run ID containing the signed checkpoint
+        description: Release run ID containing the signed macOS checkpoint
         required: true
         type: string
       source_run_attempt:
@@ -12,11 +12,11 @@ on:
         required: true
         type: string
       version:
-        description: Exact stable version of the existing Windows release
+        description: Exact stable version of the existing draft
         required: true
         type: string
       source_sha:
-        description: Full lowercase source SHA of that existing release
+        description: Full lowercase source SHA of that draft
         required: true
         type: string
       submission_id:
@@ -24,25 +24,26 @@ on:
         required: false
         type: string
       publish:
-        description: Explicitly authorize attaching verified DMG and checksum after Environment approval
+        description: Explicitly authorize attaching the verified DMG and checksum to the draft
         required: true
         default: false
         type: boolean
 
-permissions:
-  contents: read
-  actions: read
+permissions: {}
 
 concurrency:
-  group: macos-release
+  group: release
   cancel-in-progress: false
 
 jobs:
   preflight:
-    name: Validate existing release before any Apple credentials
+    name: Validate the existing draft before any Apple credentials
     if: github.ref == 'refs/heads/main'
     runs-on: macos-15
     timeout-minutes: 5
+    # Draft releases are invisible to a contents: read token.
+    permissions:
+      contents: write
     outputs:
       source_sha: ${{ steps.validate.outputs.sourceSha }}
       version: ${{ steps.validate.outputs.version }}
@@ -61,7 +62,7 @@ jobs:
           node-version: 22
           package-manager-cache: false
 
-      - name: Validate existing release
+      - name: Validate existing draft and pin its ID
         id: validate
         env:
           RELEASE_VERSION: ${{ inputs.version }}
@@ -70,8 +71,8 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { appendFileSync } from 'node:fs';
-          import { preflightRelease } from './scripts/macos-release-preflight.mjs';
-          const result = await preflightRelease();
+          import { preflightDraft } from './scripts/macos-release-resume.mjs';
+          const result = await preflightDraft();
           for (const [key, value] of Object.entries(result)) {
             appendFileSync(process.env.GITHUB_OUTPUT, key + '=' + value + '\n');
           }
@@ -84,6 +85,9 @@ jobs:
     environment: macos-signing
     runs-on: macos-15
     timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
     outputs:
       outcome: ${{ steps.complete.outputs.outcome }}
       final_sha256: ${{ steps.complete.outputs.finalSha256 }}
@@ -157,7 +161,7 @@ jobs:
           NODE
 
   publish:
-    name: Attach only verified final DMG and checksum, no overwrite
+    name: Attach only verified final DMG and checksum to the draft, no overwrite
     needs: [preflight, resume]
     if: github.ref == 'refs/heads/main' && inputs.publish && needs.resume.outputs.outcome == 'accepted'
     environment: macos-signing

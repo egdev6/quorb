@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { validateRun, selectArtifacts, extractZip, downloadZip, githubClient } from './macos-notary-artifact.mjs';
 
-const workflow = { id: 99, path: '.github/workflows/macos-release.yml' };
+const workflow = { id: 99, path: '.github/workflows/release.yml' };
 const run = {
   id: 123,
   run_attempt: 2,
@@ -35,6 +35,8 @@ const receipt = artifact('macos-notary-receipt-123-2', 2);
 
 test('canceled same-repo producer is recoverable, but provenance and attempts are strict', () => {
   assert.doesNotThrow(() => validateRun(run, workflow, { runId: '123', runAttempt: '2' }));
+  const retiredPath = '.github/workflows/macos-release.yml';
+  assert.throws(() => validateRun({ ...run, path: retiredPath }, { ...workflow, path: retiredPath }, { runId: '123', runAttempt: '2' }), /producer/i);
   for (const patch of [
     { id: 124 },
     { run_attempt: 1 },

@@ -112,6 +112,109 @@ async function resolveGeo(name: string | null): Promise<Geo | null> {
   return m ? geoOf(m) : null;
 }
 
+/**
+ * Avisa al backend de que la persona está arrastrando la tira (#314): el
+ * backend no corrige nada mientras dura.
+ */
+function notifyDragActive(active: boolean): void {
+  dragGate.seq = nextDragSeq(dragGate.seq, dragSeqBase);
+  void api.setDragActive(active, dragGate.seq).catch((e) => {
+    console.warn('quorb: no se pudo avisar al backend del arrastre', e);
+  });
+}
+
+/**
+ * El número del siguiente aviso del arrastre (#314, S16): **sólo crece**.
+ */
+export function nextDragSeq(current: number, base: number): number {
+  return Math.max(current + 1, base);
+}
+
+/**
+ * La puerta del arrastre (#314): una **bandera global** del backend.
+ */
+const dragGate = { armed: false, pointer: -1, timer: 0, seq: 0 };
+
+/**
+ * La base de la secuencia del arrastre (#314, S16): aquí se guarda **el máximo**
+ * de las semillas.
+ */
+let dragSeqBase = Date.now() + 1000;
+
+/**
+ * Pide al backend la semilla de la secuencia del arrastre (#314, S16): el front
+ * se reinicia con el webview y el backend no.
+ */
+function dragSeqSeed() {
+  let mounted = true;
+  void api
+    .dragSessionSeq()
+    .then((seed) => {
+      // Una semilla que no sea un número no puede envenenar la base.
+      if (mounted && Number.isFinite(seed)) dragSeqBase = Math.max(dragSeqBase, seed);
+    })
+    .catch(() => {
+      // La red (#314, S16): la base del módulo (el reloj del sistema) sigue en pie.
+    });
+  return () => {
+    mounted = false;
+  };
+}
+
+/**
+ * Cada cuánto se renueva la puerta (#314). El backend la caduca a los 10 s:
+ * si expirara a mitad de un arrastre, corregiría con la persona arrastrándola.
+ *
+ * El desarme perdido ya no deja la ventana fuera: al caducar el plazo, el
+ * backend reintenta las ventanas vigiladas (#314, S17).
+ */
+const DRAG_GATE_RENEW_MS = 3000;
+
+function armDragGate(pointerId: number): void {
+  dragGate.armed = true;
+  dragGate.pointer = pointerId;
+  notifyDragActive(true);
+  window.clearInterval(dragGate.timer);
+  dragGate.timer = window.setInterval(() => notifyDragActive(true), DRAG_GATE_RENEW_MS);
+}
+
+function disarmDragGate(): void {
+  // El renewal se para **antes** de desarmar: si no, un aviso en vuelo volvería a armarla.
+  window.clearInterval(dragGate.timer);
+  dragGate.timer = 0;
+  if (!dragGate.armed) return;
+  dragGate.armed = false;
+  notifyDragActive(false);
+}
+
+/**
+ * La red de seguridad de la puerta (#314): el `pointerup` puede no llegar al grip.
+ */
+function dragGateLifecycle() {
+  const disarm = (event?: Event) => {
+    const pointer = (event as { pointerId?: number } | undefined)?.pointerId;
+    if (pointer !== undefined && pointer !== dragGate.pointer) return;
+    disarmDragGate();
+  };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('pointerup', disarm);
+    document.addEventListener('pointercancel', disarm);
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('blur', disarm);
+  }
+  return () => {
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('pointerup', disarm);
+      document.removeEventListener('pointercancel', disarm);
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('blur', disarm);
+    }
+    disarmDragGate();
+  };
+}
+
 /** Campos que, si cambian, obligan a volver a pedir datos. */
 
 // Pequeñas preferencias locales del widget (no críticas).
@@ -348,6 +451,20 @@ export function Widget() {
   const closeTimer = useRef<number | undefined>(undefined);
   const openTimer = useRef<number | undefined>(undefined);
   /**
+   * The latest presence rule. The tracker that observes the native cursor
+   * outlives the render that created it, so it reaches the rule through this
+   * ref: the rule reads the live state, not the state of the first render
+   * (#264/L15).
+   */
+  const applyPresenceRef = useRef<(target: PointerTarget) => void>(() => {});
+  /**
+   * Where the pointer really is, when the platform can answer it: macOS
+   * samples the global cursor because the DOM can lose the `mouseleave` of a
+   * transparent window (#154). `null` on the platforms with no native answer
+   * (Linux and Windows), where the DOM decides.
+   */
+  const nativeAskRef = useRef<(() => Promise<boolean>) | null>(null);
+  /**
    * Native cursor presence (#154): on macOS the DOM can stop delivering
    * `mouseleave` in transparent non-activating windows, pinning the popup.
    * While the popup is open we sample the global cursor position against the
@@ -356,13 +473,8 @@ export function Widget() {
   const presenceRef = useRef(
     createDetailPresence({
       isOpen: () => detailStateRef.current != null,
-      scheduleClose: () => {
-        // Direct close timer: never gated by the DOM-only presence, which is
-        // exactly what gets stuck on macOS.
-        cancelClose(closeTimer);
-        armClose(CLOSE_DELAY);
-      },
-      cancelClose: () => cancelClose(closeTimer),
+      // The tracker observes; the rule decides (#278).
+      applyPresence: (target) => applyPresenceRef.current(target),
     }),
   ).current;
   const shown = useRef(false);
@@ -405,24 +517,42 @@ export function Widget() {
     if (previous === 'widget' && presence.target !== 'widget') reorderHold.current = NO_HOLD;
   };
 
+  /**
+   * One rule, one place: what the close timer does, given where the pointer
+   * is (#278).
+   *
+   * Every source of presence evidence goes through here: the DOM transitions
+   * of both surfaces, the native crossing relay (Linux) and the native sample
+   * (macOS). Before this rule there were two: the DOM path armed and cancelled
+   * the close here, and the native tracker armed and cancelled it in hooks of
+   * its own — so a close armed by one source could not be cancelled by the
+   * other, and a late exit closed the panel with the pointer on it.
+   */
+  const applyPresence = (target: PointerTarget) => {
+    const previous = hoverPresence();
+    // #264/S21: an exit that arrives with the pointer already outside and a
+    // close already running does not re-arm it: the close that is running is
+    // the one that closes the panel, and re-arming it would push the close
+    // back by another 280 ms. With no close pending the exit still arms it:
+    // that is the recovery of a close that was cancelled on the way.
+    if (previous.target === 'outside' && target === 'outside' && closeTimer.current !== undefined) return;
+    setHoverPresence({ target, at: Date.now() });
+    // The close is armed only while the pointer is outside both surfaces.
+    if (shouldArmClose(target)) scheduleClose();
+    else cancelClose(closeTimer);
+  };
+  // The rule outlives the render that created it: the sources that observe
+  // the pointer reach it through the ref.
+  applyPresenceRef.current = applyPresence;
+
   /** A pointer transition reported by one of the two surfaces. */
   const applyHover = (event: HoverTransition) => {
     // Entry between native samples ends shortcut grace, without feeding
     // ordinary hover into the native presence tracker.
     if (event.kind === 'enter') presenceRef.entryDuringShortcutGrace(event.surface);
     const at = Date.now();
-    const previous = hoverPresence();
-    const next = nextPointerTarget(previous, { ...event, at });
-    // #264/S21: an exit that arrives with the pointer already outside and a
-    // close already running does not re-arm it: the close that is running is
-    // the one that closes the panel, and re-arming it would push the close
-    // back by another 280 ms. With no close pending the exit still arms it:
-    // that is the recovery of a close that was cancelled on the way.
-    if (previous.target === 'outside' && next.target === 'outside' && closeTimer.current !== undefined) return;
-    setHoverPresence(next);
-    // The close is armed only while the pointer is outside both surfaces.
-    if (shouldArmClose(next.target)) scheduleClose();
-    else cancelClose(closeTimer);
+    const next = nextPointerTarget(hoverPresence(), { ...event, at });
+    applyPresence(next.target);
   };
 
   const edge: Edge = config && isEdge(config.dockEdge) ? config.dockEdge : 'top';
@@ -602,16 +732,28 @@ export function Widget() {
   const dockMonitor = config ? config.dockMonitor : null;
   useEffect(() => {
     let alive = true;
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
     const update = () =>
       resolveGeo(dockMonitor).then((g) => {
         if (!alive || !g) return;
         setGeo((old) => (old && JSON.stringify(old) === JSON.stringify(g) ? old : g));
       });
-    update();
-    const id = window.setInterval(update, 15_000);
+    // El backend es quien vigila los monitores; el front no sondea por reloj.
+    // La lectura inicial espera al registro: un aviso en esa ventana se pierde.
+    listen('monitors-changed', update)
+      .then((fn) => {
+        if (disposed) fn();
+        else unlisten = fn;
+      })
+      .catch(console.warn)
+      .finally(() => {
+        if (alive) update();
+      });
     return () => {
       alive = false;
-      window.clearInterval(id);
+      disposed = true;
+      unlisten?.();
     };
   }, [dockMonitor]);
 
@@ -917,14 +1059,18 @@ export function Widget() {
   // pointermove is the reliable release signal the webview still sees after
   // the grab ends. Compositor-only: the native branch owns its release
   // pipeline in onGripUp and must not be bypassed.
-  useEffect(() => {
+  const compositorReleaseNet = () => {
     if (!dragging || currentDragMode() !== 'compositor') return;
     const release = (e: { buttons: number }) => {
-      if (e.buttons === 0) setDragging(false);
+      if (e.buttons !== 0) return;
+      setDragging(false);
+      // El gesto terminó sin `pointerup`: la puerta se desarma aquí.
+      disarmDragGate();
     };
     window.addEventListener('pointermove', release);
     return () => window.removeEventListener('pointermove', release);
-  }, [dragging]);
+  };
+  useEffect(compositorReleaseNet, [dragging]);
 
   // The detail window owns its dimensions; hovering never mutates widget geometry.
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentional dependency list; adding the reported values would change when this hook re-runs.
@@ -986,11 +1132,41 @@ export function Widget() {
   /**
    * Arms the close of the panel and keeps the id of the timer (#264/S21):
    * with the id, "is a close pending?" can be answered.
+   *
+   * `confirmNative` asks the native truth before closing (#278): on macOS the
+   * DOM can lose the `mouseleave` of a transparent window (#154), so the panel
+   * closes only if the pointer is really outside both surfaces. The
+   * shortcut's eight seconds are not confirmed: that lifetime is not the close
+   * by hover (the owner, #278).
    */
-  const armClose = (delay: number) => {
+  const armClose = (delay: number, confirmNative = false) => {
     const id = window.setTimeout(() => {
-      if (closeTimer.current === id) closeTimer.current = undefined;
-      setPanel((current) => (panelHoldsOpen(current) ? current : closePanel()));
+      const closeNow = () => {
+        if (closeTimer.current !== id) return;
+        closeTimer.current = undefined;
+        setPanel((current) => (panelHoldsOpen(current) ? current : closePanel()));
+      };
+      const ask = confirmNative ? nativeAskRef.current : null;
+      // The platform has no native answer (Linux and Windows): the DOM's
+      // decision stands.
+      if (!ask) {
+        closeNow();
+        return;
+      }
+      void ask()
+        .then((inside) => {
+          // The pointer is over a surface: the panel stays open. Only this
+          // confirmation's own close is cancelled: a newer close, armed by
+          // later evidence, is not this confirmation's to cancel.
+          if (inside) {
+            if (closeTimer.current === id) cancelClose(closeTimer);
+            return;
+          }
+          closeNow();
+        })
+        // A native answer that fails leaves no evidence, so the panel closes:
+        // the confirmation never blocks the close for ever.
+        .catch(() => closeNow());
     }, delay);
     closeTimer.current = id;
   };
@@ -1248,14 +1424,14 @@ export function Widget() {
     cancelTimers();
     // Con el panel anclado, el puntero no lo cierra (#170).
     if (panel.anchored) return;
-    armClose(CLOSE_DELAY);
+    // El cierre por hover pregunta la verdad nativa antes de cerrar (#278).
+    armClose(CLOSE_DELAY, true);
   };
 
   // Muestreo nativo de presencia (#154): mientras el popup esté abierto, la
   // posición global del cursor frente a los bounds nativos de ambas ventanas
   // alimenta el tracker. Falla en silencio (Wayland puede no exponer la
   // posición): el muestreo degrada, nunca adivina.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional dependency list; adding the reported values would change when this hook re-runs.
   useEffect(() => {
     if (!panel.providerId) {
       presenceRef.reset();
@@ -1275,28 +1451,40 @@ export function Widget() {
         return null;
       }
     };
-    const sample = async () => {
+    /** One native observation: where is the pointer right now. */
+    const askNative = async (): Promise<{ widget: boolean; detail: boolean } | null> => {
       try {
         const point = await cursorPosition();
         const [widget, detail] = await Promise.all([boundsOf('widget'), boundsOf(DETAIL_WINDOW)]);
-        if (disposed || !widget || !detail) return;
-        const { widget: inWidget, detail: inDetail } = presenceFromPoint(point, widget, detail);
-        // La verdad nativa sobre el puntero (#154): corrige el `enter` del
-        // detalle que el WebView transparente no entregó. Sólo informa la
-        // presencia del detalle; el resto del modelo lo decide el DOM, y el
-        // cierre lo sigue llevando el tracker nativo.
-        // La presencia del detalle se sincroniza en los dos sentidos, como la
-        // bandera DOM de antes: si la verdad nativa dice que el puntero no
-        // está en el detalle, su presencia es nula (si no, el modelo quedaría
-        // con un 'detail' viejo y cancelaría cierres que ya están armados).
-        // The native sample is a fresh observation of the pointer: it keeps
-        // the evidence of the current target up to date, so a `leave` that
-        // arrives glued to it is still the remainder of the same gesture.
-        setHoverPresence(inDetail ? { target: 'detail', at: Date.now() } : forgetSurface(hoverPresence(), 'detail'));
-        presenceRef.sample(inWidget, inDetail);
+        if (disposed || !widget || !detail) return null;
+        return presenceFromPoint(point, widget, detail);
       } catch {
         // Sin posición de cursor (p. ej. Wayland): no hay conclusión.
+        return null;
       }
+    };
+
+    const sample = async () => {
+      const seen = await askNative();
+      if (!seen) return;
+      try {
+        // La verdad nativa sobre el puntero (#154): corrige el `enter` del
+        // detalle que el WebView transparente no entregó, y también el de la
+        // tira (#278). El tracker informa lo que vio y la regla única decide
+        // (#278): una evidencia posterior de "dentro" cancela el cierre armado.
+        presenceRef.sample(seen.widget, seen.detail);
+      } catch {
+        // El tracker no puede lanzar en producción (sólo refs, `setState` y
+        // `setTimeout`), pero el muestreo degrada en silencio: nunca adivina.
+      }
+    };
+
+    // El cierre por hover pregunta la verdad nativa antes de cerrar (#278):
+    // el DOM puede perder la salida de una ventana transparente, y una salida
+    // tardía cerraría el panel con el puntero encima.
+    nativeAskRef.current = async () => {
+      const seen = await askNative();
+      return !!seen && (seen.widget || seen.detail);
     };
     const interval = window.setInterval(() => {
       void sample();
@@ -1305,6 +1493,7 @@ export function Widget() {
     return () => {
       disposed = true;
       window.clearInterval(interval);
+      nativeAskRef.current = null;
     };
   }, [panel.providerId, presenceRef]);
   // #180: drag strategy decision, fetched ONCE at mount (single fast
@@ -1354,6 +1543,11 @@ export function Widget() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentional dependency list; adding the reported values would change when this hook re-runs.
   useEffect(dragMountLifecycle, []);
 
+  useEffect(dragGateLifecycle, []);
+
+  // La semilla de la secuencia del arrastre (#314, S16).
+  useEffect(dragSeqSeed, []);
+
   // La red de seguridad (mostrar la ventana a los 2,5 s si sigue pendiente)
   // vive en `useWidgetStartup` (#271): el hook llama `onReadyToShow` y aquí se
   // respeta la visibilidad del usuario (#179). La colocación normal también
@@ -1373,6 +1567,7 @@ export function Widget() {
     const mode = currentDragMode();
     if (mode == null) return;
     e.preventDefault();
+    armDragGate(e.pointerId);
     if (mode === 'compositor') {
       // Compositor branch: the drag is delegated to the compositor via the
       // xdg-shell move gesture. startDragging() consumes the pointerdown
@@ -1387,6 +1582,8 @@ export function Widget() {
         .catch((err) => {
           setError(String(err));
           setDragging(false);
+          // El gesto no llegó a empezar: la puerta se desarma.
+          disarmDragGate();
         });
       return;
     }
@@ -1448,16 +1645,20 @@ export function Widget() {
     // position, so this is minimal cleanup only — mirror of the `finally`
     // below, minus the native snap/persist work: no outerPosition(), no
     // nearestEdge(), no patchConfig(), no resolveGeo(). In this mode we set
-    // up no pointer capture, no rAF and no `drag.current`, so there is
-    // genuinely nothing else to release; a persisted edge computed from
-    // untrustworthy coordinates would corrupt the config.json that X11
-    // sessions also read.
+    // up no pointer capture, no rAF and no `drag.current`: un edge calculado
+    // con coordenadas no fiables corrompería el config.json.
     if (currentDragMode() === 'compositor') {
       setDragging(false);
+      // El arrastre terminó: el backend vuelve a decidir (#314).
+      disarmDragGate();
       return;
     }
     const d = drag.current;
-    if (!d || d.ending || e.pointerId !== d.pointerId) return;
+    if (!d || d.ending || e.pointerId !== d.pointerId) {
+      // No hay un gesto que cerrar: la puerta no puede quedar armada (#314).
+      if (!d || d.ending) disarmDragGate();
+      return;
+    }
     d.ending = true;
     const current = () => dragMounted.current && drag.current === d;
     const grip = (e.target as HTMLElement).closest('.strip__grip')?.getBoundingClientRect();
@@ -1489,7 +1690,7 @@ export function Widget() {
         if (!current() || !mon) return;
         const g = geoOf(mon);
         const snap = nearestEdge(g.area, cx / g.sf, cy / g.sf);
-        const saved = await api.patchConfig({ dockEdge: snap.edge, dockOffset: snap.offset, dockMonitor: g.monitor });
+        const saved = await api.setDockPlacement({ dockEdge: snap.edge, dockOffset: snap.offset, dockMonitor: g.monitor });
         if (!current()) return;
         setGeo(g);
         applyConfig(saved);
@@ -1501,6 +1702,9 @@ export function Widget() {
         drag.current = null;
         setDragging(false);
       }
+      // Si el componente se desmonta a mitad del arrastre, el `current()` es
+      // falso: la puerta se desarma igual, o quedaría armada para siempre.
+      disarmDragGate();
     }
   };
 

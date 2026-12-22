@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { attachRelease, loadBundles } from './linux-release-attach.mjs';
+import { preflightRelease } from './linux-release-preflight.mjs';
 
 const version = '0.9.0';
 const deb = `Quorb_${version}_amd64.deb`;
@@ -117,6 +118,58 @@ test('revalidates release identity and uploads exactly four assets without overw
   assert.deepEqual(f.stored.get(`${deb}.sha256`).bytes, checksum(deb, f.files.get(deb)));
   assert.deepEqual(f.stored.get(`${appimage}.sha256`).bytes, checksum(appimage, f.files.get(appimage)));
   assert.deepEqual(f.stored.get('windows.exe'), { id: 10, bytes: Buffer.from('untouched') });
+});
+
+test('attaches to the tagless draft by ID or leaves it untouched when an asset already exists', async () => {
+  const manifests = {
+    'package.json': JSON.stringify({ version }),
+    'package-lock.json': JSON.stringify({ version, packages: { '': { version } } }),
+    'src-tauri/Cargo.toml': `[package]\nversion = "${version}"\n`,
+    'src-tauri/Cargo.lock': `[[package]]\nname = "quorb"\nversion = "${version}"\n`,
+    'src-tauri/tauri.conf.json': JSON.stringify({ productName: 'Quorb', version: '../package.json' }),
+  };
+  const api = 'https://api.github.com/repos/egdev6/quorb';
+  for (const collision of [false, true]) {
+    const f = fixture();
+    const { RELEASE_ID, RELEASE_SOURCE_SHA } = f.env;
+    if (collision) f.stored.set(appimage, { id: 20, bytes: Buffer.from('existing AppImage') });
+    const before = [...f.stored];
+    const upload = f.options.fetch;
+    f.options.fetch = async (url, request) => {
+      if (request.method !== 'GET') return upload(url, request);
+      f.calls.push([url, request]);
+      if (url === `${api}/releases?per_page=100&page=1`) {
+        return Response.json([{ id: Number(RELEASE_ID), tag_name: `v${version}`, draft: true, target_commitish: RELEASE_SOURCE_SHA }]);
+      }
+      if (url === `${api}/git/ref/tags/v${version}`) return new Response(null, { status: 404 });
+      if (url === `${api}/releases/${RELEASE_ID}/assets?per_page=100&page=1`) return Response.json([...f.stored.keys()].map((name) => ({ name })));
+      assert.fail(`Unexpected release URL: ${url}`);
+    };
+    f.options.preflight = (options) =>
+      preflightRelease({
+        ...options,
+        execFileSync: (_command, [operation, target]) => (operation === 'show' ? manifests[target.slice(RELEASE_SOURCE_SHA.length + 1)] : ''),
+      });
+    if (collision) {
+      await assert.rejects(f.run(), { message: `Release already contains ${appimage}` });
+      assert.deepEqual([...f.stored], before);
+      assert.deepEqual(
+        f.calls.map(([, request]) => request.method),
+        ['GET', 'GET', 'GET'],
+      );
+    } else {
+      assert.deepEqual(await f.run(), { outcome: 'attached', names });
+      assert.deepEqual(
+        f.calls.map(([, request]) => request.method),
+        ['GET', 'GET', 'GET', 'POST', 'POST', 'POST', 'POST'],
+      );
+      assert.deepEqual(
+        f.calls.slice(3).map(([url]) => url),
+        names.map((name) => `https://uploads.github.com/repos/egdev6/quorb/releases/${RELEASE_ID}/assets?name=${encodeURIComponent(name)}`),
+      );
+      assert.deepEqual(f.stored.get('windows.exe'), before[0][1]);
+    }
+  }
 });
 
 test('changed identity, collision or invalid release ID abort before writes', async () => {

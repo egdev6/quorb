@@ -8,13 +8,12 @@ import { submitCheckpoint } from './macos-notary-submit.mjs';
 
 const trusted = {
   repository: 'egdev6/quorb',
-  workflowPath: '.github/workflows/macos-release.yml',
+  workflowPath: '.github/workflows/release.yml',
   workflowSha: 'a'.repeat(40),
   sourceSha: 'b'.repeat(40),
   version: '0.8.0',
-  releaseId: '42',
   runId: '123',
-  runAttempt: '2',
+  runAttempt: '1',
 };
 const bytes = Buffer.from('synthetic signed DMG');
 const manifest = {
@@ -69,7 +68,7 @@ test('manifest and receipt are strictly bound to externally trusted values, not 
     assert.throws(() => validateManifest({ ...manifest, [key]: 'wrong' }, trusted), /manifest/i);
     assert.throws(() => validateReceipt({ ...receipt, [key]: 'wrong' }, trusted, { id: 456, digest: `sha256:${'c'.repeat(64)}` }, manifest), /receipt/i);
   }
-  for (const change of [{ extra: true }, { sha256: '' }, { size: 0 }, { size: 1.5 }, { dmgName: '../other.dmg' }, { schema: 2 }]) {
+  for (const change of [{ extra: true }, { releaseId: '42' }, { sha256: '' }, { size: 0 }, { size: 1.5 }, { dmgName: '../other.dmg' }, { schema: 2 }]) {
     assert.throws(() => validateManifest({ ...manifest, ...change }, trusted), /manifest/i);
   }
   assert.throws(() => validateDmg(Buffer.from('tampered'), manifest), /DMG/);
@@ -78,6 +77,7 @@ test('manifest and receipt are strictly bound to externally trusted values, not 
     { checkpointArtifactId: '457' },
     { checkpointArtifactDigest: 'd'.repeat(64) },
     { dmgSha256: 'f'.repeat(64) },
+    { releaseId: '42' },
     { extra: true },
   ]) {
     assert.throws(() => validateReceipt({ ...receipt, ...change }, trusted, { id: 456, digest: `sha256:${'c'.repeat(64)}` }, manifest), /receipt/i);
@@ -113,7 +113,7 @@ test('build removes every Tauri notarization credential including alternate Appl
   assert.equal(calls, 1);
 });
 
-test('checkpoint contains only signed DMG and strict manifest; successful upload binding is required before key creation or submit', () => {
+test('checkpoint precedes draft creation and upload binding is required before key creation or submit', () => {
   const env = {
     GITHUB_REF: 'refs/heads/main',
     GITHUB_REPOSITORY: trusted.repository,
@@ -122,7 +122,6 @@ test('checkpoint contains only signed DMG and strict manifest; successful upload
     GITHUB_RUN_ATTEMPT: trusted.runAttempt,
     RELEASE_SOURCE_SHA: trusted.sourceSha,
     RELEASE_VERSION: trusted.version,
-    RELEASE_ID: trusted.releaseId,
   };
   const { files, io } = fileFixture([['/synthetic/Quorb_0.8.0_aarch64.dmg', bytes]]);
   const signatures = [];

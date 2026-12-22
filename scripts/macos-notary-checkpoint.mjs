@@ -5,15 +5,16 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { verifyMacosBundle, verifyDeveloperSignature } from './verify-macos-bundle.mjs';
 import { validateReleaseInputs } from './macos-release-preflight.mjs';
+import { releaseRepository as repository, releaseWorkflowPath as workflowPath } from './release-draft.mjs';
 
-export const repository = 'egdev6/quorb';
-export const workflowPath = '.github/workflows/macos-release.yml';
+export { repository, workflowPath };
 export const MAX_DMG = 512 * 1024 * 1024;
 export const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 export const positiveId = (value) => typeof value === 'string' && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value));
 export const uuid = (value) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 export const hex = (value, length) => typeof value === 'string' && new RegExp(`^[0-9a-f]{${length}}$`).test(value);
-const bindingKeys = ['repository', 'workflowPath', 'workflowSha', 'sourceSha', 'version', 'releaseId', 'runId', 'runAttempt'];
+// The Release draft ID does not exist when the parallel producer runs.
+const bindingKeys = ['repository', 'workflowPath', 'workflowSha', 'sourceSha', 'version', 'runId', 'runAttempt'];
 const exactKeys = (value, keys) =>
   value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).sort().join(',') === [...keys].sort().join(',');
 
@@ -23,7 +24,7 @@ export function validateTrusted(trusted) {
     trusted.repository !== repository ||
     trusted.workflowPath !== workflowPath ||
     !hex(trusted.workflowSha, 40) ||
-    !['releaseId', 'runId', 'runAttempt'].every((key) => positiveId(trusted[key]))
+    !['runId', 'runAttempt'].every((key) => positiveId(trusted[key]))
   )
     throw new Error('Invalid checkpoint context');
   return trusted;
@@ -37,7 +38,6 @@ export function trustedEnvironment(env = process.env) {
     workflowSha: env.GITHUB_SHA,
     sourceSha: env.RELEASE_SOURCE_SHA,
     version: env.RELEASE_VERSION,
-    releaseId: env.RELEASE_ID,
     runId: env.GITHUB_RUN_ID,
     runAttempt: env.GITHUB_RUN_ATTEMPT,
   });

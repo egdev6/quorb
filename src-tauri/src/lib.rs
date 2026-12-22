@@ -1,15 +1,23 @@
 mod channel;
 mod cli_process;
 mod codex_setup;
+// El marco del compositor (#314): sólo Linux tiene compositor.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod compositor;
+#[cfg(test)]
+mod compositor_test;
 mod config;
 mod config_transaction;
 mod detail_geometry;
 mod email;
 mod history;
+#[cfg(target_os = "linux")]
+mod hyprland_events;
 mod i18n;
 mod installer_locale;
 mod login;
 mod model;
+mod monitor_watch;
 // La política pura de la bandeja unificada de Nexo (#281): ids y acciones del
 // menú del hub, sin Tauri. Se compila en todas las plataformas para poder
 // testearla; el plugin en sí sólo se registra en Windows.
@@ -27,6 +35,11 @@ mod secrets;
 // módulo entero.
 mod shortcuts;
 mod uninstall;
+// La regla pura de visibilidad (#314): píxeles físicos, sin SO, sin GDK.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod visibility;
+#[cfg(test)]
+mod visibility_test;
 // El módulo se compila también en Windows/macOS (el comando se invoca siempre),
 // pero allí sus piezas de Linux no se usan: sin avisos de código muerto.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -77,7 +90,7 @@ use pointer_crossing::forward_pointer_events;
 // (el de `session_resolver` ya es `dyn` y no lo necesita).
 use wsl::WslAdapter;
 
-const WIDGET: &str = "widget";
+pub(crate) const WIDGET: &str = "widget";
 /// Selector de idioma del primer arranque (#235). Ventana aparte de la tira.
 const LOCALE_PICKER: &str = "locale";
 const SETTINGS: &str = "settings";
@@ -86,7 +99,7 @@ const SETTINGS: &str = "settings";
 /// y tokens del design system ya vienen compactados.
 const SETTINGS_HEIGHT: f64 = 920.0;
 const OVERLAY: &str = "overlay";
-const DETAIL: &str = "detail";
+pub(crate) const DETAIL: &str = "detail";
 /// Las ventanas que declaran su tipo de ventana antes de su primer `show`
 /// (#250): la tira y el detalle.
 ///
@@ -156,6 +169,21 @@ async fn set_widget_bounds(
 #[tauri::command]
 async fn cancel_widget_placement() {
     widget_placement::cancel();
+}
+
+/// La persona empezó a arrastrar la tira, o terminó de arrastrarla (#314):
+/// mientras dura el arrastre el backend **no corrige nada**. El comando es
+/// asíncrono: el backend descarta los avisos con una secuencia vieja.
+#[tauri::command]
+async fn set_drag_active(active: bool, seq: u64) {
+    widget_placement::set_dragging(active, seq);
+}
+
+/// La semilla de la secuencia del arrastre (#314, S16): el contador del frontend
+/// se reinicia con el webview y el del backend no.
+#[tauri::command]
+fn drag_session_seq() -> u64 {
+    widget_placement::mint_drag_seq()
 }
 
 /// Atajos registrados → acción, y errores y avisos del último registro
@@ -475,7 +503,7 @@ fn save_config(
     state: State<'_, AppState>,
     config: AppConfig,
 ) -> Result<AppConfig, String> {
-    let (old, config) = update_config(&state, |current| *current = config)?;
+    let (old, config) = update_config(&state, |current| current.apply_saved_config(config))?;
     // La invalidación de 9Router ya ocurrió dentro de la transacción de config.
     // Las cuentas eliminadas se llevan sus secretos del almacén del sistema.
     for gone in old
@@ -550,6 +578,37 @@ fn patch_config(
         config,
         native_error,
     })
+}
+
+/// El frontend propone el acople de la tira; el backend valida y escribe borde,
+/// desplazamiento y pantalla en una transacción, y lo publica por `config-changed`.
+#[tauri::command]
+fn set_dock_placement(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    placement: config::DockPlacement,
+) -> Result<AppConfig, String> {
+    placement.validate()?;
+    let (_, config) = update_config(&state, |current| current.apply_dock_placement(placement))?;
+    let _ = app.emit("config-changed", &config);
+    Ok(config)
+}
+
+/// La pantalla de la tira sigue a la observada (#314, S12).
+///
+/// La escritura va por la transacción atómica (nunca el archivo a mano) y
+/// sale por `config-changed`: el front lo ve al momento y el detalle va con la
+/// tira en vez de quedarse en la pantalla anterior.
+#[cfg(target_os = "linux")]
+pub(crate) fn write_dock_monitor(app: &AppHandle, monitor: &str) -> Result<(), String> {
+    let state = app
+        .try_state::<AppState>()
+        .ok_or_else(|| "no hay estado de la app".to_string())?;
+    let (_, config) = update_config(&state, |current| {
+        current.dock_monitor = Some(monitor.to_string());
+    })?;
+    let _ = app.emit("config-changed", &config);
+    Ok(())
 }
 
 #[tauri::command]
@@ -1510,6 +1569,7 @@ fn start_main_ui(app: &AppHandle) -> tauri::Result<()> {
     }
 
     apply_shortcuts(app, &cfg.shortcuts);
+    monitor_watch::start(app.clone());
     // En Windows la bandeja la crea el plugin de Nexo de forma lazy (según el
     // hub); fuera de Windows se crea aquí como siempre. (#281)
     #[cfg(not(windows))]
@@ -1944,6 +2004,37 @@ pub fn run() {
                         window.emit_to(WIDGET, FOCUS_EVENT, (window.label().to_string(), focused));
                 }
             }
+            // La ventana se movió (#314): sólo en Linux, donde están el compositor y el read-back.
+            if let WindowEvent::Moved(position) = event {
+                // La posición del evento no se usa: la regla la lee del read-back.
+                let _ = position;
+                #[cfg(target_os = "linux")]
+                {
+                    // La regla es de la tira y de su panel de detalle (#314): las
+                    // demás no se vigilan. El movimiento se atiende **también
+                    // durante el arrastre**: la ventana se registra en la
+                    // vigilancia (para que el desarme la encuentre), pero no se
+                    // corrige nada.
+                    if widget_placement::rule_applies_to(window.label()) {
+                        if let Some(moved) = window.app_handle().get_webview_window(window.label())
+                        {
+                            widget_placement::on_window_moved(&moved);
+                        }
+                    }
+                }
+            }
+            // La escala está en la firma y GDK no avisa de ella: se revisa en el momento.
+            if let WindowEvent::ScaleFactorChanged { .. } = event {
+                let app = window.app_handle().clone();
+                tauri::async_runtime::spawn_blocking(move || monitor_watch::recheck(&app));
+            }
+            // La ventana se destruyó (#314, S18): su vigilancia se borra — no
+            // hay ventana a la que devolver a su pantalla.
+            if let WindowEvent::Destroyed = event {
+                if widget_placement::rule_applies_to(window.label()) {
+                    widget_placement::forget_window(window.label());
+                }
+            }
             // Cerrar el widget lo oculta; la app sigue en la bandeja.
             if window.label() == WIDGET {
                 if let WindowEvent::CloseRequested { api, .. } = event {
@@ -1971,6 +2062,7 @@ pub fn run() {
             save_config,
             choose_locale,
             patch_config,
+            set_dock_placement,
             secret_status,
             set_secret,
             email_status,
@@ -1989,6 +2081,8 @@ pub fn run() {
             set_detail_bounds,
             set_widget_bounds,
             cancel_widget_placement,
+            set_drag_active,
+            drag_session_seq,
             set_surface_clip,
             set_tray_tooltip,
             get_history,

@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { AppConfig } from './types';
-import { isDirty, isSettingsDirty, liveSaveConfig, reconcileLive, reconcileSaved, withCanonicalLive } from './settings-dirty';
+import {
+  applyExternalConfig,
+  isDirty,
+  isSettingsDirty,
+  liveConfirmedAfter,
+  liveSaveConfig,
+  reconcileAfterSave,
+  reconcileLive,
+  reconcileSaved,
+  withCanonicalLive,
+} from './settings-dirty';
+import { createWriteQueue, enqueueCanonicalConfig } from './settings-save';
 
 const alerts = (over: Partial<AppConfig['alerts']> = {}): AppConfig['alerts'] => ({
   enabled: true,
@@ -190,5 +201,173 @@ describe('reconcileSaved', () => {
     expect(out.alerts.threshold).toBe(80);
     expect(out.alerts.native).toBe(true);
     expect(out.providerOrder).toEqual(['codex', 'claude']);
+  });
+});
+
+describe('applyExternalConfig', () => {
+  it('no adopta nada cuando el aviso es el eco de los propios autosaves vivos', () => {
+    const base = config({ opacity: 0.9 });
+    const draft = { ...base, opacity: 0.85 };
+    const external = config({ opacity: 0.85 });
+    expect(applyExternalConfig(base, draft, external, { opacity: 0.85 })).toBeNull();
+  });
+
+  it('adopta el arrastre de la tira en el baseline y en un borrador sin ediciones', () => {
+    const base = config({ dockEdge: 'bottom', dockOffset: 0.5, dockMonitor: 'eDP-1', opacity: 0.9 });
+    const external = config({ dockEdge: 'right', dockOffset: 0.25, dockMonitor: 'HDMI-A-1', opacity: 0.9 });
+    expect(applyExternalConfig(base, base, external, {})).toEqual({ baseline: external, draft: external });
+  });
+
+  it('conserva la edición manual sin guardar mientras adopta el cambio externo', () => {
+    const base = config({ dockEdge: 'bottom', refreshMinutes: 5 });
+    const draft = { ...base, refreshMinutes: 12 };
+    const external = config({ dockEdge: 'right', refreshMinutes: 5, compact: true });
+    const out = applyExternalConfig(base, draft, external, {});
+    expect(out?.baseline).toEqual(external);
+    expect(out?.draft).toEqual({ ...external, refreshMinutes: 12 });
+  });
+
+  it('un valor vivo confirmado viejo no tapa un cambio externo del mismo campo', () => {
+    const base = config({ dockEdge: 'bottom' });
+    const external = config({ dockEdge: 'right' });
+    const out = applyExternalConfig(base, base, external, { dockEdge: 'bottom' });
+    expect(out?.draft.dockEdge).toBe('right');
+  });
+
+  it('respeta una edición viva optimista que todavía no llegó al backend', () => {
+    const base = config({ opacity: 0.9 });
+    const draft = { ...base, opacity: 0.36 };
+    const external = config({ opacity: 0.85 });
+    const out = applyExternalConfig(base, draft, external, {});
+    expect(out?.baseline).toEqual(external);
+    expect(out?.draft.opacity).toBe(0.36);
+  });
+});
+
+describe('liveConfirmedAfter', () => {
+  it('sólo devuelve los vivos que cambiaron después de la foto', () => {
+    expect(liveConfirmedAfter({ orbSize: 48 }, { orbSize: 64, opacity: 0.9 })).toEqual({ orbSize: 64, opacity: 0.9 });
+    expect(liveConfirmedAfter({ dockEdge: 'bottom' }, { dockEdge: 'bottom' })).toEqual({});
+  });
+});
+
+describe('instantánea del guardado manual con cambio externo (S1c)', () => {
+  /** Réplica de `save()` de Settings sobre las funciones reales. */
+  const simulate = (o: { baseline: AppConfig; cfg: AppConfig; fresh: AppConfig; liveAtClick: Partial<AppConfig>; liveInQueue: Partial<AppConfig> }) => {
+    const live = o.liveAtClick;
+    const merged = applyExternalConfig(o.baseline, o.cfg, o.fresh, live);
+    const snapshot = merged ? merged.draft : withCanonicalLive(o.cfg, live);
+    const cfgDirty = isDirty(merged ? merged.baseline : o.baseline, snapshot);
+    let sent: AppConfig | null = null;
+    const queue = createWriteQueue();
+    const enqueue = (build: () => AppConfig) => queue.run(async () => (sent = build()));
+    const run = () => enqueueCanonicalConfig(enqueue, snapshot, merged ? () => liveConfirmedAfter(live, o.liveInQueue) : () => o.liveInQueue);
+    /** Paso posterior al guardado: el backend devuelve lo enviado y `latest` es el borrador actual. */
+    const afterSave = (latest: AppConfig) => {
+      if (!sent) throw new Error('afterSave antes de run()');
+      return reconcileAfterSave({ draftAtClick: o.cfg, snapshot, merged: merged !== null, saved: sent, latest });
+    };
+    return { merged, cfgDirty, run, afterSave, sent: () => sent };
+  };
+
+  it('un vivo confirmado en la cola antes del guardado no se pierde', async () => {
+    const base = config();
+    const sim = simulate({
+      baseline: base,
+      cfg: { ...base, refreshMinutes: 12 },
+      fresh: config({ dockEdge: 'right' }),
+      liveAtClick: {},
+      liveInQueue: { orbSize: 64 },
+    });
+    expect(sim.merged).not.toBeNull();
+    await sim.run();
+    expect(sim.sent()?.orbSize).toBe(64);
+    expect(sim.sent()?.refreshMinutes).toBe(12);
+  });
+
+  it('un cambio ajeno no ensucia el guardado si la persona no tocó nada', () => {
+    const base = config();
+    const sim = simulate({
+      baseline: base,
+      cfg: base,
+      fresh: config({ providerOrder: ['codex', 'claude'], dockMonitor: 'HDMI-A-1' }),
+      liveAtClick: {},
+      liveInQueue: {},
+    });
+    expect(sim.merged).not.toBeNull();
+    expect(sim.cfgDirty).toBe(false);
+  });
+
+  it('un vivo confirmado viejo no pisa el cambio externo del mismo campo', async () => {
+    const base = config({ dockEdge: 'bottom' });
+    const sim = simulate({
+      baseline: base,
+      cfg: base,
+      fresh: config({ dockEdge: 'right' }),
+      liveAtClick: { dockEdge: 'bottom' },
+      liveInQueue: { dockEdge: 'bottom' },
+    });
+    await sim.run();
+    expect(sim.sent()?.dockEdge).toBe('right');
+  });
+
+  describe('reconciliación posterior al guardado', () => {
+    const x = ['codex', 'claude'];
+
+    it('un cambio ajeno visto sólo en la lectura fresca no deja el borrador sucio', async () => {
+      const base = config();
+      const cfg = { ...base, refreshMinutes: 12 };
+      const sim = simulate({ baseline: base, cfg, fresh: config({ providerOrder: x }), liveAtClick: {}, liveInQueue: {} });
+      expect(sim.merged).not.toBeNull();
+      await sim.run();
+      const saved = sim.sent() as AppConfig;
+      expect(saved.providerOrder).toEqual(x);
+      // Ajustes no aplicó la fusión a su estado: el borrador sigue siendo el de antes del clic.
+      const draft = sim.afterSave(cfg);
+      expect(draft.providerOrder).toEqual(x);
+      expect(draft.refreshMinutes).toBe(12);
+      expect(isDirty(saved, draft)).toBe(false);
+    });
+
+    it('un segundo guardado no revierte el cambio ajeno', async () => {
+      const base = config();
+      const cfg = { ...base, refreshMinutes: 12 };
+      const first = simulate({ baseline: base, cfg, fresh: config({ providerOrder: x }), liveAtClick: {}, liveInQueue: {} });
+      await first.run();
+      const saved = first.sent() as AppConfig;
+      const draft = first.afterSave(cfg);
+      // El `config-changed` tardío y el segundo clic: el backend ya tiene lo guardado.
+      const second = simulate({ baseline: saved, cfg: draft, fresh: saved, liveAtClick: {}, liveInQueue: {} });
+      expect(second.merged).toBeNull();
+      await second.run();
+      expect(second.sent()?.providerOrder).toEqual(x);
+      expect(second.sent()?.refreshMinutes).toBe(12);
+    });
+
+    it('con fusión, lo que la persona editó mientras se guardaba se conserva', async () => {
+      const base = config();
+      const cfg = { ...base, refreshMinutes: 12 };
+      const sim = simulate({ baseline: base, cfg, fresh: config({ providerOrder: x }), liveAtClick: {}, liveInQueue: {} });
+      await sim.run();
+      const saved = sim.sent() as AppConfig;
+      const draft = sim.afterSave({ ...cfg, hiddenProviders: ['codex'] });
+      expect(draft.hiddenProviders).toEqual(['codex']);
+      expect(draft.providerOrder).toEqual(x);
+      expect(isDirty(saved, draft)).toBe(true);
+    });
+
+    it('sin fusión sigue igual: lo editado durante el guardado se conserva y el resto adopta lo canónico', async () => {
+      const base = config();
+      const cfg = { ...base, refreshMinutes: 12 };
+      const sim = simulate({ baseline: base, cfg, fresh: base, liveAtClick: {}, liveInQueue: {} });
+      expect(sim.merged).toBeNull();
+      await sim.run();
+      const saved = sim.sent() as AppConfig;
+      const untouched = sim.afterSave(cfg);
+      expect(untouched).toEqual(saved);
+      const edited = sim.afterSave({ ...cfg, hiddenProviders: ['codex'] });
+      expect(edited.hiddenProviders).toEqual(['codex']);
+      expect(edited.refreshMinutes).toBe(12);
+    });
   });
 });

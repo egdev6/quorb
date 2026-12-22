@@ -91,41 +91,15 @@ Y cambia el comando de login a `wsl claude` / `wsl codex login`.
 
 > Si Codex está configurado para guardar credenciales en el llavero del sistema (`cli_auth_credentials_store = "keyring"`), no habrá `auth.json`: vuelve al modo fichero para que el widget pueda leerlo.
 
-## Publicar una versión y actualizaciones automáticas
+## Publicar una versión
 
-### Preparación (una sola vez)
-
-Crea el repo en GitHub (`egdev6/quorb`) y, si tienes [GitHub CLI](https://cli.github.com/), inicia sesión con `gh auth login`. Después:
-
-```powershell
-npm install
-npm run setup:signing
-```
-
-El script:
-
-1. Genera la clave de firma en `%USERPROFILE%\.tauri\quorb.key` (te pide una contraseña; si ya existe, la reutiliza y nunca la sobrescribe). **Guarda una copia de la clave y su contraseña**: si la pierdes, las versiones instaladas no aceptarán actualizaciones firmadas con otra.
-2. Pega la clave pública en `src-tauri/tauri.conf.json`.
-3. Sube `TAURI_SIGNING_PRIVATE_KEY` y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` como secretos del repo con `gh`. Sin `gh`, te dice dónde pegarlos a mano.
-4. Mueve `docs/mover-a-.github` a `.github` (workflow de releases y plantillas de issues).
-
-### Compilar el instalador en local
-
-- `npm run app:build`: instalador `-setup.exe` y `.msi` **sin** los ficheros del updater. No necesita claves; sirve para probar.
-- `npm run app:release`: igual, pero firma la actualización (necesita las dos variables `TAURI_SIGNING_PRIVATE_KEY*`). Es lo que hace el workflow de GitHub.
-
-Los instaladores quedan en `src-tauri\target\release\bundle\nsis` y `\msi`.
-
-### Cada versión
-
-```powershell
-npm run bump 0.2.0          # package.json (lo lee Tauri) y Cargo.toml
-git commit -am "release v0.2.0"
-git tag v0.2.0
-git push --follow-tags
-```
-
-El workflow `docs/mover-a-.github/workflows/release.yml` pasa los tests, compila en Windows, firma, crea la release con el `-setup.exe`, el `.msi` y `latest.json`. Las apps instaladas leen `https://github.com/egdev6/quorb/releases/latest/download/latest.json` y se actualizan solas. Las notas de la release salen en Ajustes.
+Esta guía es histórica. Consulta [el procedimiento vigente](../CONTRIBUTING.md#publicar-mantenedores)
+para preparar la firma y ejecutar los dos workflows manuales. Ejecuta
+**Release** en `main` con `version` y `source_sha` y aprueba `macos-signing`.
+Cuando Apple acepte el DMG, ejecuta **macOS notarization resume** con el ID e
+intento del run de Release que generó el checkpoint, la misma versión y el
+mismo SHA, y `publish` marcado. El propietario revisa y publica el borrador
+solo después de que se adjunten el DMG y su suma.
 
 ## Estructura
 

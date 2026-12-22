@@ -12,7 +12,7 @@ Thanks for taking the time to improve Quorb. Issues and pull requests are welcom
 
 Quorb currently targets Windows as its main platform; Linux has published `.deb` and `.AppImage` installers since v0.9.1 (see the README Linux notes). For Windows you need Node 22+, Rust with the MSVC toolchain, Microsoft C++ Build Tools and WebView2. See the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
-**Linux contributors**: the native port was delivered through issues [#105](https://github.com/egdev6/quorb/issues/105)–#108 and its baseline, support matrix and known limits are documented in [docs/build-linux.md](./docs/build-linux.md). For Linux build and tests, use the included devcontainer (`make up` then `make test`) — it provisions Node 22, Rust stable and the Tauri Linux system dependencies without touching the host. Automatic Linux checks (`.github/workflows/linux-pr-ci.yml`) run `npm ci`, `npm test`, `npm run build` and `cargo test --locked` (in `src-tauri`) on `ubuntu-22.04` for pull requests and pushes to `main`, reporting `Tests and build (Linux)` without making it a required check. The separate manual workflow (`.github/workflows/linux-ci.yml`) runs tests by default via `workflow_dispatch`; selecting `with_bundle: bundle` also builds the decided local formats (`.deb` and `.AppImage`) and verifies them. It does not trigger on tags, pull requests or pushes; CI artifacts stay private to the run; public Linux installers are attached to each release by `.github/workflows/linux-release.yml` (see [docs/release-linux.md](./docs/release-linux.md)). Passing tests and compilation does not validate the real desktop or Wayland experience. Do not claim support for a distro or compositor that is not marked as measured in [the matrix](./docs/build-linux.md#6-matriz-de-8-entornos-l0b--qué-funciona-y-qué-degrada).
+**Linux contributors**: the native port was delivered through issues [#105](https://github.com/egdev6/quorb/issues/105)–#108 and its baseline, support matrix and known limits are documented in [docs/build-linux.md](./docs/build-linux.md). For Linux build and tests, use the included devcontainer (`make up` then `make test`) — it provisions Node 22, Rust stable and the Tauri Linux system dependencies without touching the host. Automatic Linux checks (`.github/workflows/linux-pr-ci.yml`) run `npm ci`, `npm test`, `npm run build` and `cargo test --locked` (in `src-tauri`) on `ubuntu-22.04` for pull requests and pushes to `main`, reporting `Tests and build (Linux)` without making it a required check. The separate manual workflow (`.github/workflows/linux-ci.yml`) runs tests by default via `workflow_dispatch`; selecting `with_bundle: bundle` also builds the decided local formats (`.deb` and `.AppImage`) and verifies them. It does not trigger on tags, pull requests or pushes; CI artifacts stay private to the run; the **Release** workflow builds and attaches the public Linux installers to the shared draft (see [docs/release-linux.md](./docs/release-linux.md)). Passing tests and compilation does not validate the real desktop or Wayland experience. Do not claim support for a distro or compositor that is not marked as measured in [the matrix](./docs/build-linux.md#6-matriz-de-8-entornos-l0b--qué-funciona-y-qué-degrada).
 
 ```powershell
 git clone https://github.com/egdev6/quorb
@@ -188,8 +188,9 @@ npm run bump 0.2.0
 ```
 
 That updates `package.json`, `package-lock.json`, `src-tauri/Cargo.toml` and the
-`quorb` entry in `src-tauri/Cargo.lock`. It does not create tags: review the diff,
-open the preparation PR and release through the manual workflow.
+`quorb` entry in `src-tauri/Cargo.lock`. Include non-empty release notes in
+`docs/releases/v<version>.md` and merge the preparation PR before dispatching.
+Do not create a release tag in advance.
 
 Builds:
 
@@ -204,7 +205,35 @@ npm run setup:signing
 
 That script generates the signing key in `%USERPROFILE%\.tauri\quorb.key` (it never overwrites an existing key), writes the public key to `src-tauri/tauri.conf.json` and, if GitHub CLI is authenticated, uploads `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as repository secrets. Keep a backup of the private key and its password: if they are lost, installed versions will not accept updates signed with a different key.
 
-**Production release workflow status.** The production workflow is `.github/workflows/release.yml`. It never triggers on tags or pushes: a maintainer starts it manually from the Actions tab on `main`, passing the stable `version` and the full 40-character `source_sha` of an already-merged commit. It validates the inputs, manifest versions, notes file, tag collision and updater public key, then runs the tests, builds on Windows and creates a **draft** release that you publish yourself. Signing secrets are only exposed in the signing/bundle step. The updater key and the repository secrets are provisioned; v0.9.0 and v0.9.1 were published through this workflow.
+1. On `main`, run **Actions → [Release](./.github/workflows/release.yml)** with a
+   stable `version` (no `v` prefix) and `source_sha` (the full 40-character
+   lowercase SHA of the merged release commit). After preflight, Windows,
+   macOS and Linux build in parallel. Approve the `macos-signing` environment:
+   macOS signs and submits the DMG to Apple once without waiting.
+   When Windows succeeds, Release prepares one **draft** with EXE, MSI, their
+   `.sig` files and `latest.json`, plus the verified Linux `.deb` and `.AppImage`
+   with their `.sha256` files if Linux succeeds. The macOS checkpoint stays in
+   the run artifacts, not in the draft.
+2. After Apple reports `Accepted`, run **Actions → [macOS notarization resume](./.github/workflows/macos-release-resume.yml)**
+   on `main`. Enter `source_run_id` and `source_run_attempt` from the Release
+   attempt that produced the checkpoint (attempt `1`, even after reruns), the
+   same `version` and `source_sha`, and check `publish`. Approve `macos-signing`
+   when prompted for verification and attachment. Resume staples the retained
+   DMG and attaches it and its `.sha256` to the same draft. `publish` authorizes
+   attachment only, not public release.
+3. The owner reviews the draft and all expected installers, signatures and
+   checksums, then publishes it. **Do not publish before resume attaches the
+   DMG and its checksum: resume rejects an already-published release.** Neither
+   workflow publishes the release or pushes a tag.
+
+**If a platform fails:** the Release run summary shows the macOS and Linux job
+results. A failure in either does not block the Windows draft. If Linux failed,
+keep the draft and [rerun the failed jobs](./docs/release-linux.md#recover-a-linux-failure)
+for the same source. If macOS failed after retaining a checkpoint,
+[recover the original submission](./docs/build-macos.md#cancelación-ambigüedad-y-expiración)
+and resume from that attempt. A rerun cannot resubmit to Apple. If there is no
+usable checkpoint or Apple rejects the DMG, keep the draft unpublished and
+resolve the cause with the owner before starting a new release candidate.
 
 ---
 
@@ -216,7 +245,7 @@ Gracias por dedicar tiempo a mejorar Quorb. Se aceptan issues y pull requests, e
 
 Quorb está dirigido actualmente a Windows como plataforma principal; Linux tiene instaladores `.deb` y `.AppImage` publicados desde v0.9.1 (ver las notas de Linux del README). Para Windows se necesitan Node 22+, Rust con el toolchain MSVC, Microsoft C++ Build Tools y WebView2. Consultad los [requisitos de Tauri](https://v2.tauri.app/start/prerequisites/).
 
-**Contribuidores de Linux**: el port nativo se entregó con las issues [#105](https://github.com/egdev6/quorb/issues/105)–#108 y su baseline, matriz de soporte y límites conocidos están documentados en [docs/build-linux.md](./docs/build-linux.md). Para compilar y testear en Linux, usad el devcontainer incluido (`make up` y luego `make test`) — aprovisiona Node 22, Rust estable y las dependencias de sistema de Tauri sin tocar el host. Las comprobaciones automáticas de Linux (`.github/workflows/linux-pr-ci.yml`) ejecutan `npm ci`, `npm test`, `npm run build` y `cargo test --locked` (en `src-tauri`) sobre `ubuntu-22.04` para pull requests y pushes a `main`, con el check `Tests and build (Linux)` sin convertirlo en obligatorio. El workflow manual separado (`.github/workflows/linux-ci.yml`) ejecuta tests por defecto mediante `workflow_dispatch`; seleccionar `with_bundle: bundle` también compila los formatos locales decididos (`.deb` y `.AppImage`) y los verifica. No se dispara con tags, pull requests ni pushes; los artefactos del CI quedan privados al run; los instaladores públicos de Linux se adjuntan a cada release con `.github/workflows/linux-release.yml` (ver [docs/release-linux.md](./docs/release-linux.md)). Pasar los tests y compilar no valida la experiencia real de escritorio ni de Wayland. No afirmar soporte de ninguna distro o compositor que no esté marcado como medido en [la matriz](./docs/build-linux.md#6-matriz-de-8-entornos-l0b--qué-funciona-y-qué-degrada).
+**Contribuidores de Linux**: el port nativo se entregó con las issues [#105](https://github.com/egdev6/quorb/issues/105)–#108 y su baseline, matriz de soporte y límites conocidos están documentados en [docs/build-linux.md](./docs/build-linux.md). Para compilar y testear en Linux, usad el devcontainer incluido (`make up` y luego `make test`) — aprovisiona Node 22, Rust estable y las dependencias de sistema de Tauri sin tocar el host. Las comprobaciones automáticas de Linux (`.github/workflows/linux-pr-ci.yml`) ejecutan `npm ci`, `npm test`, `npm run build` y `cargo test --locked` (en `src-tauri`) sobre `ubuntu-22.04` para pull requests y pushes a `main`, con el check `Tests and build (Linux)` sin convertirlo en obligatorio. El workflow manual separado (`.github/workflows/linux-ci.yml`) ejecuta tests por defecto mediante `workflow_dispatch`; seleccionar `with_bundle: bundle` también compila los formatos locales decididos (`.deb` y `.AppImage`) y los verifica. No se dispara con tags, pull requests ni pushes; los artefactos del CI quedan privados al run; **Release** compila y adjunta los instaladores públicos de Linux al borrador común (ver [docs/release-linux.md](./docs/release-linux.md)). Pasar los tests y compilar no valida la experiencia real de escritorio ni de Wayland. No afirmar soporte de ninguna distro o compositor que no esté marcado como medido en [la matriz](./docs/build-linux.md#6-matriz-de-8-entornos-l0b--qué-funciona-y-qué-degrada).
 
 ```powershell
 git clone https://github.com/egdev6/quorb
@@ -392,8 +421,9 @@ npm run bump 0.2.0
 ```
 
 Actualiza `package.json`, `package-lock.json`, `src-tauri/Cargo.toml` y la entrada
-`quorb` de `src-tauri/Cargo.lock`. No crea tags: revisa el diff, abre la PR de
-preparación y publica con el workflow manual.
+`quorb` de `src-tauri/Cargo.lock`. Incluye notas no vacías en
+`docs/releases/v<version>.md` y fusiona la PR de preparación antes de ejecutar
+el workflow. No crees el tag de la release de antemano.
 
 Compilaciones:
 
@@ -408,7 +438,36 @@ npm run setup:signing
 
 Ese script genera la clave de firma en `%USERPROFILE%\.tauri\quorb.key` (nunca sobrescribe una clave existente), escribe la clave pública en `src-tauri/tauri.conf.json` y, si GitHub CLI tiene sesión iniciada, sube `TAURI_SIGNING_PRIVATE_KEY` y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` como secretos del repositorio. Guardad una copia de la clave privada y su contraseña: si se pierden, las versiones instaladas no aceptarán actualizaciones firmadas con otra clave.
 
-**Estado del workflow de producción.** El workflow de producción es `.github/workflows/release.yml`. No se dispara con tags ni pushes: un mantenedor lo inicia a mano desde la pestaña Actions sobre `main`, indicando la `version` estable y el `source_sha` completo de 40 caracteres de un commit ya fusionado. Valida los inputs, las versiones de los manifiestos, las notas, la colisión de tag y la clave pública del updater; después pasa los tests, compila en Windows y crea un **borrador** de release que publicas tú. Los secretos de firma solo se exponen en el paso de firma/empaquetado. La clave del updater y los secretos del repositorio ya están aprovisionados; v0.9.0 y v0.9.1 se publicaron con este workflow.
+1. En `main`, ejecuta **Actions → [Release](./.github/workflows/release.yml)**
+   con la `version` estable (sin prefijo `v`) y el `source_sha` (SHA completo de
+   40 caracteres hexadecimales en minúscula del commit ya fusionado). Tras el
+   preflight, Windows, macOS y Linux compilan en paralelo. Aprueba el entorno
+   `macos-signing`: macOS firma y envía el DMG a Apple una sola vez, sin esperar.
+   Si Windows termina bien, Release prepara un único **borrador** con el EXE,
+   el MSI, sus `.sig` y `latest.json`, más el `.deb` y el `.AppImage` verificados
+   con sus `.sha256` si Linux termina bien. El checkpoint de macOS se queda en
+   los artefactos del run, no en el borrador.
+2. Cuando Apple indique `Accepted`, ejecuta **Actions → [macOS notarization resume](./.github/workflows/macos-release-resume.yml)**
+   en `main`. Indica `source_run_id` y `source_run_attempt` del intento de
+   Release que produjo el checkpoint (intento `1`, incluso tras reejecuciones),
+   la misma `version` y el mismo `source_sha`, y marca `publish`. Aprueba
+   `macos-signing` cuando se solicite para verificar y adjuntar los archivos.
+   Resume grapa el ticket al DMG retenido y adjunta el DMG y su `.sha256` al
+   mismo borrador. `publish` solo autoriza adjuntar archivos, no hacer pública
+   la release.
+3. El propietario revisa el borrador y todos los instaladores, firmas y sumas
+   esperados antes de publicarlo. **No publiques antes de que resume adjunte el
+   DMG y su suma: resume rechaza una release ya publicada.** Ninguno de los dos
+   workflows publica la release ni sube un tag.
+
+**Si falla una plataforma:** el resumen de Release muestra el resultado de
+macOS y Linux. Si falla alguno, se conserva el borrador de Windows. Si falla
+Linux, mantén el borrador y [reejecuta los jobs fallidos](./docs/release-linux.md#recover-a-linux-failure)
+con la misma fuente. Si macOS falla después de guardar un checkpoint,
+[recupera el envío original](./docs/build-macos.md#cancelación-ambigüedad-y-expiración)
+y reanuda desde ese intento. Una reejecución no vuelve a enviar el DMG a Apple.
+Si no hay un checkpoint válido o Apple rechaza el DMG, deja el borrador sin
+publicar y resuelve la causa con el propietario antes de preparar otro candidato.
 
 <!-- egdev:contact:start -->
 ## Contact

@@ -412,13 +412,17 @@ sesión Wayland, Quorb por XWayland (`GDK_BACKEND=x11`), tres escritorios.
 
 ## 8. Plan de pruebas y regresión Windows (L0d)
 
-- **Linux (gate de release)**: `npm test`, `cargo test --locked`, `npm run
-  app:build`, `verify-deb.sh`/`verify-appimage.sh`, y el paso **`Launch
-  AppImage directly`** (FUSE real) están verdes en `linux-ci.yml` (manual,
-  `with_bundle: bundle`).
+- **Linux (gate de release)**: **[Release](../.github/workflows/release.yml)**
+  compila `.deb` y `.AppImage` desde el `source_sha` validado de `main`.
+  Comprueba el arranque por FUSE (**`Launch AppImage directly`**), verifica
+  los bundles en un contenedor Ubuntu 22.04 limpio y adjunta los paquetes y
+  sus `.sha256` al mismo borrador que Windows. Si falla Linux, revisa el
+  [procedimiento de recuperación](./release-linux.md#recover-a-linux-failure);
+  el borrador de Windows no queda bloqueado. El propietario solo publica tras
+  [reanudar la notarización y adjuntar el DMG y su suma](../CONTRIBUTING.md#publicar-mantenedores).
 - **Linux (gate de PR)**: **resuelto en #150** — `linux-pr-ci.yml` corre
-  tests y build en cada PR (sin gate de bundles, que queda en el workflow
-  manual de #127/#108).
+  tests y build en cada PR. `linux-ci.yml` sigue siendo el workflow manual
+  de tests y bundles por ref de #127/#108; no adjunta paquetes a la release.
 - **Windows (regresión)**: `ci.yml` (windows-latest) sigue verde por PR; el
   bundle Windows (`nsis`/`msi`) queda inalterado — los cambios Linux no tocan
   los targets Windows de `tauri.conf.json`.

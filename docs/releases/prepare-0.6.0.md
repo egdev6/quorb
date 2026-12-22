@@ -1,5 +1,11 @@
 # Preparación de Quorb 0.6.0
 
+> **Registro histórico de preparación.** Los pasos de abajo describen el
+> workflow de entonces. Para una versión nueva, sigue [el procedimiento vigente](../../CONTRIBUTING.md#publicar-mantenedores):
+> ejecuta **Release** en `main`, luego **macOS notarization resume** con
+> `publish` cuando Apple acepte el DMG, y el propietario revisa y publica el
+> borrador solo después de que se adjunten el DMG y su suma.
+
 **Estado: preparación local; todavía no lista para ejecutar Release.**
 
 ## Fuente y alcance

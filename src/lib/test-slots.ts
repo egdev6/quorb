@@ -84,6 +84,9 @@ export const WIDGET_REFS = [
   { name: 'refreshEnv', initial: '' },
   { name: 'closeTimer', initial: undefined },
   { name: 'openTimer', initial: undefined },
+  // #278: la regla única de presencia y la pregunta nativa antes de cerrar.
+  { name: 'applyPresenceRef', initial: SKIP }, // () => {}
+  { name: 'nativeAskRef', initial: null },
   { name: 'presenceRef', initial: SKIP }, // createDetailPresence(...)
   { name: 'shown', initial: false },
   { name: 'hiddenByUser', initial: false },

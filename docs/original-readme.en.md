@@ -74,14 +74,12 @@ Tests: `npm test` and `cd src-tauri && cargo test`.
 
 ## Releasing (maintainers)
 
-```powershell
-npm run bump 0.2.0
-git commit -am "release v0.2.0"
-git tag v0.2.0
-git push --follow-tags
-```
-
-The [release workflow](mover-a-.github/workflows/release.yml) builds the installers, signs the update and publishes `latest.json`. One-time setup: `npm run setup:signing` (generates the signing key, writes the public key to `tauri.conf.json` and uploads the GitHub secrets with `gh`). `npm run app:build` builds an unsigned local installer without any keys.
+This guide is historical. See the [current maintainer procedure](../CONTRIBUTING.md#releasing-maintainers)
+for signing setup and the two manual dispatches. Run **Release** on `main`
+with `version` and `source_sha` and approve `macos-signing`. After Apple accepts,
+run **macOS notarization resume** with the producing Release run ID and attempt,
+the same version and SHA, and `publish` checked. The owner reviews and publishes
+the draft only after the DMG and its checksum are attached.
 
 ## Privacy & how it works
 

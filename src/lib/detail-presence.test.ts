@@ -1,183 +1,156 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDetailPresence, pointInBounds, presenceFromPoint, shouldSampleNativePresence } from './detail-presence';
+import type { PointerTarget } from './hover-presence';
 
 /**
- * Deterministic tracker whose close bookkeeping records the ORDER of
- * schedule/cancel calls. The guarantee under test is about the final state:
- * after any transition sequence, a pending close exists iff the cursor is
- * outside both surfaces while the popup is open.
+ * Deterministic tracker whose rule records what it was told.
+ *
+ * The tracker observes the native cursor and reports the target; the rule
+ * (one place, in the widget) decides what the close timer does (#278). The
+ * guarantee under test is therefore the report: what the tracker saw, in
+ * order, and what it did not report.
  */
 function setup(isOpen: () => boolean = () => true) {
   vi.useFakeTimers();
-  const calls: ('schedule' | 'cancel')[] = [];
-  const scheduleClose = vi.fn(() => calls.push('schedule'));
-  const cancelClose = vi.fn(() => calls.push('cancel'));
-  const tracker = createDetailPresence({ isOpen, scheduleClose, cancelClose });
-  const lastAction = () => calls[calls.length - 1] ?? 'none';
-  return { tracker, scheduleClose, cancelClose, lastAction };
+  const reported: PointerTarget[] = [];
+  const applyPresence = vi.fn((target: PointerTarget) => {
+    reported.push(target);
+  });
+  const tracker = createDetailPresence({ isOpen, applyPresence });
+  const lastTarget = () => reported[reported.length - 1] ?? 'none';
+  return { tracker, applyPresence, reported, lastTarget };
 }
 afterEach(() => vi.useRealTimers());
 
 describe('createDetailPresence', () => {
   it.each(['widget', 'detail'] as const)('ignores shortcut-only entry into %s before any shortcut', (surface) => {
-    const { tracker, scheduleClose, cancelClose } = setup();
+    const { tracker, applyPresence, reported } = setup();
     tracker.entryDuringShortcutGrace(surface);
     expect(tracker.isAnyInside()).toBe(false);
-    expect(scheduleClose).not.toHaveBeenCalled();
-    expect(cancelClose).not.toHaveBeenCalled();
+    expect(applyPresence).not.toHaveBeenCalled();
     // The ignored entry must not reconcile native presence either.
     tracker.sample(false, false);
-    expect(scheduleClose).toHaveBeenCalledTimes(1);
-    expect(cancelClose).not.toHaveBeenCalled();
+    expect(reported).toEqual(['outside']);
   });
 
   it.each(['widget', 'detail'] as const)('consumes shortcut grace on the first entry into %s', (surface) => {
-    const { tracker, scheduleClose, cancelClose } = setup();
+    const { tracker, applyPresence, reported } = setup();
     tracker.beginShortcut();
     tracker.sample(false, false);
-    expect(scheduleClose).not.toHaveBeenCalled();
-    expect(cancelClose).not.toHaveBeenCalled();
+    // The shortcut's lifetime: absence cannot close it before the first entry.
+    expect(applyPresence).not.toHaveBeenCalled();
     tracker.entryDuringShortcutGrace(surface);
     expect(tracker.isAnyInside()).toBe(true);
-    expect(scheduleClose).not.toHaveBeenCalled();
-    expect(cancelClose).toHaveBeenCalledTimes(1);
+    expect(reported).toEqual([surface]);
     tracker.sample(false, false);
     expect(tracker.isAnyInside()).toBe(false);
-    expect(scheduleClose).toHaveBeenCalledTimes(1);
-    expect(cancelClose).toHaveBeenCalledTimes(1);
+    expect(reported).toEqual([surface, 'outside']);
   });
 
   it.each(['widget', 'detail'] as const)('ignores shortcut-only entry into %s after grace was consumed', (surface) => {
-    const { tracker, scheduleClose, cancelClose } = setup();
+    const { tracker, applyPresence, reported } = setup();
     tracker.beginShortcut();
     tracker.sample(true, false);
     // No later DOM entry may change even an already-inside native sample.
+    expect(reported).toEqual(['widget']);
     tracker.entryDuringShortcutGrace(surface);
     expect(tracker.isAnyInside()).toBe(true);
-    expect(scheduleClose).not.toHaveBeenCalled();
-    expect(cancelClose).toHaveBeenCalledTimes(1);
+    expect(applyPresence).toHaveBeenCalledTimes(1);
     tracker.sample(false, false);
-    tracker.entryDuringShortcutGrace(surface);
     expect(tracker.isAnyInside()).toBe(false);
-    expect(scheduleClose).toHaveBeenCalledTimes(1);
-    expect(cancelClose).toHaveBeenCalledTimes(1);
+    expect(reported).toEqual(['widget', 'outside']);
   });
 
-  it('cierra aunque la primera observación ya esté fuera de ambas ventanas y no haya mouseleave', () => {
-    const { tracker, scheduleClose } = setup();
+  it('reporta la ausencia aunque la primera observación ya esté fuera de ambas ventanas', () => {
+    const { tracker, reported } = setup();
     tracker.sample(false, false);
-    expect(scheduleClose).toHaveBeenCalledTimes(1);
     tracker.sample(false, false);
-    expect(scheduleClose).toHaveBeenCalledTimes(1);
+    // Both observations are reported: re-arming a running close is the rule's
+    // business, not the tracker's (#278).
+    expect(reported).toEqual(['outside', 'outside']);
   });
 
-  it('tras cerrar y reabrir vuelve a cerrar con la primera observación exterior', () => {
-    const { tracker, scheduleClose } = setup();
+  it('tras cerrar y reabrir vuelve a informar la primera observación exterior', () => {
+    const { tracker, reported } = setup();
     tracker.cursor('widget', true);
     tracker.reset();
     tracker.cursor('widget', false);
     tracker.cursor('detail', false);
-    expect(scheduleClose).toHaveBeenCalledTimes(1);
-  });
-  it('muestrea el tránsito widget↔panel sin programar cierres intermedios', () => {
-    const { tracker, scheduleClose, cancelClose } = setup();
-    tracker.sample(true, false);
-    tracker.sample(false, true);
-    tracker.sample(true, false);
-    expect(scheduleClose).not.toHaveBeenCalled();
-    expect(cancelClose).toHaveBeenCalledTimes(1);
-    tracker.sample(false, false);
-    expect(scheduleClose).toHaveBeenCalledTimes(1);
-    tracker.sample(false, true);
-    expect(cancelClose).toHaveBeenCalledTimes(2);
+    // The tracker forgets with the reset and informs again: the rule is the
+    // one that does not re-arm a running close.
+    expect(reported).toEqual(['widget', 'outside', 'outside']);
   });
 
-  it('sin eventos DOM el temporizador cierra y la reentrada lo cancela', () => {
-    vi.useFakeTimers();
-    const close = vi.fn();
-    let timer: ReturnType<typeof setTimeout>;
-    const tracker = createDetailPresence({
-      isOpen: () => true,
-      scheduleClose: () => {
-        clearTimeout(timer);
-        timer = setTimeout(close, 280);
-      },
-      cancelClose: () => clearTimeout(timer),
-    });
-    tracker.sample(false, false);
-    vi.advanceTimersByTime(200);
-    tracker.sample(false, false); // no pospone el cierre
-    vi.advanceTimersByTime(80);
-    expect(close).toHaveBeenCalledTimes(1);
+  it('informa el tránsito widget↔panel con la superficie de cada observación', () => {
+    const { tracker, reported } = setup();
     tracker.sample(true, false);
+    tracker.sample(false, true);
+    tracker.sample(true, false);
+    expect(reported).toEqual(['widget', 'detail', 'widget']);
     tracker.sample(false, false);
-    vi.advanceTimersByTime(200);
-    tracker.sample(false, true); // reentrada en el panel
-    vi.advanceTimersByTime(400);
-    expect(close).toHaveBeenCalledTimes(1);
+    expect(reported).toEqual(['widget', 'detail', 'widget', 'outside']);
+  });
+
+  it('informa cada observación, también la repetida: una evidencia posterior cancela el cierre (#278)', () => {
+    const { tracker, reported } = setup();
+    tracker.sample(true, false);
+    // The same observation again: the pointer is still over the surface, so
+    // the rule has to hear it and cancel the close that is pending.
+    tracker.sample(true, false);
+    expect(reported).toEqual(['widget', 'widget']);
+  });
+
+  it('el clic del atajo consume la gracia con la primera entrada y la ausencia ya no la roba', () => {
+    const { tracker, reported } = setup();
+    tracker.beginShortcut();
+    tracker.sample(false, false);
+    expect(reported).toEqual([]);
+    tracker.entryDuringShortcutGrace('detail');
+    expect(reported).toEqual(['detail']);
+    tracker.sample(false, false);
+    expect(reported).toEqual(['detail', 'outside']);
   });
 
   it('escenario #154: popup abierto, el DOM no emite mouseleave y el cursor nativo sale de ambas superficies → queda pendiente de cerrar', () => {
-    const { tracker, lastAction } = setup();
+    const { tracker, lastTarget } = setup();
     tracker.cursor('widget', true);
     tracker.cursor('widget', false); // sale del widget (tránsito)
     tracker.cursor('detail', true); // entra al panel
     tracker.cursor('detail', false); // sale del panel: fuera de ambas
-    expect(lastAction()).toBe('schedule');
+    expect(lastTarget()).toBe('outside');
   });
 
   it('no deja cierre pendiente si el cursor sigue dentro del widget', () => {
-    const { tracker, lastAction } = setup();
+    const { tracker, lastTarget } = setup();
     tracker.cursor('widget', true);
     tracker.cursor('detail', false);
-    expect(lastAction()).not.toBe('schedule');
+    expect(lastTarget()).not.toBe('outside');
   });
 
   it('no deja cierre pendiente si el cursor sigue dentro del panel', () => {
-    const { tracker, lastAction } = setup();
+    const { tracker, lastTarget } = setup();
     tracker.cursor('widget', true);
     tracker.cursor('widget', false);
     tracker.cursor('detail', true);
-    expect(lastAction()).not.toBe('schedule');
+    expect(lastTarget()).toBe('detail');
   });
 
-  it('con el popup cerrado no programa cierre ni toca timers', () => {
-    const { tracker, scheduleClose, cancelClose, lastAction } = setup(() => false);
+  it('con el popup cerrado no informa nada', () => {
+    const { tracker, applyPresence, lastTarget } = setup(() => false);
     tracker.cursor('widget', true);
     tracker.cursor('widget', false);
     tracker.cursor('detail', true);
     tracker.cursor('detail', false);
-    expect(scheduleClose).not.toHaveBeenCalled();
-    expect(cancelClose).not.toHaveBeenCalled();
-    expect(lastAction()).toBe('none');
+    expect(applyPresence).not.toHaveBeenCalled();
+    expect(lastTarget()).toBe('none');
   });
 
-  it('la re-entrada dentro del retardo cancela el cierre programado (tránsito widget→panel y de vuelta)', () => {
-    const { tracker, lastAction } = setup();
+  it('la re-entrada dentro del retardo informa la superficie y no la ausencia', () => {
+    const { tracker, reported } = setup();
     tracker.cursor('widget', true);
     tracker.cursor('widget', false);
     tracker.cursor('detail', true);
-    expect(lastAction()).toBe('cancel');
-    tracker.cursor('detail', false);
-    tracker.cursor('widget', true);
-    expect(lastAction()).toBe('cancel');
-  });
-
-  it('eventos repetidos idénticos son idempotentes (flujo real widget→panel→fuera)', () => {
-    const { tracker, scheduleClose, cancelClose, lastAction } = setup();
-    tracker.cursor('widget', true);
-    tracker.cursor('widget', true); // duplicado: no-op
-    tracker.cursor('widget', false); // tránsito al panel
-    tracker.cursor('widget', false); // duplicado: no-op
-    tracker.cursor('detail', true);
-    tracker.cursor('detail', false); // fuera de ambas: cierre pendiente
-    tracker.cursor('detail', false); // duplicado: no-op
-    expect(scheduleClose).toHaveBeenCalledTimes(2);
-    expect(cancelClose).toHaveBeenCalledTimes(2);
-    expect(lastAction()).toBe('schedule');
-    // Y una re-entrada posterior cancela: sin cierre pendiente.
-    tracker.cursor('widget', true);
-    expect(lastAction()).toBe('cancel');
+    expect(reported).toEqual(['widget', 'outside', 'detail']);
   });
 
   it('isAnyInside refleja la unión de ambas superficies', () => {
@@ -198,11 +171,11 @@ describe('createDetailPresence', () => {
     tracker.reset();
     expect(tracker.isAnyInside()).toBe(false);
     // Tras reset, la re-notificación del mismo valor vuelve a procesarse.
-    const { tracker: t2, cancelClose } = setup();
+    const { tracker: t2, reported } = setup();
     t2.cursor('widget', true);
     t2.reset();
     t2.cursor('widget', true);
-    expect(cancelClose).toHaveBeenCalledTimes(2);
+    expect(reported).toEqual(['widget', 'widget']);
   });
 });
 
