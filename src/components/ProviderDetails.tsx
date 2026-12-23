@@ -81,7 +81,8 @@ function Sparkline({
 /** Barras de tokens por día (datos del propio proveedor, p. ej. NaN). */
 function DailyBars({ days, locale }: { days: { date: string; value: number }[]; locale: Locale }) {
   const last = days.slice(-30);
-  const max = Math.max(...last.map((d) => d.value), 1);
+  const max = Math.max(...last.map((d) => d.value));
+  const scaleMax = Math.max(max, 1);
   const H = 40;
   const bw = 100 / last.length;
   const fmtDay = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' });
@@ -89,7 +90,7 @@ function DailyBars({ days, locale }: { days: { date: string; value: number }[]; 
     <div className="daily">
       <svg className="hist__svg" viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" role="img" aria-label={t(locale, 'details.dailyAria')}>
         {last.map((d, i) => {
-          const h = Math.max(0.6, (d.value / max) * (H - 2));
+          const h = Math.max(0.6, (d.value / scaleMax) * (H - 2));
           return (
             <rect key={d.date} x={i * bw + bw * 0.15} y={H - h} width={bw * 0.7} height={h} rx="0.6" fill="var(--ring-1)">
               <title>{t(locale, 'details.dailyBarTitle', { day: fmtDay(d.date), value: formatCompact(d.value) })}</title>
