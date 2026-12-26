@@ -75,6 +75,8 @@ export const es = {
       alwaysOnTop: 'Siempre encima',
       alwaysOnTopHint: 'Por encima del resto de ventanas.',
       liveError: 'Personalización no aplicada',
+      settingsZoom: 'Zoom de Ajustes',
+      settingsZoomHint: 'Solo cambia esta ventana y se combina con el tamaño de texto del sistema.',
     },
     alerts: {
       email: {

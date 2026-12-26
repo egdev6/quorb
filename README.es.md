@@ -86,6 +86,8 @@ npm run app:dev
 
 Abrid Ajustes y activad los proveedores que utilizáis. Claude, Codex, Gemini y Cursor leen las sesiones de sus herramientas oficiales; los demás requieren las credenciales indicadas más abajo.
 
+Para ampliar Ajustes, id a **Ajustes → Apariencia → Zoom de Ajustes**. Podéis elegir del 100 % (por defecto) al 150 % en pasos de 10 %. El valor se aplica al instante y se conserva al reiniciar. Se combina con el tamaño de texto del sistema sin cambiar el tamaño ni la posición de la tira o del panel de detalle.
+
 Para compilar un instalador local, ejecutad `npm run app:build`. Los archivos se guardan bajo `src-tauri/target/release/bundle`.
 
 ## Scripts

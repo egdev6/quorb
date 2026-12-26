@@ -86,6 +86,8 @@ npm run app:dev
 
 Open Settings and enable the providers you use. Claude, Codex, Gemini and Cursor read existing sessions from their official tools; other providers require the credentials listed below.
 
+To enlarge Settings, go to **Settings → Appearance → Settings zoom**. Choose 100% (the default) to 150% in 10% steps. The value applies immediately and is kept after restart. It combines with the system text size without resizing or moving the strip or detail panel.
+
 To build a local installer, run `npm run app:build`. Outputs are written under `src-tauri/target/release/bundle`.
 
 ## Scripts

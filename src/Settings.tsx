@@ -55,6 +55,7 @@ import {
 import { ShortcutsSection } from './settings/shortcuts';
 import { InDrawer } from './settings/ui';
 import { ProjectSection, UpdatesSection } from './settings/updates';
+import { SettingsZoom } from './settings/zoom';
 
 export function Settings() {
   const appName = useAppName();
@@ -662,19 +663,23 @@ export function Settings() {
           )}
 
           {section === 'look' && (
-            <div className="q-grid-2 q-grid-2--lead">
-              <LookSection
-                locale={locale}
-                cfg={cfg}
-                liveError={liveState.error}
-                onOrbSize={changeOrbSize}
-                onAccent={changeAccent}
-                onLiveChange={liveChange}
-                onRetry={() => void liveRef.current?.retry()}
-              />
+            <>
+              <div className="q-grid-2 q-grid-2--lead">
+                <LookSection
+                  locale={locale}
+                  cfg={cfg}
+                  liveError={liveState.error}
+                  onOrbSize={changeOrbSize}
+                  onAccent={changeAccent}
+                  onLiveChange={liveChange}
+                  onRetry={() => void liveRef.current?.retry()}
+                />
 
-              <LanguageSection locale={locale} error={localeError} onChange={changeLocale} />
-            </div>
+                <LanguageSection locale={locale} error={localeError} onChange={changeLocale} />
+              </div>
+
+              <SettingsZoom locale={locale} zoom={cfg.settingsZoom} onChange={(settingsZoom) => liveChange({ settingsZoom })} />
+            </>
           )}
 
           {section === 'alerts' && (
