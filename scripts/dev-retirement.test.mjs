@@ -134,8 +134,8 @@ test('stable Tauri config and its updater feed are untouched', () => {
 
 test('npm scripts keep app:dev and stop referencing the removed Dev helpers', () => {
   const pkg = readJson('package.json');
-  assert.equal(pkg.scripts['app:dev'], 'tauri dev');
-  assert.equal(pkg.scripts['app:build'], 'tauri build');
+  assert.equal(pkg.scripts['app:dev'], 'node scripts/preflight.mjs && tauri dev');
+  assert.equal(pkg.scripts['app:build'], 'node scripts/preflight.mjs && tauri build');
   assert.equal(pkg.scripts['app:release'], 'tauri build --config src-tauri/tauri.release.conf.json');
   assert.equal(pkg.scripts.dev, 'vite');
   assert.equal(pkg.scripts.build, 'tsc --noEmit && vite build');
