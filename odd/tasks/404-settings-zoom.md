@@ -68,10 +68,10 @@ Fuente: [egdev6/quorb#404](https://github.com/egdev6/quorb/issues/404)
 
 | ID | Specs | Trabajo | Commit |
 | --- | --- | --- | --- |
-| T1 | S1–S5, S7, S9, S10, S12, S14 | Cubrir con pruebas y añadir la configuración, su validación y la aplicación del zoom nativo al abrir Ajustes y en vivo. | Pendiente |
-| T2 | S2–S6, S8, S9, S14 | Probar e incorporar el selector del sistema de diseño; actualizar los textos de ayuda, la documentación y los catálogos ES/EN. | Pendiente |
-| T3 | S7–S13 | Verificar capturas por defecto, desplazamiento con escalas altas y alcance del cambio en WebView2 y WebKitGTK. | Pendiente |
-| T4 | S6 | Regenerar y comprobar el inventario de i18n a partir del código comprometido. | Pendiente |
+| T1 | S1–S5, S7, S9, S10, S12, S14 | Cubrir con pruebas y añadir la configuración, su validación y la aplicación del zoom nativo al abrir Ajustes y en vivo. | `f13a09d` |
+| T2 | S2–S6, S8, S9, S14 | Probar e incorporar el selector del sistema de diseño; actualizar los textos de ayuda, la documentación y los catálogos ES/EN. | `5702b3c` |
+| T3 | S7–S13 | Verificar capturas por defecto, desplazamiento con escalas altas y alcance del cambio en WebView2 y WebKitGTK. | Parcial: capturas en el CI de la PR; WebView2, WebKitGTK y escalas altas, pendientes en vivo |
+| T4 | S6 | Regenerar y comprobar el inventario de i18n a partir del código comprometido. | `1ee2a9f` |
 
 ## Log
 
@@ -138,3 +138,7 @@ S8:
 > - Con la configuración por defecto, Ajustes se ve exactamente como hoy y las capturas `settings-*` no cambian.
 
 Un selector visible en Apariencia cambia necesariamente la captura de esa vista. La decisión del orquestador es mantener la escala del 100 % y la disposición existente de Ajustes por defecto. En las capturas de Apariencia solo se admite la diferencia de la nueva fila del selector; el resto de las capturas debe ser idéntico. Señalar esta interpretación en la PR para que el mantenedor pueda confirmarla o revocarla; no modifica el texto aprobado de S6 ni S8.
+
+### L3 — Verificación (2026-12-26)
+
+Suite completa con el turno de pruebas pesadas: `cargo test --lib` 917 passed, 0 failed, 10 ignored; vitest 1434/1434 (92 archivos); tests de scripts de Node 415/415. `tsc`, `biome`, `cargo fmt --check` e `i18n-inventory --check` en verde. Pendiente en vivo: 150 % con texto del sistema alto (desplazamiento sin cortes), persistencia tras reiniciar y que la tira y el detalle no cambien, en WebView2 y WebKitGTK.
