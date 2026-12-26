@@ -7,8 +7,8 @@ import { api } from './lib/api';
 import type { AppConfig, Locale } from './lib/types';
 import { Settings } from './Settings';
 
-vi.mock('@tauri-apps/api/core', async (original) => ({
-  ...(await original<typeof import('@tauri-apps/api/core')>()),
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+  ...((await importOriginal()) as typeof import('@tauri-apps/api/core')),
   invoke: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}) }));
