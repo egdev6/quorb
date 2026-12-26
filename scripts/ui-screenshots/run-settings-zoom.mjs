@@ -47,8 +47,12 @@ async function writeEvidence(captures) {
       await writeFile(new URL(`${stem}-top.png`, output), result.top);
       await writeFile(new URL(`${stem}-end.png`, output), result.end);
     }
-    const shots = result.error ? '—' : `[inicio](${stem}-top.png) · [fin](${stem}-end.png)`;
-    rows.push(`| ${LOCALES.es.panels[panel][0]} | ${width}×${height} | ${profile.textScale * 100} % | ${status(result)} | ${result.controls ?? '—'} | ${dimensions} | ${shots} |`);
+    const shots = result.error ? [] : [`[inicio](${stem}-top.png)`, `[fin](${stem}-end.png)`];
+    if (result.rings) {
+      await writeFile(new URL(`${stem}-rings.png`, output), result.rings);
+      shots.splice(1, 0, `[anillos](${stem}-rings.png)`);
+    }
+    rows.push(`| ${LOCALES.es.panels[panel][0]} | ${width}×${height} | ${profile.textScale * 100} % | ${status(result)} | ${result.controls ?? '—'} | ${dimensions} | ${shots.join(' · ') || '—'} |`);
   }
   await writeFile(new URL('resultados.md', output), [
     '# Ajustes al 150 %: comprobaciones automáticas',
@@ -85,7 +89,7 @@ async function main() {
             console.log(`${label}: ${status(result)}`);
             if (result.error) console.error(result.error);
             for (const [kind, items] of [['horizontal', result.horizontal], ['vertical', result.vertical]]) {
-              if (items?.length) console.error(`  ${kind} (${items.length}): ${items.slice(0, 10).join('; ')}`);
+              if (items?.length) console.error(`  ${kind} (${items.length}): ${items.join('; ')}`);
             }
           }
         }

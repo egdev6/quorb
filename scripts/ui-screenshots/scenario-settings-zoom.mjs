@@ -34,12 +34,13 @@ function scaleText(factor) {
   }
 }
 
-function inspectSettings(main) {
+function inspectSettings(main, { rail, namedRailItems }) {
   const epsilon = 1; // Quantization of scroll sizes and fractional client rectangles.
   const screen = document.documentElement;
   const content = main.querySelector('.q-settings__content');
   const footer = main.querySelector('footer');
   const horizontal = new Set();
+  const crossing = new Map();
   const vertical = new Set();
   const controls =
     'button, a[href], input:not([type=hidden]), select, textarea, summary, [tabindex="0"], [role="slider"], [role="switch"], [role="combobox"], [role="tab"], [role="radio"], [role="checkbox"]';
@@ -113,16 +114,45 @@ function inspectSettings(main) {
     }
     return false;
   };
+  const screenReaderOnly = (el) => {
+    const { clip, clipPath, overflowX, overflowY, position } = getComputedStyle(el);
+    if (
+      position !== 'absolute' ||
+      !hardClip(overflowX) ||
+      !hardClip(overflowY) ||
+      (clip !== 'rect(0px, 0px, 0px, 0px)' && clipPath !== 'inset(50%)')
+    )
+      return false;
+    const { width, height } = el.getBoundingClientRect();
+    return width <= 1 && height <= 1;
+  };
+
   const dimensions = { clientHeight: main.clientHeight, scrollHeight: main.scrollHeight, clientWidth: main.clientWidth, scrollWidth: main.scrollWidth };
-  const elements = [...document.body.querySelectorAll('*')].filter(painted);
+  const hidden = new Set();
+  const elements = [...document.body.querySelectorAll('*')].filter((el) => {
+    if (hidden.has(el.parentElement)) {
+      hidden.add(el);
+      return false;
+    }
+    // A fully clipped, passive accessibility subtree (e.g. the sample
+    // readings) can have large descendant rects without painting any pixels.
+    if (!screenReaderOnly(el) || el.matches(controls) || el.querySelector(controls)) return painted(el);
+
+    const owner = rail.contains(el) && el.closest(controls);
+    if (owner && (!namedRailItems.includes(owner) || !painted(owner) || controlVisibilityFailure(owner))) {
+      horizontal.add(`${describe(owner)} hides a label without a fully visible, named rail control`);
+    }
+    hidden.add(el);
+    return false;
+  });
+  const lost = new Set();
   for (const el of elements) {
     // Wrapped text has one rect per line. A scrollWidth mismatch on its own
     // is not evidence that any of those lines are lost behind a hard clip.
     const mayElide = getComputedStyle(el).display === 'inline' && Boolean(el.textContent?.trim()) && !el.matches(controls);
     const parents = overflowAncestors(el.parentElement);
     if ([...el.getClientRects()].some((box) => horizontallyCut(box, parents, mayElide))) {
-      horizontal.add(`${describe(el)} crosses its horizontal clip`);
-      continue;
+      crossing.set(el, `${describe(el)} crosses its horizontal clip`);
     }
     const text = textNodes(el);
     if (!text.length) continue;
@@ -133,8 +163,19 @@ function inspectSettings(main) {
         range.selectNodeContents(node);
         return [...range.getClientRects()].some((box) => horizontallyCut(box, ancestors, true));
       })
-    )
-      horizontal.add(`${describe(el)} text is clipped horizontally`);
+    ) {
+      lost.add(el);
+      if (!crossing.has(el)) horizontal.add(`${describe(el)} text is clipped horizontally`);
+    }
+  }
+  // Resolve inner boxes first. Nested sizing wrappers can both cross the
+  // same clip without losing any painted descendant, as in the icon rail.
+  for (const el of [...crossing.keys()].reverse()) {
+    const descendants = elements.filter((child) => child !== el && el.contains(child));
+    if (el.matches(controls) || descendants.length === 0 || descendants.some((child) => lost.has(child))) lost.add(el);
+  }
+  for (const [el, message] of crossing) {
+    if (lost.has(el)) horizontal.add(message);
   }
 
   function visibleBox(el) {
@@ -152,6 +193,17 @@ function inspectSettings(main) {
     }
     if (content.contains(el)) limit.bottom = Math.min(limit.bottom, footer.getBoundingClientRect().top);
     return limit;
+  }
+
+  function controlVisibilityFailure(el) {
+    const bounds = el.getBoundingClientRect();
+    const limit = visibleBox(el);
+    if (!fitsX(bounds, limit) || !fitsY(bounds, limit)) return 'is not fully visible after scrolling';
+    if (
+      !el.closest(':disabled, [aria-disabled="true"]') &&
+      !el.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2))
+    )
+      return 'is covered after scrolling';
   }
 
   function scrollAsUser(el, block) {
@@ -178,19 +230,8 @@ function inspectSettings(main) {
     let failure;
     for (const block of ['start', 'center', 'end']) {
       scrollAsUser(el, block);
-      const bounds = el.getBoundingClientRect();
-      const limit = visibleBox(el);
-      if (!fitsX(bounds, limit) || !fitsY(bounds, limit)) {
-        failure = 'is not fully visible after scrolling';
-      } else if (
-        !el.closest(':disabled, [aria-disabled="true"]') &&
-        !el.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2))
-      ) {
-        failure = 'is covered after scrolling';
-      } else {
-        failure = undefined;
-        break;
-      }
+      failure = controlVisibilityFailure(el);
+      if (!failure) break;
     }
     if (failure) vertical.add(`${describe(el)} ${failure}`);
   }
@@ -208,6 +249,32 @@ function inspectSettings(main) {
   const scrollEnd = main.scrollTop;
   if (canScroll && Math.abs(scrollEnd - (dimensions.scrollHeight - dimensions.clientHeight)) > epsilon) vertical.add('main cannot reach its scroll end');
   return { dimensions, controls: focusTargets.length, scrollEnd, horizontal: [...horizontal], vertical: [...vertical] };
+}
+
+// Test the checker against a real clipped control and an inaccessible name
+// after taking the evidence PNGs, so neither probe changes the capture.
+async function verifyRailGuards(button, inspect) {
+  const hiddenLabel = 'button «Apariencia» hides a label without a fully visible, named rail control';
+  for (const [attribute, apply] of [
+    ['style', (el) => el.style.setProperty('translate', '100%')],
+    ['aria-hidden', (el) => el.setAttribute('aria-hidden', 'true')],
+  ]) {
+    const previous = await button.getAttribute(attribute);
+    try {
+      await button.evaluate(apply);
+      const { horizontal, vertical } = await inspect();
+      if (attribute === 'style') {
+        assert.ok(horizontal.includes('button «Apariencia» crosses its horizontal clip'), 'An actually clipped rail button must be reported');
+        assert.ok(vertical.includes('button «Apariencia» is not fully visible after scrolling'));
+      }
+      assert.ok(horizontal.includes(hiddenLabel), `Hiding a rail label must require a visible named button (${attribute})`);
+    } finally {
+      await button.evaluate((el, [name, original]) => {
+        if (original === null) el.removeAttribute(name);
+        else el.setAttribute(name, original);
+      }, [attribute, previous]);
+    }
+  }
 }
 
 export function captureSettingsZoom(context, url, profile, panel, version) {
@@ -239,9 +306,27 @@ export function captureSettingsZoom(context, url, profile, panel, version) {
       await main.evaluate((el) => el.scrollTo(0, 0));
       const shot = () => page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' });
       const top = await shot();
-      const result = await main.evaluate(inspectSettings);
+      const showRings = profile.id === 'minimum-text125' && panel === 'look';
+      const rail = await nav.elementHandle(); // The visible expand control confirms the icon-only state.
+      const inspect = async () => {
+        // Use the browser-facing accessible name, not textContent from a clipped label.
+        const items = Object.values(labels.panels).map(([name]) => nav.getByRole('button', { name, exact: true }).elementHandles());
+        const namedRailItems = (await Promise.all(items)).flat();
+        return main.evaluate(inspectSettings, { rail, namedRailItems });
+      };
+      const result = await inspect();
       const end = await shot();
-      return { ...result, top, end };
+      let rings;
+      if (showRings) {
+        await main.evaluate((el) => {
+          const section = el.querySelector('.q-preview').closest('.q-section');
+          el.scrollTop += section.getBoundingClientRect().top - el.getBoundingClientRect().top;
+        });
+        rings = await shot();
+        assert.equal(await main.getByRole('meter', { name: /^Anillo [1-3]$/ }).count(), 3, 'The hidden sample list remains accessible');
+        await verifyRailGuards(await item.elementHandle(), inspect);
+      }
+      return { ...result, top, end, rings };
     },
     { fixture },
   );
