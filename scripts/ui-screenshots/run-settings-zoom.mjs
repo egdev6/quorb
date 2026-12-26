@@ -52,16 +52,21 @@ async function writeEvidence(captures) {
       await writeFile(new URL(`${stem}-rings.png`, output), result.rings);
       shots.splice(1, 0, `[anillos](${stem}-rings.png)`);
     }
-    rows.push(`| ${LOCALES.es.panels[panel][0]} | ${width}×${height} | ${profile.textScale * 100} % | ${status(result)} | ${result.controls ?? '—'} | ${dimensions} | ${shots.join(' · ') || '—'} |`);
+    rows.push(
+      `| ${LOCALES.es.panels[panel][0]} | ${width}×${height} | ${profile.textScale * 100} % | ${status(result)} | ${result.controls ?? '—'} | ${dimensions} | ${shots.join(' · ') || '—'} |`,
+    );
   }
-  await writeFile(new URL('resultados.md', output), [
-    '# Ajustes al 150 %: comprobaciones automáticas',
-    '',
-    '| Sección | Ventana (px CSS) | Texto | Resultado | Controles | Alto desplazable / visible (px CSS) | PNG |',
-    '| --- | ---: | ---: | --- | ---: | ---: | --- |',
-    ...rows,
-    '',
-  ].join('\n'));
+  await writeFile(
+    new URL('resultados.md', output),
+    [
+      '# Ajustes al 150 %: comprobaciones automáticas',
+      '',
+      '| Sección | Ventana (px CSS) | Texto | Resultado | Controles | Alto desplazable / visible (px CSS) | PNG |',
+      '| --- | ---: | ---: | --- | ---: | ---: | --- |',
+      ...rows,
+      '',
+    ].join('\n'),
+  );
 }
 
 async function main() {
@@ -88,7 +93,10 @@ async function main() {
             const label = `${profile.id}/${panel}`;
             console.log(`${label}: ${status(result)}`);
             if (result.error) console.error(result.error);
-            for (const [kind, items] of [['horizontal', result.horizontal], ['vertical', result.vertical]]) {
+            for (const [kind, items] of [
+              ['horizontal', result.horizontal],
+              ['vertical', result.vertical],
+            ]) {
               if (items?.length) console.error(`  ${kind} (${items.length}): ${items.join('; ')}`);
             }
           }

@@ -663,23 +663,21 @@ export function Settings() {
           )}
 
           {section === 'look' && (
-            <>
-              <div className="q-grid-2 q-grid-2--lead">
-                <LookSection
-                  locale={locale}
-                  cfg={cfg}
-                  liveError={liveState.error}
-                  onOrbSize={changeOrbSize}
-                  onAccent={changeAccent}
-                  onLiveChange={liveChange}
-                  onRetry={() => void liveRef.current?.retry()}
-                />
+            <div className="q-grid-2 q-grid-2--lead">
+              <LookSection
+                locale={locale}
+                cfg={cfg}
+                liveError={liveState.error}
+                onOrbSize={changeOrbSize}
+                onAccent={changeAccent}
+                onLiveChange={liveChange}
+                onRetry={() => void liveRef.current?.retry()}
+              />
 
-                <LanguageSection locale={locale} error={localeError} onChange={changeLocale} />
+              <LanguageSection locale={locale} error={localeError} onChange={changeLocale} />
 
-                <SettingsZoom locale={locale} zoom={cfg.settingsZoom} onChange={(settingsZoom) => liveChange({ settingsZoom })} />
-              </div>
-            </>
+              <SettingsZoom locale={locale} zoom={cfg.settingsZoom} onChange={(settingsZoom) => liveChange({ settingsZoom })} />
+            </div>
           )}
 
           {section === 'alerts' && (

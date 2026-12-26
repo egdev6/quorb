@@ -116,12 +116,7 @@ function inspectSettings(main, { rail, namedRailItems }) {
   };
   const screenReaderOnly = (el) => {
     const { clip, clipPath, overflowX, overflowY, position } = getComputedStyle(el);
-    if (
-      position !== 'absolute' ||
-      !hardClip(overflowX) ||
-      !hardClip(overflowY) ||
-      (clip !== 'rect(0px, 0px, 0px, 0px)' && clipPath !== 'inset(50%)')
-    )
+    if (position !== 'absolute' || !hardClip(overflowX) || !hardClip(overflowY) || (clip !== 'rect(0px, 0px, 0px, 0px)' && clipPath !== 'inset(50%)'))
       return false;
     const { width, height } = el.getBoundingClientRect();
     return width <= 1 && height <= 1;
@@ -269,10 +264,13 @@ async function verifyRailGuards(button, inspect) {
       }
       assert.ok(horizontal.includes(hiddenLabel), `Hiding a rail label must require a visible named button (${attribute})`);
     } finally {
-      await button.evaluate((el, [name, original]) => {
-        if (original === null) el.removeAttribute(name);
-        else el.setAttribute(name, original);
-      }, [attribute, previous]);
+      await button.evaluate(
+        (el, [name, original]) => {
+          if (original === null) el.removeAttribute(name);
+          else el.setAttribute(name, original);
+        },
+        [attribute, previous],
+      );
     }
   }
 }
