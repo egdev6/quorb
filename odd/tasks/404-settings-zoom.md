@@ -1,0 +1,128 @@
+# feat(settings): zoom configurable del panel de Ajustes, con mínimo y máximo
+
+Fuente: [egdev6/quorb#404](https://github.com/egdev6/quorb/issues/404)
+
+## Specs
+
+### S1
+
+> Un **zoom de Ajustes** configurable por la persona, aplicado con el zoom nativo de la WebView (`set_zoom`), el mismo mecanismo que Quorb ya usó con `SETTINGS_ZOOM = 0.85` hasta #390.
+
+### S2
+
+> 1. **Rango cerrado**: mínimo 100 %, máximo 150 %, en pasos de 10 %. Nunca por debajo del 100 %, para no volver a la doble reducción que corrigió #390.
+
+### S3
+
+> 2. **Persistencia**: un campo **opcional** nuevo en la configuración (p. ej. `settingsZoom`), con 1 por defecto. Las configuraciones existentes siguen siendo válidas y se abren igual que hoy.
+
+### S4
+
+> 3. **Validación en el backend**: un valor fuera del rango, no numérico o no finito se acota o se descarta, nunca se aplica tal cual.
+
+### S5
+
+> 4. **Aplicación**: al abrir Ajustes y **en vivo** al cambiar el valor, sobre la ventana abierta, sin reabrirla.
+
+### S6
+
+> 5. **Control en Ajustes**: un selector construido con componentes de `@egdev/ui`, sin estilos de tipografía ni tamaños escritos a mano.
+
+### S7
+
+> 6. **Composición con el sistema**: el zoom se multiplica con el tamaño de texto del sistema (en Windows, WebView2 ya lo aplica vía `devicePixelRatio`, #228). Con valores altos de ambos, el contenido tiene que poder desplazarse sin cortarse: el alto de la ventana está limitado a la pantalla (`SETTINGS_HEIGHT`, `lib.rs`).
+
+### S8
+
+> - Con la configuración por defecto, Ajustes se ve exactamente como hoy y las capturas `settings-*` no cambian.
+
+### S9
+
+> - El valor elegido se aplica en vivo y se conserva tras reiniciar.
+
+### S10
+
+> - Valores fuera de rango o inválidos en el config no se aplican.
+
+### S11
+
+> - Al 150 % y con el tamaño de texto del sistema alto, todo el contenido de Ajustes sigue siendo accesible con desplazamiento.
+
+### S12
+
+> - La tira y el panel de detalle no cambian de tamaño ni de posición.
+
+### S13
+
+> - Comprobado en Windows (WebView2) y Linux (WebKitGTK).
+
+### S14
+
+> - **Scope**: zoom de la ventana de Ajustes, con rango cerrado, persistido y aplicado en vivo.
+> - **Non-goals**:
+>   - La tira y el panel de detalle: su geometría depende de la escala real (`src/lib/text-scale.ts`) y un zoom ahí rompería la colocación.
+>   - Cambiar tokens tipográficos o tamaños de fuente del design system.
+>   - Zoom por debajo del 100 %.
+
+## Tasks
+
+| ID | Specs | Trabajo | Commit |
+| --- | --- | --- | --- |
+| T1 | S1–S5, S7, S9, S10, S12, S14 | Cubrir con pruebas y añadir la configuración, su validación y la aplicación del zoom nativo al abrir Ajustes y en vivo. | Pendiente |
+| T2 | S2–S6, S8, S9, S14 | Probar e incorporar el selector del sistema de diseño; actualizar los textos de ayuda, la documentación y los catálogos ES/EN. | Pendiente |
+| T3 | S7–S13 | Verificar capturas por defecto, desplazamiento con escalas altas y alcance del cambio en WebView2 y WebKitGTK. | Pendiente |
+| T4 | S6 | Regenerar y comprobar el inventario de i18n a partir del código comprometido. | Pendiente |
+
+## Log
+
+### L1 — [Cuerpo de egdev6/quorb#404](https://github.com/egdev6/quorb/issues/404)
+
+```markdown
+### Pre-flight checks
+
+- [x] I searched existing issues and found no duplicate.
+- [x] I understand that this proposal requires product review before implementation.
+
+### Problem to solve
+
+El tamaño del panel de Ajustes depende solo de la escala del sistema operativo. Desde #390, Ajustes se abre a escala 1 y los componentes del design system se ven a su tamaño de token, ya compactado (×0.8). A quien le resulte pequeño no tiene forma de agrandarlo dentro de Quorb sin cambiar el tamaño de texto de todo su sistema.
+
+### Proposed solution
+
+Un **zoom de Ajustes** configurable por la persona, aplicado con el zoom nativo de la WebView (`set_zoom`), el mismo mecanismo que Quorb ya usó con `SETTINGS_ZOOM = 0.85` hasta #390.
+
+1. **Rango cerrado**: mínimo 100 %, máximo 150 %, en pasos de 10 %. Nunca por debajo del 100 %, para no volver a la doble reducción que corrigió #390.
+2. **Persistencia**: un campo **opcional** nuevo en la configuración (p. ej. `settingsZoom`), con 1 por defecto. Las configuraciones existentes siguen siendo válidas y se abren igual que hoy.
+3. **Validación en el backend**: un valor fuera del rango, no numérico o no finito se acota o se descarta, nunca se aplica tal cual.
+4. **Aplicación**: al abrir Ajustes y **en vivo** al cambiar el valor, sobre la ventana abierta, sin reabrirla.
+5. **Control en Ajustes**: un selector construido con componentes de `@egdev/ui`, sin estilos de tipografía ni tamaños escritos a mano.
+6. **Composición con el sistema**: el zoom se multiplica con el tamaño de texto del sistema (en Windows, WebView2 ya lo aplica vía `devicePixelRatio`, #228). Con valores altos de ambos, el contenido tiene que poder desplazarse sin cortarse: el alto de la ventana está limitado a la pantalla (`SETTINGS_HEIGHT`, `lib.rs`).
+
+### Acceptance criteria
+
+- Con la configuración por defecto, Ajustes se ve exactamente como hoy y las capturas `settings-*` no cambian.
+- El valor elegido se aplica en vivo y se conserva tras reiniciar.
+- Valores fuera de rango o inválidos en el config no se aplican.
+- Al 150 % y con el tamaño de texto del sistema alto, todo el contenido de Ajustes sigue siendo accesible con desplazamiento.
+- La tira y el panel de detalle no cambian de tamaño ni de posición.
+- Comprobado en Windows (WebView2) y Linux (WebKitGTK).
+
+### Affected area
+
+Application behavior
+
+### Scope and non-goals
+
+- **Scope**: zoom de la ventana de Ajustes, con rango cerrado, persistido y aplicado en vivo.
+- **Non-goals**:
+  - La tira y el panel de detalle: su geometría depende de la escala real (`src/lib/text-scale.ts`) y un zoom ahí rompería la colocación.
+  - Cambiar tokens tipográficos o tamaños de fuente del design system.
+  - Zoom por debajo del 100 %.
+
+### Alternatives considered
+
+- **Escalar la tipografía** (tokens o `rem` en la raíz): exige que el DS soporte una escala de usuario, toca contratos de `@egdev/tokens` y solo agranda el texto, no los controles ni el espaciado.
+- **Depender solo del tamaño de texto del sistema**: afecta a todas las aplicaciones de la persona y no existe igual en todas las plataformas.
+
+
+```
