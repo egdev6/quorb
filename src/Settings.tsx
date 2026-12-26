@@ -676,9 +676,9 @@ export function Settings() {
                 />
 
                 <LanguageSection locale={locale} error={localeError} onChange={changeLocale} />
-              </div>
 
-              <SettingsZoom locale={locale} zoom={cfg.settingsZoom} onChange={(settingsZoom) => liveChange({ settingsZoom })} />
+                <SettingsZoom locale={locale} zoom={cfg.settingsZoom} onChange={(settingsZoom) => liveChange({ settingsZoom })} />
+              </div>
             </>
           )}
 

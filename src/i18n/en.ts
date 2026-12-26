@@ -70,6 +70,7 @@ export const en = {
       alwaysOnTop: 'Always on top',
       alwaysOnTopHint: 'Above the rest of the windows.',
       liveError: 'Personalization not applied',
+      settingsWindowTitle: 'Settings window',
       settingsZoom: 'Settings zoom',
       settingsZoomHint: 'Only changes this window and combines with the system text size.',
     },
