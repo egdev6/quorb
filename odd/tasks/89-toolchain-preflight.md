@@ -41,8 +41,8 @@ Alcance: preflight local en Windows para `app:dev` y `app:build`.
 
 | ID | Specs | Trabajo | Commit |
 | --- | --- | --- | --- |
-| T1 | S1–S8 | Registrar las especificaciones ODD de la issue. | Pendiente |
-| T2 | S1–S8 | Observar RED y GREEN; integrar el preflight y documentar su uso en inglés y español. | Pendiente |
+| T1 | S1–S8 | Registrar las especificaciones ODD de la issue. | `702a4c2` |
+| T2 | S1–S8 | Observar RED y GREEN; integrar el preflight y documentar su uso en inglés y español. | `74bf174` |
 
 ## Log
 
@@ -93,3 +93,5 @@ Build or tooling
 ~~~~
 
 L2 — Los dos usos de `app:build` en CI están en jobs Linux (`release.yml:313`, `linux-ci.yml:189`); el job Windows usa `app:release` (`release.yml:116`). El alcance Windows del chequeo deja pasar los jobs Linux sin agregar un bypass para CI.
+
+L3 — Verificación (2026-12-26): RED 10 de 13 tests fallando contra la base (el preflight no existía y los comandos no lo llamaban); GREEN `node --test --test-concurrency=2 scripts/preflight.test.mjs` 13/13. `node scripts/preflight.mjs` en Linux: exit 0, sin salida. `biome check` e `i18n-inventory --check` en verde. Pendiente: ejecución nativa en Windows (detección de MSVC sin Developer Prompt y de WebView2 en el registro); los tests simulan `vswhere` y `reg.exe`.
