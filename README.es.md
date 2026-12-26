@@ -74,7 +74,7 @@ Los instaladores de Linux (`.deb` y `.AppImage`) se publican desde v0.9.1. El ba
 
 Quorb está dirigido actualmente a Windows como plataforma principal. Linux tiene instaladores publicados desde v0.9.1 (ver [Notas de Linux](#notas-de-desarrollo-linux)); macOS está integrado aparte para Apple Silicon.
 
-Necesitáis Node 22+, Rust con el toolchain MSVC, Microsoft C++ Build Tools y WebView2. Consultad los [requisitos de Tauri](https://v2.tauri.app/start/prerequisites/).
+En Windows necesitáis Node 22+, Rust estable con el toolchain MSVC, Microsoft C++ Build Tools y WebView2. Consultad los [requisitos de Tauri](https://v2.tauri.app/start/prerequisites/). `npm run app:dev` y `npm run app:build` comprueban estos requisitos antes de iniciar Tauri; para comprobarlos por separado, ejecutad `node scripts/preflight.mjs`.
 
 ```powershell
 git clone https://github.com/egdev6/quorb
@@ -96,8 +96,9 @@ Para compilar un instalador local, ejecutad `npm run app:build`. Los archivos se
 | --- | --- |
 | `npm run dev` | Servidor de desarrollo del frontend |
 | `npm run build` | Comprobar tipos y compilar el frontend |
-| `npm run app:dev` | Ejecutar la app de escritorio con hot reload |
-| `npm run app:build` | Compilar un instalador local |
+| `node scripts/preflight.mjs` | Comprobar los requisitos de Windows sin iniciar Tauri |
+| `npm run app:dev` | Ejecutar la app de escritorio con hot reload tras comprobar los requisitos de Windows |
+| `npm run app:build` | Compilar un instalador local tras comprobar los requisitos de Windows |
 | `npm run typecheck` | Comprobar TypeScript |
 | `npm test` | Tests de Vitest y tests Node de los scripts |
 | `cd src-tauri; cargo test` | Tests de Rust |
@@ -209,7 +210,7 @@ La firma Authenticode de Windows y distribución por winget, el modo click-throu
 
 El port nativo de Linux se entregó con las issues ODD #105–#108 del proyecto `quorb-linux-local-v1`. Desde v0.9.1 el `.deb` y el `.AppImage` se publican en cada release; para desarrollo local:
 
-- Requisitos: Node 22+, Rust y las librerías de sistema habituales de Tauri (`libwebkit2gtk-4.1-dev`, `libdbus-1-dev`, `pkg-config`, `build-essential`, `curl`, `wget`, `file`, `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`). Para ejecutar desde fuente, `npm install` + `npm run hooks:install` + `npm run app:dev`.
+- Requisitos: Node 22+, Rust y las librerías de sistema habituales de Tauri (`libwebkit2gtk-4.1-dev`, `libdbus-1-dev`, `pkg-config`, `build-essential`, `curl`, `wget`, `file`, `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`). Para ejecutar desde fuente, `npm install` + `npm run hooks:install` + `npm run app:dev`. En Linux se omite la comprobación de requisitos de Windows.
 - Los formatos de bundle local instalable ya están decididos: `.deb` para Debian/Ubuntu y `.AppImage` para Arch y el resto (ver [`docs/build-linux.md`](./docs/build-linux.md)). Se construyen y verifican con el workflow manual de Linux (`.github/workflows/linux-ci.yml`, `with_bundle: bundle`) o localmente con `npm run app:build` + los scripts `.testcontainer/verify-*.sh`. Los artefactos del CI quedan privados a cada run; **Release** compila y adjunta los instaladores públicos de Linux al borrador común (ver [docs/release-linux.md](./docs/release-linux.md)).
 - Las limitaciones de sesión y comportamiento dependen del escritorio, y Ajustes las muestra por superficie en el bloque «Sesión de escritorio»:
   - X11: comportamiento completo de siempre-encima, icono de bandeja, atajos globales y transparencia (esta última solo con un compositor).

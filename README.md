@@ -74,7 +74,7 @@ Linux installers (`.deb` and `.AppImage`) are published since v0.9.1. The curren
 
 Quorb currently targets Windows as its main platform. Linux has published installers since v0.9.1 (see the [Linux notes](#linux-development-notes)); macOS has been integrated separately for Apple Silicon.
 
-You need Node 22+, Rust with the MSVC toolchain, Microsoft C++ Build Tools and WebView2. See the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+On Windows you need Node 22+, stable Rust with the MSVC toolchain, Microsoft C++ Build Tools and WebView2. See the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). `npm run app:dev` and `npm run app:build` check these prerequisites before starting Tauri; run `node scripts/preflight.mjs` to check them on their own.
 
 ```powershell
 git clone https://github.com/egdev6/quorb
@@ -96,8 +96,9 @@ To build a local installer, run `npm run app:build`. Outputs are written under `
 | --- | --- |
 | `npm run dev` | Frontend development server |
 | `npm run build` | Type-check and build the frontend |
-| `npm run app:dev` | Run the desktop app with hot reload |
-| `npm run app:build` | Build a local installer |
+| `node scripts/preflight.mjs` | Check Windows prerequisites without starting Tauri |
+| `npm run app:dev` | Run the desktop app with hot reload after the Windows preflight |
+| `npm run app:build` | Build a local installer after the Windows preflight |
 | `npm run typecheck` | TypeScript checks |
 | `npm test` | Vitest tests plus the scripts' Node tests |
 | `cd src-tauri; cargo test` | Rust tests |
@@ -207,7 +208,7 @@ Windows Authenticode signing and winget distribution, click-through mode and NaN
 
 The native Linux port was delivered through issues #105–#108 of the ODD project `quorb-linux-local-v1`. Since v0.9.1 the `.deb` and `.AppImage` are published in each release; for local development:
 
-- Requirements: Node 22+, Rust, and the usual Linux system libraries of Tauri (`libwebkit2gtk-4.1-dev`, `libdbus-1-dev`, `pkg-config`, `build-essential`, `curl`, `wget`, `file`, `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`). Run from source with `npm install` + `npm run hooks:install` + `npm run app:dev`.
+- Requirements: Node 22+, Rust, and the usual Linux system libraries of Tauri (`libwebkit2gtk-4.1-dev`, `libdbus-1-dev`, `pkg-config`, `build-essential`, `curl`, `wget`, `file`, `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`). Run from source with `npm install` + `npm run hooks:install` + `npm run app:dev`. The Windows preflight is skipped on Linux.
 - Local installable bundles are decided: `.deb` for Debian/Ubuntu and `.AppImage` for Arch and the rest (see [`docs/build-linux.md`](./docs/build-linux.md)). They are built and verified by the manual Linux workflow (`.github/workflows/linux-ci.yml`, `with_bundle: bundle`) or locally with `npm run app:build` + the `.testcontainer/verify-*.sh` scripts. CI artifacts stay private to each run; the **Release** workflow builds and attaches the public Linux installers to the shared draft (see [docs/release-linux.md](./docs/release-linux.md)).
 - Session and behaviour limits depend on the desktop session, and Settings shows them per surface in the «Sesión de escritorio» block:
   - X11: complete behaviour of always-on-top, tray icon, global shortcuts and transparency (the last only with a compositing WM).
