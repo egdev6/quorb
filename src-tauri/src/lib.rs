@@ -2301,7 +2301,10 @@ mod tests {
         let expected = LogicalSize::new(720.0, 780.0);
         let large_work_area = LogicalSize::new(1920.0, 1040.0);
         assert_eq!(settings_min_inner_size(1.5, None), expected);
-        assert_eq!(settings_min_inner_size(1.5, Some(large_work_area)), expected);
+        assert_eq!(
+            settings_min_inner_size(1.5, Some(large_work_area)),
+            expected
+        );
     }
 
     #[test]
