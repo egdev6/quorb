@@ -142,3 +142,15 @@ Un selector visible en Apariencia cambia necesariamente la captura de esa vista.
 ### L3 — Verificación (2026-12-26)
 
 Suite completa con el turno de pruebas pesadas: `cargo test --lib` 917 passed, 0 failed, 10 ignored; vitest 1434/1434 (92 archivos); tests de scripts de Node 415/415. `tsc`, `biome`, `cargo fmt --check` e `i18n-inventory --check` en verde. Pendiente en vivo: 150 % con texto del sistema alto (desplazamiento sin cortes), persistencia tras reiniciar y que la tira y el detalle no cambien, en WebView2 y WebKitGTK.
+
+### L4 — Revisión de la PR #412 (2026-12-26)
+
+- **S7/S11 (AC4):** la variante optativa documentada en `zoom-evidence/README.md` recorre las cinco secciones en 693×613 y 320×347 px CSS, con texto normal y al 125 %. Comprueba recortes, navegación y desplazamiento hasta los controles finales. Los dos intentos con `pesado.sh` agotaron el tiempo de espera del agente (300 s y 720 s) con la cola ocupada: no se obtuvieron PNG ni resultados de recorte/alcance. No se modificaron los estilos ni el capturador por defecto. S11 sigue sin verificar; la simulación tampoco sustituye la comprobación nativa de S13.
+- **S4/S10:** se separó el caso `1e999` en una prueba de archivo ilegible. `serde_json` rechaza el número antes de descartar el campo: `load` devuelve los valores de un archivo existente ilegible, no conserva los campos hermanos y tampoco reescribe el archivo. Los tipos representables de tipo incorrecto, como texto y `null`, sí conservan los hermanos. No se cambió el lector ni se compiló Rust en esta revisión.
+
+### L5 — Mínimo nativo ligado al zoom (PR #412)
+
+- **S7/S11 (AC4):** la primera captura terminó en 0/20. La revisión visual distinguió falsos positivos en Proveedores a 693×613 px CSS del recorte real en Apariencia a 320×347 px CSS.
+- Ajustes conserva el mínimo de diseño de 480×520 px CSS: al abrir y al cambiar el zoom se usa un mínimo nativo de 480×zoom por 520×zoom, limitado por eje al área de trabajo del monitor. Si hace falta, se amplía la ventana abierta. Al 150 %, el mínimo pasa a 720×780 px lógicos: 320×347 px CSS ya no se alcanza redimensionando en un monitor que puede alojarlo. En pantallas demasiado pequeñas prevalece el límite físico.
+- El escenario optativo mantiene 693×613 y prueba 480×520 px CSS, ambos con texto al 100 % y al 125 %. Distingue la elipsis con texto accesible del recorte no desplazable, y comprueba el alcance de los controles sin usar el desplazamiento oculto. La cabecera y la fila de tamaño del anillo pueden envolver en el ancho estrecho, sin cambiar los componentes del DS ni el ancho del capturador por defecto.
+- Pendientes: repetir la captura optativa, compilar y ejecutar las pruebas Rust del mínimo, y verificar S11/S13 en WebView2 y WebKitGTK. Los PNG y los resultados de la primera ejecución no validan el mínimo nuevo.
