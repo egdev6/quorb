@@ -81,7 +81,7 @@ use tauri::{
     AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     WindowEvent,
 };
-use tauri::{PhysicalPosition, PhysicalSize};
+use tauri::{LogicalSize, Monitor, PhysicalPosition, PhysicalRect, PhysicalSize};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 // El relé nativo del puntero (#264/S16/S17) sólo existe en Linux.
 #[cfg(target_os = "linux")]
@@ -98,6 +98,8 @@ const SETTINGS: &str = "settings";
 /// no cabe, la sección se desplaza. El zoom por defecto sigue a escala 1 (#390):
 /// los componentes y tokens del design system ya vienen compactados.
 const SETTINGS_HEIGHT: f64 = 920.0;
+const SETTINGS_MIN_WIDTH: f64 = 480.0;
+const SETTINGS_MIN_HEIGHT: f64 = 520.0;
 const OVERLAY: &str = "overlay";
 pub(crate) const DETAIL: &str = "detail";
 /// Las ventanas que declaran su tipo de ventana antes de su primer `show`
@@ -573,7 +575,7 @@ fn patch_config(
     };
     let settings_zoom_error = if apply_zoom {
         app.get_webview_window(SETTINGS)
-            .and_then(|window| window.set_zoom(config.settings_zoom_factor()).err())
+            .and_then(|window| apply_settings_zoom(&window, config.settings_zoom_factor()).err())
             .map(|e| {
                 i18n::settings_zoom_error(i18n::locale_from_config(&config.locale), &e.to_string())
             })
@@ -1333,35 +1335,129 @@ fn set_tray_tooltip(app: AppHandle, text: String) {
 
 // ───────────────────────── ventanas ─────────────────────────
 
+fn cap_settings_inner_size(
+    size: LogicalSize<f64>,
+    work_area: Option<LogicalSize<f64>>,
+) -> LogicalSize<f64> {
+    work_area.map_or(size, |area| {
+        LogicalSize::new(size.width.min(area.width), size.height.min(area.height))
+    })
+}
+
+/// El mínimo de diseño está en px CSS; el zoom lo convierte a px lógicos nativos.
+/// Si el monitor no puede alojarlo, prevalece el área de trabajo.
+fn settings_min_inner_size(zoom: f64, work_area: Option<LogicalSize<f64>>) -> LogicalSize<f64> {
+    let zoom = zoom.max(1.0);
+    cap_settings_inner_size(
+        LogicalSize::new(SETTINGS_MIN_WIDTH * zoom, SETTINGS_MIN_HEIGHT * zoom),
+        work_area,
+    )
+}
+
+fn settings_position_in_work_area(
+    position: PhysicalPosition<i32>,
+    area: &PhysicalRect<i32, u32>,
+    outer: PhysicalSize<u32>,
+) -> PhysicalPosition<i32> {
+    let fit = |point: i32, origin: i32, available: u32, length: u32| {
+        let slack = i32::try_from(available.saturating_sub(length)).unwrap_or(i32::MAX);
+        point.clamp(origin, origin.saturating_add(slack))
+    };
+    PhysicalPosition::new(
+        fit(position.x, area.position.x, area.size.width, outer.width),
+        fit(position.y, area.position.y, area.size.height, outer.height),
+    )
+}
+
+fn apply_settings_zoom(window: &WebviewWindow, zoom: f64) -> tauri::Result<()> {
+    let monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten());
+    let area = monitor.as_ref().map(Monitor::work_area);
+    let scale = window.scale_factor()?;
+    let inner = window.inner_size()?;
+    let outer = window.outer_size().unwrap_or(inner);
+    let frame = PhysicalSize::new(
+        outer.width.saturating_sub(inner.width),
+        outer.height.saturating_sub(inner.height),
+    );
+    let work_area = area.map(|area| {
+        PhysicalSize::new(
+            area.size.width.saturating_sub(frame.width).max(1),
+            area.size.height.saturating_sub(frame.height).max(1),
+        )
+        .to_logical(scale)
+    });
+    let minimum = settings_min_inner_size(zoom, work_area);
+    let current = inner.to_logical::<f64>(scale);
+    let maximized = window.is_maximized()?;
+    window.set_min_size(Some(minimum))?;
+    if maximized {
+        // Tao puede desmaximizar la ventana al actualizar sus límites en Windows.
+        #[cfg(windows)]
+        window.maximize()?;
+    } else if current.width < minimum.width || current.height < minimum.height {
+        let grown = cap_settings_inner_size(
+            LogicalSize::new(
+                current.width.max(minimum.width),
+                current.height.max(minimum.height),
+            ),
+            work_area,
+        );
+        window.set_size(grown)?;
+        // El resize nativo puede conservar el origen y desbordar por derecha o abajo.
+        if let (Some(area), Ok(position)) = (area, window.outer_position()) {
+            let inner = grown.to_physical::<u32>(scale);
+            let outer = PhysicalSize::new(
+                inner.width.saturating_add(frame.width),
+                inner.height.saturating_add(frame.height),
+            );
+            let fitted = settings_position_in_work_area(position, area, outer);
+            if fitted != position {
+                window.set_position(fitted)?;
+            }
+        }
+    }
+    window.set_zoom(zoom)
+}
+
 fn show_settings(app: &AppHandle) -> tauri::Result<()> {
     if let Some(w) = app.get_webview_window(SETTINGS) {
         w.show()?;
         w.unminimize()?;
         return w.set_focus();
     }
-    // Alto suficiente para ver Proveedores sin scroll al abrir, sin pasar de la
-    // pantalla (menos la barra de tareas y el título de la ventana).
-    let height = app
-        .primary_monitor()
-        .ok()
-        .flatten()
-        .map(|m| m.size().height as f64 / m.scale_factor() - 96.0)
-        .map_or(SETTINGS_HEIGHT, |max| SETTINGS_HEIGHT.min(max).max(520.0));
+    let monitor = app.primary_monitor().ok().flatten();
+    let work_area = monitor
+        .as_ref()
+        .map(|m| m.work_area().size.to_logical(m.scale_factor()));
     let zoom = app.try_state::<AppState>().map_or(1.0, |state| {
         state.config.lock().unwrap().settings_zoom_factor()
     });
+    let minimum = settings_min_inner_size(zoom, work_area);
+    // Conserva el alto inicial preferido, dejando sitio para barra y título.
+    let height = monitor.as_ref().map_or(SETTINGS_HEIGHT, |m| {
+        SETTINGS_HEIGHT.min(m.size().height as f64 / m.scale_factor() - 96.0)
+    });
+    let preferred = cap_settings_inner_size(LogicalSize::new(1040.0, height), work_area);
     let window = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("index.html".into()))
         .title(i18n::settings_title(
             current_locale(app),
             channel::current().name,
         ))
-        .inner_size(1040.0, height)
-        .min_inner_size(480.0, 520.0)
+        .inner_size(
+            preferred.width.max(minimum.width),
+            preferred.height.max(minimum.height),
+        )
+        .min_inner_size(minimum.width, minimum.height)
+        .prevent_overflow()
         .center()
         .visible(zoom == 1.0)
         .build()?;
-    // No tocar el zoom predeterminado del motor. El zoom personalizado es
-    // nativo y se compone con la escala del sistema sin redimensionar la ventana.
+    // No tocar el zoom predeterminado del motor. El personalizado es nativo
+    // y se compone con la escala del sistema.
     if zoom != 1.0 {
         let applied = window.set_zoom(zoom);
         // Ante un fallo, deja visible Ajustes para que se pueda cambiar el valor.
@@ -2194,6 +2290,51 @@ mod tests {
     }
 
     #[test]
+    fn settings_zoom_min_size_keeps_the_designed_floor() {
+        let expected = LogicalSize::new(480.0, 520.0);
+        assert_eq!(settings_min_inner_size(1.0, None), expected);
+        assert_eq!(settings_min_inner_size(0.85, None), expected);
+    }
+
+    #[test]
+    fn settings_zoom_min_size_scales_to_150_percent() {
+        let expected = LogicalSize::new(720.0, 780.0);
+        let large_work_area = LogicalSize::new(1920.0, 1040.0);
+        assert_eq!(settings_min_inner_size(1.5, None), expected);
+        assert_eq!(settings_min_inner_size(1.5, Some(large_work_area)), expected);
+    }
+
+    #[test]
+    fn settings_zoom_min_size_caps_each_axis_at_the_work_area() {
+        for (area, expected) in [
+            ((640.0, 900.0), (640.0, 780.0)),
+            ((800.0, 700.0), (720.0, 700.0)),
+            ((640.0, 700.0), (640.0, 700.0)),
+            ((420.0, 500.0), (420.0, 500.0)),
+        ] {
+            assert_eq!(
+                settings_min_inner_size(1.5, Some(LogicalSize::new(area.0, area.1))),
+                LogicalSize::new(expected.0, expected.1)
+            );
+        }
+    }
+
+    #[test]
+    fn settings_zoom_growth_fits_the_outer_window_inside_the_work_area() {
+        let area = PhysicalRect {
+            position: PhysicalPosition::new(-1000, 40),
+            size: PhysicalSize::new(1000, 860),
+        };
+        let outer = PhysicalSize::new(736, 818);
+        let inside = PhysicalPosition::new(-900, 60);
+        assert_eq!(settings_position_in_work_area(inside, &area, outer), inside);
+        assert_eq!(
+            settings_position_in_work_area(PhysicalPosition::new(-500, 300), &area, outer),
+            PhysicalPosition::new(-736, 82)
+        );
+    }
+
+    #[test]
     fn settings_zoom_legacy_and_missing_config_use_the_default_without_writes() {
         let fixture = LocaleStartupFixture::new("settings-zoom-legacy");
         let path = fixture.file("config.json");
@@ -2250,13 +2391,27 @@ mod tests {
             assert_eq!(cfg["dockEdge"], "left", "{raw}");
             assert_eq!(std::fs::read_to_string(&path).unwrap(), input);
         }
+    }
 
-        let overflow = r#"{"settingsZoom":1e999}"#;
-        std::fs::write(&path, overflow).unwrap();
+    #[test]
+    fn settings_zoom_file_with_unrepresentable_number_loads_unreadable_config_defaults() {
+        let fixture = LocaleStartupFixture::new("settings-zoom-unreadable");
+        let path = fixture.file("config.json");
+        let raw = r#"{"locale":"en","localeSelected":false,"dockEdge":"left","refreshMinutes":17,"settingsZoom":1e999}"#;
+        std::fs::write(&path, raw).unwrap();
+        let error = serde_json::from_str::<AppConfig>(raw).unwrap_err();
+        assert!(error.to_string().contains("number out of range"), "{error}");
+
         let (cfg, origin) = config::load(&path);
+        let defaults = AppConfig {
+            locale_selected: true,
+            ..AppConfig::default()
+        }
+        .sanitized();
         assert_eq!(origin, ConfigOrigin::Existing);
-        assert!(serde_json::to_value(cfg).unwrap()["settingsZoom"].is_null());
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), overflow);
+        assert_eq!(cfg, defaults); // Sibling fields do not survive whole-file fallback.
+        assert_eq!(cfg.settings_zoom_factor(), 1.0);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), raw);
     }
 
     fn settings_zoom_state(fixture: &LocaleStartupFixture, text: &str) -> AppState {
