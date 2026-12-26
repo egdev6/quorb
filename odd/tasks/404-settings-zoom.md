@@ -126,3 +126,15 @@ Application behavior
 
 
 ```
+
+### L2 — Interpretación técnica de S8 para S6 (a confirmar en la PR)
+
+S6:
+
+> 5. **Control en Ajustes**: un selector construido con componentes de `@egdev/ui`, sin estilos de tipografía ni tamaños escritos a mano.
+
+S8:
+
+> - Con la configuración por defecto, Ajustes se ve exactamente como hoy y las capturas `settings-*` no cambian.
+
+Un selector visible en Apariencia cambia necesariamente la captura de esa vista. La decisión del orquestador es mantener la escala del 100 % y la disposición existente de Ajustes por defecto. En las capturas de Apariencia solo se admite la diferencia de la nueva fila del selector; el resto de las capturas debe ser idéntico. Señalar esta interpretación en la PR para que el mantenedor pueda confirmarla o revocarla; no modifica el texto aprobado de S6 ni S8.
