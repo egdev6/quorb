@@ -15,10 +15,10 @@ Criterios acotados por @egdev6 (2026-10-14):
 
 ## Tasks
 
-| ID | Specs | Commit propuesto | Trabajo |
+| ID | Specs | Commit | Trabajo |
 | --- | --- | --- | --- |
-| T1 | S1–S5 | `docs(#113): registrar el alcance del acople al monitor principal` | Documento ODD y diagnóstico. |
-| T2 | S1–S5 | `fix(#113): priorizar el monitor principal al acoplar la tira` | Pruebas RED/GREEN y de preservación; ordenar los destinos de la geometría del widget. |
+| T1 | S1–S5 | `85849d7` | Documento ODD y diagnóstico. |
+| T2 | S1–S5 | `76fa189` (inventario: `86c6033`) | Pruebas RED/GREEN y de preservación; ordenar los destinos de la geometría del widget. |
 
 ## Log
 
