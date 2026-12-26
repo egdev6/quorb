@@ -28,7 +28,9 @@ where
     })
 }
 
-/// En el archivo se descarta solo el zoom inválido; el resto sigue siendo legible.
+/// Se ignoran valores de tipo incorrecto (como texto o `null`) que el lector JSON
+/// puede representar. Un número no representable (p. ej. `1e999`) falla al leer
+/// `Value` y el archivo entero se trata como ilegible.
 fn lenient_settings_zoom<'de, D>(de: D) -> Result<Option<f64>, D::Error>
 where
     D: serde::Deserializer<'de>,
