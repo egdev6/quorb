@@ -25,9 +25,21 @@ function deepEqual(a: unknown, b: unknown): boolean {
  * borde, posición, auto-ocultar y siempre encima). No cuentan como cambios
  * manuales sin guardar: el botón «Guardar cambios» solo refleja lo que espera
  * confirmación explícita, ni mientras su autosave está en vuelo ni si falló
- * (la recuperación del fallo es un reintento del propio campo vivo).
+ * (la recuperación del fallo es un reintento del propio campo vivo). El zoom
+ * de Ajustes también usa esa vía.
  */
-const LIVE_FIELDS = ['orbSize', 'accentColor', 'opacity', 'compact', 'showResets', 'dockEdge', 'dockOffset', 'autoHide', 'alwaysOnTop'] as const;
+const LIVE_FIELDS = [
+  'orbSize',
+  'accentColor',
+  'opacity',
+  'compact',
+  'showResets',
+  'dockEdge',
+  'dockOffset',
+  'autoHide',
+  'alwaysOnTop',
+  'settingsZoom',
+] as const;
 
 /** Copia de la config sin los campos vivos, para comparar solo lo manual. */
 function withoutLiveFields(cfg: AppConfig): Omit<AppConfig, (typeof LIVE_FIELDS)[number]> {

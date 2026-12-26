@@ -40,6 +40,8 @@ pub enum Msg {
     NexoQuitApplyFailed,
     /// Prefijo del título de Ajustes: «Ajustes · {canal}».
     SettingsTitle,
+    /// Prefijo del error nativo al aplicar el zoom de Ajustes.
+    SettingsZoomError,
     /// Sufijo del título del panel de detalle: «{canal} · detalle».
     DetailTitle,
     /// Sufijo del título de la ventana de efectos: «{canal} · efectos».
@@ -129,6 +131,7 @@ pub const ALL_MSGS: &[Msg] = &[
     Msg::NexoQuitSaveFailed,
     Msg::NexoQuitApplyFailed,
     Msg::SettingsTitle,
+    Msg::SettingsZoomError,
     Msg::DetailTitle,
     Msg::OverlayTitle,
     Msg::CodexConsentTitle,
@@ -211,6 +214,8 @@ pub fn text(locale: Locale, msg: Msg) -> &'static str {
         }
         (Locale::Es, Msg::SettingsTitle) => "Ajustes",
         (Locale::En, Msg::SettingsTitle) => "Settings",
+        (Locale::Es, Msg::SettingsZoomError) => "No se pudo aplicar el zoom de Ajustes",
+        (Locale::En, Msg::SettingsZoomError) => "Could not apply Settings zoom",
         (Locale::Es, Msg::DetailTitle) => "detalle",
         (Locale::En, Msg::DetailTitle) => "details",
         (Locale::Es, Msg::OverlayTitle) => "efectos",
@@ -416,6 +421,10 @@ pub fn tray_labels(locale: Locale) -> [&'static str; 4] {
 /// Título de la ventana de Ajustes: «Ajustes · {canal}».
 pub fn settings_title(locale: Locale, channel: &str) -> String {
     format!("{} · {channel}", text(locale, Msg::SettingsTitle))
+}
+
+pub fn settings_zoom_error(locale: Locale, error: &str) -> String {
+    format!("{}: {error}", text(locale, Msg::SettingsZoomError))
 }
 
 /// Título del panel de detalle: «{canal} · detalle».

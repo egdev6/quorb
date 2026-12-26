@@ -55,6 +55,7 @@ import {
 import { ShortcutsSection } from './settings/shortcuts';
 import { InDrawer } from './settings/ui';
 import { ProjectSection, UpdatesSection } from './settings/updates';
+import { SettingsZoom } from './settings/zoom';
 
 export function Settings() {
   const appName = useAppName();
@@ -674,6 +675,8 @@ export function Settings() {
               />
 
               <LanguageSection locale={locale} error={localeError} onChange={changeLocale} />
+
+              <SettingsZoom locale={locale} zoom={cfg.settingsZoom} onChange={(settingsZoom) => liveChange({ settingsZoom })} />
             </div>
           )}
 
