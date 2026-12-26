@@ -28,6 +28,28 @@ where
     })
 }
 
+/// En el archivo se descarta solo el zoom inválido; el resto sigue siendo legible.
+fn lenient_settings_zoom<'de, D>(de: D) -> Result<Option<f64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(serde_json::Value::deserialize(de)?.as_f64())
+}
+
+/// Si el patch incluye el campo, un tipo incorrecto rechaza toda la operación.
+fn strict_settings_zoom<'de, D>(de: D) -> Result<Option<f64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let zoom = f64::deserialize(de)?;
+    if !zoom.is_finite() {
+        return Err(serde::de::Error::custom(
+            "el zoom debe ser un número finito",
+        ));
+    }
+    Ok(Some(zoom))
+}
+
 /// Valor del campo `localeSelected` cuando el archivo existe pero no lo trae
 /// (configuración previa a #235). `Default` usa `false`: primer arranque real.
 fn locale_selected_when_present() -> bool {
@@ -76,6 +98,13 @@ pub struct AppConfig {
     /// Un archivo legible sin este campo es una instalación existente → `true`.
     #[serde(default = "locale_selected_when_present")]
     pub locale_selected: bool,
+    /// Factor del zoom nativo de Ajustes. Ausente conserva el 100 % (#390).
+    #[serde(
+        default,
+        deserialize_with = "lenient_settings_zoom",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub settings_zoom: Option<f64>,
     /// Cada cuántos minutos se refrescan los datos (mínimo 1).
     pub refresh_minutes: u32,
     /// Opacidad del widget (`OPACITY_MIN` – 1.0).
@@ -131,8 +160,8 @@ pub struct AppConfig {
     pub accounts: Vec<Account>,
 }
 
-/// Campos que el widget puede cambiar por su cuenta. Deliberadamente no incluye
-/// cuentas ni secretos: un snapshot obsoleto del widget no puede borrar cuentas.
+/// Campos que el widget o Ajustes pueden cambiar de inmediato. Deliberadamente
+/// no incluye cuentas ni secretos: un snapshot obsoleto no puede borrar cuentas.
 /// Tampoco incluye `dock_monitor`: sólo lo escribe el backend.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
@@ -151,6 +180,13 @@ pub struct WidgetPatch {
     pub always_on_top: Option<bool>,
     pub orb_size: Option<u32>,
     pub accent_color: Option<String>,
+    /// Solo Ajustes envía su zoom por este merge atómico.
+    #[serde(
+        default,
+        deserialize_with = "strict_settings_zoom",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub settings_zoom: Option<f64>,
 }
 
 /// Propuesta del frontend para el acople de la tira: borde, posición y
@@ -187,7 +223,7 @@ impl DockPlacement {
 }
 
 impl AppConfig {
-    /// Aplica solo los campos del widget sobre la config actual. Los campos
+    /// Aplica solo los campos vivos sobre la config actual. Los campos
     /// ausentes se conservan y el resto (cuentas, atajos, avisos…) no se toca.
     pub fn apply_widget_patch(&mut self, patch: WidgetPatch) {
         if let Some(edge) = patch.dock_edge {
@@ -223,18 +259,27 @@ impl AppConfig {
         if let Some(accent_color) = patch.accent_color {
             self.accent_color = accent_color;
         }
+        if let Some(settings_zoom) = patch.settings_zoom {
+            self.settings_zoom = Some(settings_zoom);
+        }
     }
 
-    /// Guardado completo de Ajustes: reemplaza todo menos el acople de la tira,
-    /// que sólo escriben el arrastre y el backend.
+    /// Guardado completo de Ajustes: el acople de la tira y el zoom de Ajustes
+    /// conservan su valor confirmado porque tienen vías de escritura propias.
     pub fn apply_saved_config(&mut self, incoming: AppConfig) {
         let dock_edge = self.dock_edge.clone();
         let dock_offset = self.dock_offset;
         let dock_monitor = self.dock_monitor.clone();
+        let settings_zoom = self.settings_zoom;
         *self = incoming;
         self.dock_edge = dock_edge;
         self.dock_offset = dock_offset;
         self.dock_monitor = dock_monitor;
+        self.settings_zoom = settings_zoom;
+    }
+
+    pub fn settings_zoom_factor(&self) -> f64 {
+        self.settings_zoom.unwrap_or(1.0)
     }
 
     /// Aplica una propuesta ya validada de borde, desplazamiento y pantalla en
@@ -356,6 +401,7 @@ impl Default for AppConfig {
         Self {
             locale: LOCALE_DEFAULT.into(),
             locale_selected: false,
+            settings_zoom: None,
             refresh_minutes: 5,
             opacity: 0.94,
             compact: false,
@@ -702,6 +748,11 @@ impl AppConfig {
         } else {
             LOCALE_DEFAULT.into()
         };
+        // Usa décimas enteras para limitar el factor a 1.0, 1.1, …, 1.5.
+        self.settings_zoom = self
+            .settings_zoom
+            .filter(|zoom| zoom.is_finite())
+            .map(|zoom| (zoom.clamp(1.0, 1.5) * 10.0).round() / 10.0);
         self.refresh_minutes = self.refresh_minutes.clamp(1, 120);
         self.orb_size = self.orb_size.clamp(ORB_SIZE_MIN, ORB_SIZE_MAX);
         self.accent_color =

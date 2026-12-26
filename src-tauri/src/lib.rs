@@ -95,8 +95,8 @@ pub(crate) const WIDGET: &str = "widget";
 const LOCALE_PICKER: &str = "locale";
 const SETTINGS: &str = "settings";
 /// Alto inicial de Ajustes (px lógicos), limitado a la pantalla; si el contenido
-/// no cabe, la sección se desplaza. Ajustes va a escala 1 (#390): los componentes
-/// y tokens del design system ya vienen compactados.
+/// no cabe, la sección se desplaza. El zoom por defecto sigue a escala 1 (#390):
+/// los componentes y tokens del design system ya vienen compactados.
 const SETTINGS_HEIGHT: f64 = 920.0;
 const OVERLAY: &str = "overlay";
 pub(crate) const DETAIL: &str = "detail";
@@ -329,14 +329,15 @@ struct AppState {
     login_in_flight: Mutex<std::collections::HashSet<String>>,
 }
 
-/// Resultado de un patch atómico. `native_error` describe un efecto nativo que
-/// falló **después** de persistir la config: estado parcial recuperable, nunca
-/// un éxito total ni un rollback prometido.
+/// Resultado de un patch atómico. Los fallos nativos se reportan por campo
+/// **después** de persistir la config: son recuperables, no un rollback.
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 struct ConfigPatchOutcome {
     config: AppConfig,
     native_error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    settings_zoom_error: Option<String>,
 }
 
 /// ¿El patch pide re-aplicar el efecto nativo de «siempre encima»? Decide por
@@ -554,9 +555,8 @@ fn forget_nine_router_secrets() -> Result<(), String> {
     providers::nine_router_creds::forget_all()
 }
 
-/// Merge atómico de los campos del widget sobre la config actual: nunca toca
-/// cuentas ni secretos, así un snapshot obsoleto no puede borrar una cuenta.
-/// Devuelve la config persistida junto al posible fallo del efecto nativo.
+/// Merge atómico de los campos vivos sobre la config actual: nunca toca
+/// cuentas ni secretos. Devuelve la config persistida y los fallos nativos.
 #[tauri::command]
 fn patch_config(
     app: AppHandle,
@@ -564,9 +564,19 @@ fn patch_config(
     patch: config::WidgetPatch,
 ) -> Result<ConfigPatchOutcome, String> {
     let apply_top = patch_touches_always_on_top(&patch);
+    let apply_zoom = patch.settings_zoom.is_some();
     let (old, config) = update_config(&state, |current| current.apply_widget_patch(patch))?;
     let native_error = if apply_top {
         apply_always_on_top(&app, config.always_on_top)
+    } else {
+        None
+    };
+    let settings_zoom_error = if apply_zoom {
+        app.get_webview_window(SETTINGS)
+            .and_then(|window| window.set_zoom(config.settings_zoom_factor()).err())
+            .map(|e| {
+                i18n::settings_zoom_error(i18n::locale_from_config(&config.locale), &e.to_string())
+            })
     } else {
         None
     };
@@ -577,6 +587,7 @@ fn patch_config(
     Ok(ConfigPatchOutcome {
         config,
         native_error,
+        settings_zoom_error,
     })
 }
 
@@ -1336,7 +1347,10 @@ fn show_settings(app: &AppHandle) -> tauri::Result<()> {
         .flatten()
         .map(|m| m.size().height as f64 / m.scale_factor() - 96.0)
         .map_or(SETTINGS_HEIGHT, |max| SETTINGS_HEIGHT.min(max).max(520.0));
-    WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("index.html".into()))
+    let zoom = app.try_state::<AppState>().map_or(1.0, |state| {
+        state.config.lock().unwrap().settings_zoom_factor()
+    });
+    let window = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("index.html".into()))
         .title(i18n::settings_title(
             current_locale(app),
             channel::current().name,
@@ -1344,7 +1358,17 @@ fn show_settings(app: &AppHandle) -> tauri::Result<()> {
         .inner_size(1040.0, height)
         .min_inner_size(480.0, 520.0)
         .center()
+        .visible(zoom == 1.0)
         .build()?;
+    // No tocar el zoom predeterminado del motor. El zoom personalizado es
+    // nativo y se compone con la escala del sistema sin redimensionar la ventana.
+    if zoom != 1.0 {
+        let applied = window.set_zoom(zoom);
+        // Ante un fallo, deja visible Ajustes para que se pueda cambiar el valor.
+        window.show()?;
+        window.set_focus()?;
+        applied?;
+    }
     Ok(())
 }
 
@@ -2167,6 +2191,159 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.root);
         }
+    }
+
+    #[test]
+    fn settings_zoom_legacy_and_missing_config_use_the_default_without_writes() {
+        let fixture = LocaleStartupFixture::new("settings-zoom-legacy");
+        let path = fixture.file("config.json");
+        let (fresh, origin) = config::load(&path);
+        assert_eq!(origin, ConfigOrigin::Missing);
+        assert_eq!(fresh.settings_zoom_factor(), 1.0);
+        assert!(serde_json::to_value(fresh).unwrap()["settingsZoom"].is_null());
+        assert!(!path.exists());
+
+        let raw = r#"{"locale":"en","dockEdge":"left","refreshMinutes":17}"#;
+        std::fs::write(&path, raw).unwrap();
+        let (legacy, origin) = config::load(&path);
+        assert_eq!(origin, ConfigOrigin::Existing);
+        assert_eq!(legacy.settings_zoom_factor(), 1.0);
+        let legacy = serde_json::to_value(legacy).unwrap();
+        assert!(legacy["settingsZoom"].is_null());
+        assert_eq!(legacy["dockEdge"], "left");
+        assert_eq!(legacy["locale"], "en");
+        assert_eq!(legacy["refreshMinutes"], 17);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), raw);
+    }
+
+    #[test]
+    fn settings_zoom_file_normalizes_the_range_and_discards_invalid_values() {
+        let fixture = LocaleStartupFixture::new("settings-zoom-values");
+        let path = fixture.file("config.json");
+        for (raw, expected) in [
+            ("-2", Some(1.0)),
+            ("0.85", Some(1.0)),
+            ("1", Some(1.0)),
+            ("1.1", Some(1.1)),
+            ("1.2", Some(1.2)),
+            ("1.3", Some(1.3)),
+            ("1.4", Some(1.4)),
+            ("1.5", Some(1.5)),
+            ("4", Some(1.5)),
+            ("1.24", Some(1.2)),
+            ("1.26", Some(1.3)),
+            (r#""1.4""#, None),
+            (r#""NaN""#, None),
+            ("null", None),
+            ("false", None),
+            ("[1.4]", None),
+            (r#"{"value":1.4}"#, None),
+        ] {
+            let input =
+                format!(r#"{{"settingsZoom":{raw},"refreshMinutes":17,"dockEdge":"left"}}"#);
+            std::fs::write(&path, &input).unwrap();
+            let (cfg, origin) = config::load(&path);
+            assert_eq!(origin, ConfigOrigin::Existing);
+            let cfg = serde_json::to_value(cfg).unwrap();
+            assert_eq!(cfg["settingsZoom"].as_f64(), expected, "{raw}");
+            assert_eq!(cfg["refreshMinutes"], 17, "{raw}");
+            assert_eq!(cfg["dockEdge"], "left", "{raw}");
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), input);
+        }
+
+        let overflow = r#"{"settingsZoom":1e999}"#;
+        std::fs::write(&path, overflow).unwrap();
+        let (cfg, origin) = config::load(&path);
+        assert_eq!(origin, ConfigOrigin::Existing);
+        assert!(serde_json::to_value(cfg).unwrap()["settingsZoom"].is_null());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), overflow);
+    }
+
+    fn settings_zoom_state(fixture: &LocaleStartupFixture, text: &str) -> AppState {
+        let config_path = fixture.file("config.json");
+        std::fs::write(&config_path, text).unwrap();
+        AppState {
+            config: Mutex::new(config::load(&config_path).0),
+            config_path,
+            http: reqwest::Client::new(),
+            history: history::History::load(fixture.file("history.json")),
+            email_status: Mutex::new(email::EmailStatus::Idle),
+            wsl_homes: wsl::WslHomeCache::default(),
+            login_in_flight: Mutex::new(std::collections::HashSet::new()),
+        }
+    }
+
+    fn settings_zoom_patch_json(state: &AppState, raw: &str) -> Result<AppConfig, String> {
+        // El comando decodifica el patch antes de entrar en la transacción real.
+        let patch = serde_json::from_str::<config::WidgetPatch>(raw).map_err(|e| e.to_string())?;
+        update_config(state, |current| current.apply_widget_patch(patch)).map(|(_, next)| next)
+    }
+
+    #[test]
+    fn settings_zoom_patch_persists_only_the_canonical_factor_and_reloads_it() {
+        let fixture = LocaleStartupFixture::new("settings-zoom-persist");
+        let state = settings_zoom_state(
+            &fixture,
+            r#"{"dockEdge":"left","dockOffset":0.3,"dockMonitor":"test-display","refreshMinutes":17}"#,
+        );
+        let mut expected = serde_json::to_value(config::load(&state.config_path).0).unwrap();
+        for (raw, factor) in [("1.4", 1.4), ("4", 1.5), ("0.85", 1.0)] {
+            let saved =
+                settings_zoom_patch_json(&state, &format!(r#"{{"settingsZoom":{raw}}}"#)).unwrap();
+            expected["settingsZoom"] = serde_json::json!(factor);
+            assert_eq!(serde_json::to_value(&saved).unwrap(), expected);
+            assert_eq!(
+                config::load(&state.config_path),
+                (saved, ConfigOrigin::Existing)
+            );
+        }
+    }
+
+    #[test]
+    fn settings_zoom_rejected_patch_leaves_even_valid_sibling_fields_untouched() {
+        let fixture = LocaleStartupFixture::new("settings-zoom-reject");
+        let original = r#"{"settingsZoom":1.4,"showResets":true,"dockEdge":"left"}"#;
+        let state = settings_zoom_state(&fixture, original);
+        let before = config::load(&state.config_path);
+        for (raw, expected_error) in [
+            (r#""1.3""#, "expected f64"),
+            ("true", "expected f64"),
+            ("null", "expected f64"),
+            ("[]", "expected f64"),
+            ("{}", "expected f64"),
+            ("1e999", "number out of range"),
+        ] {
+            let input = format!(r#"{{"settingsZoom":{raw},"showResets":false}}"#);
+            let error = settings_zoom_patch_json(&state, &input).unwrap_err();
+            assert!(error.contains(expected_error), "{raw}: {error}");
+            assert_eq!(config::load(&state.config_path), before);
+            assert_eq!(
+                std::fs::read_to_string(&state.config_path).unwrap(),
+                original
+            );
+        }
+    }
+
+    #[test]
+    fn settings_zoom_does_not_change_widget_patches_or_get_overwritten_by_a_full_save() {
+        let fixture = LocaleStartupFixture::new("settings-zoom-preserve");
+        let state = settings_zoom_state(
+            &fixture,
+            r#"{"settingsZoom":1.4,"dockEdge":"left","dockOffset":0.3,"dockMonitor":"test-display"}"#,
+        );
+        let patched = settings_zoom_patch_json(&state, r#"{"showResets":false}"#).unwrap();
+        assert!(!patched.show_resets);
+        assert_eq!(serde_json::to_value(patched).unwrap()["settingsZoom"], 1.4);
+
+        let stale = serde_json::from_str(r#"{"refreshMinutes":17,"showResets":false}"#).unwrap();
+        let (_, saved) = update_config(&state, |cfg| cfg.apply_saved_config(stale)).unwrap();
+        assert_eq!(saved.refresh_minutes, 17);
+        assert!(!saved.show_resets);
+        assert_eq!(saved.dock_edge, "left");
+        assert_eq!(saved.dock_offset, 0.3);
+        assert_eq!(saved.dock_monitor.as_deref(), Some("test-display"));
+        assert_eq!(serde_json::to_value(&saved).unwrap()["settingsZoom"], 1.4);
+        assert_eq!(config::load(&state.config_path).0, saved);
     }
 
     #[test]
