@@ -75,6 +75,11 @@ libc = "0.2"
 # sube el piso de GTK (3.22) ni añade crates nuevos.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
+# Linux XDG GlobalShortcuts portal client (#312). ashpd 0.13 resuelve contra
+# zbus 5 (el árbol ya trae zbus 5.19 por Tauri y los plugins; zbus 4 queda
+# sólo para keyring y esto no agrega un tercer zbus mayor).
+ashpd = { version = "0.13", features = ["global_shortcuts"] }
+zbus = "5"
 
 # Solo Linux: la prueba en vivo del ciclo (#179) con un webview real.
 [target.'cfg(target_os = "linux")'.dev-dependencies]
