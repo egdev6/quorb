@@ -90,9 +90,10 @@ pub(crate) fn is_portal_rejection(error: &ashpd::Error) -> bool {
     )
 }
 
+/// `UnknownMethod`/`UnknownInterface` no nombran la interfaz: no se puede confirmar cuál falta.
 pub(crate) fn is_interface_missing(error: &ashpd::Error, interface: &str) -> bool {
-    if matches!(error, ashpd::Error::PortalNotFound(_)) {
-        return true;
+    if let ashpd::Error::PortalNotFound(name) = error {
+        return name.as_str() == interface;
     }
     match zbus_error(error) {
         Some(zbus::Error::MethodError(name, message, ..)) => match name.as_str() {
@@ -168,7 +169,7 @@ pub(crate) mod test_errors {
         )
     }
 
-    pub(crate) fn portal_not_allowed() -> ashpd::Error {
+    pub(crate) fn app_info_not_found() -> ashpd::Error {
         ashpd::Error::Portal(ashpd::PortalError::NotAllowed(
             "App info not found for 'es.egdev.quorb'".into(),
         ))
@@ -237,6 +238,7 @@ mod tests {
             OwnedInterfaceName::try_from(GLOBAL_SHORTCUTS.to_owned()).expect("valid interface"),
         );
         assert!(is_interface_missing(&not_found, GLOBAL_SHORTCUTS));
+        assert!(!is_interface_missing(&not_found, REGISTRY));
         assert!(!is_portal_absent(&not_found));
     }
 
@@ -264,7 +266,7 @@ mod tests {
             ashpd::Error::Zbus(zbus::Error::Failure("connection dropped".into())),
             ashpd::Error::Zbus(zbus::Error::InputOutput(std::io::Error::other("io").into())),
             ashpd::Error::InvalidAppID,
-            test_errors::portal_not_allowed(),
+            test_errors::app_info_not_found(),
             test_errors::invalid_args_for("org.freedesktop.DBus.Properties"),
         ];
         for error in other {

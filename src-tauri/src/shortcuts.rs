@@ -180,7 +180,7 @@ pub(crate) enum SessionKind {
     Wayland { xwayland: bool },
 }
 
-/// Backend que posee los atajos globales en esta corrida (#312, T2).
+/// Backend que posee los atajos globales en esta corrida.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RegistrationRoute {
     /// Windows/macOS.
@@ -801,15 +801,28 @@ mod tests {
 
     #[test]
     fn la_sonda_sola_no_promete_activo() {
-        let mut probe = FakeProbe::new(ProbeOutcome::Present {
+        let present = ProbeOutcome::Present {
             version: 1,
             app_id: AppIdState::Resolved,
-        });
-        let status = probe_shortcut_status(
+        };
+        let mut probe = FakeProbe::new(present);
+        let remapped = probe_shortcut_status(
             SessionKind::Wayland { xwayland: true },
             &mut probe,
             TriggerMatch::Different,
         );
-        assert_eq!(status.state, ShortcutCapability::Remapped);
+        assert_eq!(remapped.state, ShortcutCapability::Remapped);
+        assert_eq!(remapped.detection, present);
+        assert_eq!(remapped.trigger, TriggerMatch::Different);
+
+        let mut probe = FakeProbe::new(present);
+        let uncompared = probe_shortcut_status(
+            SessionKind::Wayland { xwayland: true },
+            &mut probe,
+            TriggerMatch::Unknown,
+        );
+        assert_eq!(uncompared.state, ShortcutCapability::Active);
+        assert_eq!(uncompared.detection, present);
+        assert_eq!(uncompared.trigger, TriggerMatch::Unknown);
     }
 }

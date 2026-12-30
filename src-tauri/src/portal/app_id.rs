@@ -1,7 +1,6 @@
 //! El app-id de la sesión del portal y el `.desktop` que el compositor exige.
 
 use std::ffi::OsStr;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::shortcuts::AppIdState;
@@ -23,7 +22,7 @@ pub(crate) trait HostRegistry {
 pub(crate) trait DesktopEntryFs {
     fn entry_path(&self, app_id: &str) -> Option<PathBuf>;
 
-    fn entry_exists(&self, path: &Path) -> bool;
+    fn entry_is_valid(&self, path: &Path) -> bool;
 
     fn create_entry(&mut self, path: &Path, contents: &str) -> Result<(), String>;
 
@@ -54,8 +53,11 @@ pub(crate) fn user_data_dir(
             return Some(path);
         }
     }
-    let home = home.filter(|value| !value.is_empty())?;
-    Some(PathBuf::from(home).join(".local").join("share"))
+    let home = PathBuf::from(home.filter(|value| !value.is_empty())?);
+    if !home.is_absolute() {
+        return None;
+    }
+    Some(home.join(".local").join("share"))
 }
 
 #[allow(dead_code)]
@@ -93,6 +95,7 @@ fn needs_exec_quoting(exec: &str) -> bool {
                         | '('
                         | ')'
                         | '`'
+                        | '%'
                 )
         })
 }
@@ -105,7 +108,8 @@ fn quote_exec(exec: &str) -> String {
         .replace('\\', "\\\\")
         .replace('"', "\\\"")
         .replace('`', "\\`")
-        .replace('$', "\\$");
+        .replace('$', "\\$")
+        .replace('%', "%%");
     format!("\"{escaped}\"")
 }
 
@@ -150,24 +154,40 @@ impl DesktopEntryFs for UserDesktopEntry {
             .and_then(|data_dir| desktop_entry_path(data_dir, app_id))
     }
 
-    fn entry_exists(&self, path: &Path) -> bool {
-        path.exists()
+    fn entry_is_valid(&self, path: &Path) -> bool {
+        desktop_entry_is_valid_file(path)
     }
 
     fn create_entry(&mut self, path: &Path, contents: &str) -> Result<(), String> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(path)
-        {
-            Ok(mut file) => file
-                .write_all(contents.as_bytes())
-                .map_err(|error| error.to_string()),
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
-            Err(error) => Err(error.to_string()),
+        let temp = path.with_extension("desktop.tmp");
+        if let Err(error) = std::fs::write(&temp, contents.as_bytes()) {
+            let _ = std::fs::remove_file(&temp);
+            return Err(error.to_string());
+        }
+        // `hard_link` no reemplaza: si la entrada apareció tras el chequeo, da AlreadyExists.
+        match std::fs::hard_link(&temp, path) {
+            Ok(()) => {
+                let _ = std::fs::remove_file(&temp);
+                Ok(())
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                if desktop_entry_is_valid_file(path) {
+                    let _ = std::fs::remove_file(&temp);
+                    return Ok(());
+                }
+                let result = std::fs::rename(&temp, path).map_err(|error| error.to_string());
+                if result.is_err() {
+                    let _ = std::fs::remove_file(&temp);
+                }
+                result
+            }
+            Err(error) => {
+                let _ = std::fs::remove_file(&temp);
+                Err(error.to_string())
+            }
         }
     }
 
@@ -184,11 +204,31 @@ pub(crate) enum AppIdResolution {
     PortalUnknown,
 }
 
+fn desktop_entry_is_valid_file(path: &Path) -> bool {
+    std::fs::read_to_string(path).is_ok_and(|contents| {
+        let field = |name: &str| {
+            contents.lines().any(|line| {
+                line.trim()
+                    .strip_prefix(name)
+                    .is_some_and(|value| !value.trim().is_empty())
+            })
+        };
+        contents
+            .lines()
+            .any(|line| line.trim() == "[Desktop Entry]")
+            && contents
+                .lines()
+                .any(|line| line.trim() == "Type=Application")
+            && field("Name=")
+            && field("Exec=")
+    })
+}
+
 fn ensure_desktop_entry(desktop: &mut impl DesktopEntryFs, app_id: &str) -> Result<(), String> {
     let Some(path) = desktop.entry_path(app_id) else {
         return Err("no user data directory for the app-id desktop entry".to_owned());
     };
-    if desktop.entry_exists(&path) {
+    if desktop.entry_is_valid(&path) {
         return Ok(());
     }
     let Some(exec) = desktop.exec_path() else {
@@ -282,7 +322,7 @@ pub(crate) mod test_support {
     pub(crate) struct FakeDesktopEntry {
         pub(crate) data_dir: Option<PathBuf>,
         pub(crate) exec: Option<String>,
-        pub(crate) exists: bool,
+        pub(crate) valid: bool,
         pub(crate) writes: Vec<(PathBuf, String)>,
         pub(crate) write_error: Option<String>,
     }
@@ -292,7 +332,7 @@ pub(crate) mod test_support {
             Self {
                 data_dir: Some(PathBuf::from("/home/user/.local/share")),
                 exec: Some("/usr/bin/quorb".to_owned()),
-                exists: false,
+                valid: false,
                 writes: vec![],
                 write_error: None,
             }
@@ -300,7 +340,7 @@ pub(crate) mod test_support {
 
         pub(crate) fn existing() -> Self {
             Self {
-                exists: true,
+                valid: true,
                 ..Self::new()
             }
         }
@@ -327,8 +367,8 @@ pub(crate) mod test_support {
                 .map(|dir| dir.join("applications").join(format!("{app_id}.desktop")))
         }
 
-        fn entry_exists(&self, _path: &Path) -> bool {
-            self.exists
+        fn entry_is_valid(&self, _path: &Path) -> bool {
+            self.valid
         }
 
         fn create_entry(&mut self, path: &Path, contents: &str) -> Result<(), String> {
@@ -513,7 +553,7 @@ mod tests {
     #[test]
     fn missing_app_info_creates_the_entry_and_retries_register_once() {
         let mut registry =
-            FakeRegistry::new(false, vec![Err(test_errors::portal_not_allowed()), Ok(())]);
+            FakeRegistry::new(false, vec![Err(test_errors::app_info_not_found()), Ok(())]);
         let mut desktop = FakeDesktopEntry::new();
         assert_eq!(
             resolve(&mut registry, &mut desktop, APP_ID),
@@ -537,7 +577,7 @@ mod tests {
     #[test]
     fn existing_desktop_entry_is_not_rewritten_and_register_still_retries_once() {
         let mut registry =
-            FakeRegistry::new(false, vec![Err(test_errors::portal_not_allowed()), Ok(())]);
+            FakeRegistry::new(false, vec![Err(test_errors::app_info_not_found()), Ok(())]);
         let mut desktop = FakeDesktopEntry::existing();
         assert_eq!(
             resolve(&mut registry, &mut desktop, APP_ID),
@@ -567,7 +607,7 @@ mod tests {
     #[test]
     fn write_failure_leaves_the_app_id_rejected_without_retrying_register() {
         let mut registry =
-            FakeRegistry::new(false, vec![Err(test_errors::portal_not_allowed()), Ok(())]);
+            FakeRegistry::new(false, vec![Err(test_errors::app_info_not_found()), Ok(())]);
         let mut desktop = FakeDesktopEntry::failing_write("read-only home");
         assert_eq!(
             resolve(&mut registry, &mut desktop, APP_ID),
@@ -580,7 +620,7 @@ mod tests {
     #[test]
     fn missing_data_dir_is_a_rejected_write_failure_without_retrying_register() {
         let mut registry =
-            FakeRegistry::new(false, vec![Err(test_errors::portal_not_allowed()), Ok(())]);
+            FakeRegistry::new(false, vec![Err(test_errors::app_info_not_found()), Ok(())]);
         let mut desktop = FakeDesktopEntry::without_data_dir();
         assert_eq!(
             resolve(&mut registry, &mut desktop, APP_ID),
@@ -595,8 +635,8 @@ mod tests {
         let mut registry = FakeRegistry::new(
             false,
             vec![
-                Err(test_errors::portal_not_allowed()),
-                Err(test_errors::portal_not_allowed()),
+                Err(test_errors::app_info_not_found()),
+                Err(test_errors::app_info_not_found()),
                 Ok(()),
             ],
         );
@@ -662,8 +702,8 @@ mod tests {
     }
 
     #[test]
-    fn sandboxed_app_never_calls_register_and_is_not_resolved_by_a_skipped_call() {
-        let mut registry = FakeRegistry::new(true, vec![Err(test_errors::portal_not_allowed())]);
+    fn sandboxed_app_resolves_without_register_and_writes_nothing() {
+        let mut registry = FakeRegistry::new(true, vec![Err(test_errors::app_info_not_found())]);
         let mut desktop = FakeDesktopEntry::new();
         assert_eq!(
             resolve(&mut registry, &mut desktop, APP_ID),
@@ -694,7 +734,7 @@ mod tests {
     fn entry_is_created_only_under_the_data_dir_applications_with_the_app_id_name() {
         let root = TempRoot::new("create");
         let mut registry =
-            FakeRegistry::new(false, vec![Err(test_errors::portal_not_allowed()), Ok(())]);
+            FakeRegistry::new(false, vec![Err(test_errors::app_info_not_found()), Ok(())]);
         let mut desktop = UserDesktopEntry::with_paths(
             Some(root.path.clone()),
             Some("/usr/bin/quorb".to_owned()),
@@ -730,9 +770,10 @@ mod tests {
         let applications = root.path.join("applications");
         std::fs::create_dir_all(&applications).unwrap();
         let entry = applications.join(format!("{APP_ID}.desktop"));
-        std::fs::write(&entry, "[Desktop Entry]\nName=Keep me\n").unwrap();
+        let original = "[Desktop Entry]\nType=Application\nName=Keep me\nExec=/keep/me\n";
+        std::fs::write(&entry, original).unwrap();
         let mut registry =
-            FakeRegistry::new(false, vec![Err(test_errors::portal_not_allowed()), Ok(())]);
+            FakeRegistry::new(false, vec![Err(test_errors::app_info_not_found()), Ok(())]);
         let mut desktop = UserDesktopEntry::with_paths(
             Some(root.path.clone()),
             Some("/usr/bin/quorb".to_owned()),
@@ -741,11 +782,99 @@ mod tests {
             resolve(&mut registry, &mut desktop, APP_ID),
             AppIdResolution::State(AppIdState::Resolved)
         );
-        assert_eq!(
-            std::fs::read_to_string(&entry).unwrap(),
-            "[Desktop Entry]\nName=Keep me\n"
-        );
+        assert_eq!(std::fs::read_to_string(&entry).unwrap(), original);
         assert_eq!(registry.registered.len(), 2);
+    }
+
+    #[test]
+    fn failure_while_writing_the_entry_leaves_nothing_at_the_destination() {
+        let root = TempRoot::new("write-failure");
+        let applications = root.path.join("applications");
+        std::fs::create_dir_all(&applications).unwrap();
+        let entry = applications.join(format!("{APP_ID}.desktop"));
+        std::fs::create_dir_all(entry.with_extension("desktop.tmp")).unwrap();
+        let mut desktop = UserDesktopEntry::with_paths(
+            Some(root.path.clone()),
+            Some("/usr/bin/quorb".to_owned()),
+        );
+        assert!(desktop
+            .create_entry(&entry, &desktop_entry_contents("/usr/bin/quorb"))
+            .is_err());
+        assert!(!entry.exists());
+    }
+
+    #[test]
+    fn empty_or_corrupt_entry_is_repaired_and_register_retries_once() {
+        for corrupt in [
+            "",
+            "not a desktop entry",
+            "[Desktop Entry]\nType=Application\nName=Quorb\n",
+        ] {
+            let root = TempRoot::new("repair");
+            let applications = root.path.join("applications");
+            std::fs::create_dir_all(&applications).unwrap();
+            let entry = applications.join(format!("{APP_ID}.desktop"));
+            std::fs::write(&entry, corrupt).unwrap();
+            let mut registry =
+                FakeRegistry::new(false, vec![Err(test_errors::app_info_not_found()), Ok(())]);
+            let mut desktop = UserDesktopEntry::with_paths(
+                Some(root.path.clone()),
+                Some("/usr/bin/quorb".to_owned()),
+            );
+            assert_eq!(
+                resolve(&mut registry, &mut desktop, APP_ID),
+                AppIdResolution::State(AppIdState::Resolved),
+                "{corrupt:?}"
+            );
+            assert_eq!(
+                std::fs::read_to_string(&entry).unwrap(),
+                desktop_entry_contents("/usr/bin/quorb"),
+                "{corrupt:?}"
+            );
+            assert_eq!(registry.registered.len(), 2, "{corrupt:?}");
+        }
+    }
+
+    #[test]
+    fn create_entry_does_not_overwrite_an_existing_valid_entry() {
+        let root = TempRoot::new("race");
+        let applications = root.path.join("applications");
+        std::fs::create_dir_all(&applications).unwrap();
+        let entry = applications.join(format!("{APP_ID}.desktop"));
+        let original = desktop_entry_contents("/keep/me");
+        std::fs::write(&entry, &original).unwrap();
+        let mut desktop = UserDesktopEntry::with_paths(
+            Some(root.path.clone()),
+            Some("/usr/bin/quorb".to_owned()),
+        );
+        let result = desktop.create_entry(&entry, &desktop_entry_contents("/usr/bin/quorb"));
+        assert!(result.is_ok(), "{result:?}");
+        assert_eq!(std::fs::read_to_string(&entry).unwrap(), original);
+        assert_eq!(std::fs::read_dir(&applications).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn unsafe_app_ids_are_rejected_without_writing_or_retrying_register() {
+        for bad_app_id in ["../evil", "a/b", ".", "..", "a\\b", "a\0b"] {
+            let root = TempRoot::new("unsafe-app-id");
+            let mut registry =
+                FakeRegistry::new(false, vec![Err(test_errors::app_info_not_found()), Ok(())]);
+            let mut desktop = UserDesktopEntry::with_paths(
+                Some(root.path.clone()),
+                Some("/usr/bin/quorb".to_owned()),
+            );
+            assert_eq!(
+                resolve(&mut registry, &mut desktop, bad_app_id),
+                AppIdResolution::State(AppIdState::Rejected),
+                "{bad_app_id:?}"
+            );
+            assert_eq!(registry.registered.len(), 1, "{bad_app_id:?}");
+            assert_eq!(
+                std::fs::read_dir(&root.path).unwrap().count(),
+                0,
+                "{bad_app_id:?}"
+            );
+        }
     }
 
     #[test]
@@ -768,6 +897,18 @@ mod tests {
             Some(PathBuf::from("/home/user/.local/share"))
         );
         assert_eq!(user_data_dir(None, None), None);
+    }
+
+    #[test]
+    fn relative_home_has_no_data_dir() {
+        assert_eq!(user_data_dir(None, Some(OsStr::new("relative/home"))), None);
+        assert_eq!(
+            user_data_dir(
+                Some(OsStr::new("relative/xdg")),
+                Some(OsStr::new("relative/home"))
+            ),
+            None
+        );
     }
 
     #[test]
@@ -808,5 +949,23 @@ mod tests {
             spaced.contains("Exec=\"/home/a b/Quorb.AppImage\"\n"),
             "a path with spaces is quoted in Exec: {spaced}"
         );
+    }
+
+    #[test]
+    fn quote_exec_quotes_and_escapes_special_characters() {
+        for (exec, expected) in [
+            ("/home/a b/quorb", "\"/home/a b/quorb\""),
+            ("/home/a\"b/quorb", "\"/home/a\\\"b/quorb\""),
+            ("/home/a\\b/quorb", "\"/home/a\\\\b/quorb\""),
+            ("/home/a$b/quorb", "\"/home/a\\$b/quorb\""),
+            ("/home/a`b/quorb", "\"/home/a\\`b/quorb\""),
+            ("/home/a%b/quorb", "\"/home/a%%b/quorb\""),
+        ] {
+            assert_eq!(quote_exec(exec), expected, "{exec:?}");
+            assert!(
+                desktop_entry_contents(exec).contains(&format!("Exec={expected}\n")),
+                "{exec:?}"
+            );
+        }
     }
 }

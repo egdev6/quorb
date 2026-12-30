@@ -23,7 +23,8 @@ pub(crate) async fn probe_portal_with(
     desktop: &mut impl DesktopEntryFs,
     app_id: &str,
 ) -> ProbeOutcome {
-    // `Register` va primero: es la llamada que separa "no hay portal" de "el portal rechazó el app-id".
+    // `Register` va primero: es la llamada que separa "no hay portal" de
+    // "el portal rechazó el app-id".
     let app_id = match resolve_app_id(backend, desktop, app_id).await {
         AppIdResolution::State(state) => state,
         AppIdResolution::PortalAbsent => return ProbeOutcome::Absent,
@@ -61,7 +62,8 @@ impl PortalProbeBackend for AshpdProbeBackend {
     fn global_shortcuts_version<'a>(&'a mut self) -> BoxFuture<'a, Result<u32, ashpd::Error>> {
         Box::pin(async move {
             let connection = self.registry.connection().clone();
-            // `ashpd` colapsa todo fallo de `version` en v1: la propiedad leída directo es la llamada real.
+            // `ashpd` colapsa todo fallo de `version` en v1: la propiedad leída
+            // directo es la llamada real.
             let proxy: zbus::Proxy<'_> = zbus::proxy::Builder::new(&connection)
                 .destination(PORTAL_DESTINATION)?
                 .path(PORTAL_PATH)?
@@ -110,7 +112,8 @@ impl PortalProbe {
 
 impl ShortcutProbe for PortalProbe {
     fn probe(&mut self) -> ProbeOutcome {
-        // El seam es síncrono y D-Bus asíncrono: el future corre en su hilo y un pánico queda `Unknown`.
+        // El seam es síncrono y D-Bus asíncrono: el future corre en su hilo
+        // y un pánico queda `Unknown`.
         std::thread::scope(|scope| {
             scope
                 .spawn(|| tauri::async_runtime::block_on(self.probe_async()))
@@ -268,7 +271,7 @@ mod tests {
     fn missing_app_info_creates_the_entry_and_retries_register_once() {
         let mut backend = FakeBackend::new(
             false,
-            vec![Err(test_errors::portal_not_allowed()), Ok(())],
+            vec![Err(test_errors::app_info_not_found()), Ok(())],
             vec![Ok(2)],
         );
         let mut desktop = FakeDesktopEntry::new();

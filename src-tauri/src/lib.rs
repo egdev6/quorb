@@ -241,11 +241,11 @@ type ShortcutEntry<'a> = (&'static str, &'static str, &'a str);
 
 /// Decisión pura de registro de atajos (issue #181, ajuste del mantenedor):
 /// dada la config, si el backend de registro está degradado bajo Wayland y el
-/// resultado de registrar cada atajo, arma el map y separa **errores reales** (combinación no válida o fallo de
-/// `register`) de **avisos de capacidad** (bajo Wayland el registro
-/// X11/XWayland puede no tener efecto global aunque `register()` devuelva
-/// `Ok`). Con `enabled: false` no hay registro ni falso aviso. Pura: los
-/// tests cubren la matriz completa sin `AppHandle`.
+/// resultado de registrar cada atajo, arma el map y separa **errores reales**
+/// (combinación no válida o fallo de `register`) de **avisos de capacidad**
+/// (bajo Wayland el registro X11/XWayland puede no tener efecto global aunque
+/// `register()` devuelva `Ok`). Con `enabled: false` no hay registro ni falso
+/// aviso. Pura: los tests cubren la matriz completa sin `AppHandle`.
 ///
 /// El registro entra por el seam `ShortcutRegistrar` (#312) y no por un
 /// `impl FnMut` directo: así el cliente del portal entra después detrás del
