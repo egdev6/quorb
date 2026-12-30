@@ -180,6 +180,20 @@ pub(crate) enum SessionKind {
     Wayland { xwayland: bool },
 }
 
+/// Backend que posee los atajos globales en esta corrida.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RegistrationRoute {
+    /// Windows/macOS.
+    Native,
+    /// Linux.
+    X11,
+}
+
+/// El aviso de #181 describe al grab X11 bajo Wayland, no a la sesión.
+pub(crate) fn degraded_under_wayland(route: RegistrationRoute, wayland: bool) -> bool {
+    route == RegistrationRoute::X11 && wayland
+}
+
 /// Estado de capacidad de un atajo global: qué se puede garantizar de él.
 #[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -773,5 +787,42 @@ mod tests {
         .supports_configure());
         assert!(!ProbeOutcome::Absent.supports_configure());
         assert!(!ProbeOutcome::Unknown.supports_configure());
+    }
+
+    // --- Ruta de registro y aviso de #181 -----------------------------------
+
+    #[test]
+    fn el_aviso_181_depende_de_la_ruta_x11_y_de_wayland() {
+        assert!(degraded_under_wayland(RegistrationRoute::X11, true));
+        assert!(!degraded_under_wayland(RegistrationRoute::X11, false));
+        assert!(!degraded_under_wayland(RegistrationRoute::Native, true));
+        assert!(!degraded_under_wayland(RegistrationRoute::Native, false));
+    }
+
+    #[test]
+    fn la_sonda_sola_no_promete_activo() {
+        let present = ProbeOutcome::Present {
+            version: 1,
+            app_id: AppIdState::Resolved,
+        };
+        let mut probe = FakeProbe::new(present);
+        let remapped = probe_shortcut_status(
+            SessionKind::Wayland { xwayland: true },
+            &mut probe,
+            TriggerMatch::Different,
+        );
+        assert_eq!(remapped.state, ShortcutCapability::Remapped);
+        assert_eq!(remapped.detection, present);
+        assert_eq!(remapped.trigger, TriggerMatch::Different);
+
+        let mut probe = FakeProbe::new(present);
+        let uncompared = probe_shortcut_status(
+            SessionKind::Wayland { xwayland: true },
+            &mut probe,
+            TriggerMatch::Unknown,
+        );
+        assert_eq!(uncompared.state, ShortcutCapability::Active);
+        assert_eq!(uncompared.detection, present);
+        assert_eq!(uncompared.trigger, TriggerMatch::Unknown);
     }
 }

@@ -27,6 +27,9 @@ mod nexo_policy;
 // sólo existe en Linux.
 #[cfg(target_os = "linux")]
 mod pointer_crossing;
+// El cliente del portal de atajos globales (#312): sólo Linux tiene compositor.
+#[cfg(target_os = "linux")]
+mod portal;
 mod providers;
 mod secrets;
 // El modelo de estados y la sonda del portal (#312) todavía no los consume
@@ -68,7 +71,7 @@ pub mod wsl;
 use config::{AppConfig, ConfigOrigin};
 use model::UsageReport;
 use serde::{Deserialize, Serialize};
-use shortcuts::ShortcutRegistrar;
+use shortcuts::{degraded_under_wayland, RegistrationRoute, ShortcutRegistrar};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 #[cfg(windows)]
@@ -213,9 +216,16 @@ fn apply_shortcuts(app: &AppHandle, cfg: &config::ShortcutsConfig) {
         ("open_peak", "Abrir el más cargado", cfg.open_peak.as_str()),
         ("refresh", "Actualizar", cfg.refresh.as_str()),
     ];
+    // La ruta dice qué backend es dueño de los atajos (#312): en Linux el grab
+    // de X11, en Windows y macOS el registro nativo.
+    let route = if cfg!(target_os = "linux") {
+        RegistrationRoute::X11
+    } else {
+        RegistrationRoute::Native
+    };
     let (map, errors, warnings) = compute_shortcuts(
         cfg.enabled,
-        wm_compat::is_wayland_session(),
+        degraded_under_wayland(route, wm_compat::is_wayland_session()),
         &entries,
         &mut |sc: &Shortcut| gs.register(sc.clone()).map_err(|e| e.to_string()),
     );
@@ -232,12 +242,12 @@ fn apply_shortcuts(app: &AppHandle, cfg: &config::ShortcutsConfig) {
 type ShortcutEntry<'a> = (&'static str, &'static str, &'a str);
 
 /// Decisión pura de registro de atajos (issue #181, ajuste del mantenedor):
-/// dada la config, la sesión y el resultado de registrar cada atajo, arma el
-/// map y separa **errores reales** (combinación no válida o fallo de
-/// `register`) de **avisos de capacidad** (bajo Wayland el registro
-/// X11/XWayland puede no tener efecto global aunque `register()` devuelva
-/// `Ok`). Con `enabled: false` no hay registro ni falso aviso. Pura: los
-/// tests cubren la matriz completa sin `AppHandle`.
+/// dada la config, si el backend de registro está degradado bajo Wayland y el
+/// resultado de registrar cada atajo, arma el map y separa **errores reales**
+/// (combinación no válida o fallo de `register`) de **avisos de capacidad**
+/// (bajo Wayland el registro X11/XWayland puede no tener efecto global aunque
+/// `register()` devuelva `Ok`). Con `enabled: false` no hay registro ni falso
+/// aviso. Pura: los tests cubren la matriz completa sin `AppHandle`.
 ///
 /// El registro entra por el seam `ShortcutRegistrar` (#312) y no por un
 /// `impl FnMut` directo: así el cliente del portal entra después detrás del
@@ -245,7 +255,7 @@ type ShortcutEntry<'a> = (&'static str, &'static str, &'a str);
 /// trait mantiene el caso simple — un closure — funcionando igual.
 fn compute_shortcuts(
     enabled: bool,
-    wayland: bool,
+    degraded_under_wayland: bool,
     entries: &[ShortcutEntry<'_>],
     registrar: &mut impl ShortcutRegistrar,
 ) -> (Vec<(Shortcut, &'static str)>, Vec<String>, Vec<String>) {
@@ -263,7 +273,7 @@ fn compute_shortcuts(
             Ok(sc) => match registrar.register(&sc) {
                 Ok(()) => {
                     map.push((sc, action));
-                    if wayland {
+                    if degraded_under_wayland {
                         warnings.push(wayland_shortcut_warning(label, text));
                     }
                 }
