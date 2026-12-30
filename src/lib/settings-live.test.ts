@@ -133,6 +133,29 @@ describe('createLiveSaver (autosave vivo de #97)', () => {
     expect(live.getState().error).toBeNull();
   });
 
+  it.each([
+    ['settingsZoomError', 'El zoom no se aplicó', { settingsZoom: 1.5 }],
+    ['nativeError', 'No se pudo aplicar «siempre encima»', { alwaysOnTop: false }],
+  ] as const)('retries only the failed native effect reported by %s', async (field, message, retry) => {
+    vi.useFakeTimers();
+    const patch = { settingsZoom: 1.5, alwaysOnTop: false };
+    const saved = cfg(patch);
+    const save = vi
+      .fn<LiveSave>()
+      .mockResolvedValueOnce({ config: saved, [field]: message })
+      .mockResolvedValueOnce(ok(saved));
+    const onSaved = vi.fn();
+    const live = createLiveSaver({ delay: 120, save, onSaved });
+    live.push(patch);
+    await expect(live.flush()).rejects.toThrow(message);
+    expect(onSaved).toHaveBeenCalledWith(saved, patch);
+    expect(live.getState()).toEqual({ saving: false, error: message, pending: false, saveError: null });
+
+    await live.retry();
+    expect(save.mock.calls).toEqual([[patch], [retry]]);
+    expect(live.getState()).toEqual({ saving: false, error: null, pending: false, saveError: null });
+  });
+
   it('notifies subscribers of state changes', async () => {
     vi.useFakeTimers();
     const save = vi.fn(async () => ok(cfg()));

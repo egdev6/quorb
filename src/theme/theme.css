@@ -382,9 +382,13 @@ html[data-window='settings'] body { background: var(--color-bg-canvas); color: v
 
 @media (max-width: 760px) {
   .q-settings__content { padding: 20px 18px; }
+  .q-head h1 { overflow-wrap: anywhere; }
   .q-foot { padding: 12px 18px; }
   .q-grid-2 { grid-template-columns: 1fr; }
   .q-grid-2--lead > .q-section:first-child { grid-row: auto; }
+  /* Deja que Restablecer baje de fila antes de comprimir el slider. */
+  .q-preview { flex-wrap: wrap; row-gap: var(--space-3); }
+  .q-preview > .q-preview-field { flex-basis: max-content; }
 }
 
 /* ───────── 6 · panel lateral de configuración del proveedor ───────── */

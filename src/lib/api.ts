@@ -23,14 +23,14 @@ export interface WidgetPatch {
   accentColor?: string;
 }
 
-/**
- * Resultado de un patch atómico. `nativeError` describe un efecto nativo (p. ej.
- * «siempre encima») que falló **después** de que la config ya quedara persistida:
- * es un estado parcial recuperable, nunca un éxito total ni un rollback.
- */
+type LiveConfigPatch = WidgetPatch & Pick<AppConfig, 'settingsZoom'>;
+
+/** Config persistida y posibles efectos nativos fallidos que se pueden reintentar. */
 export interface ConfigPatchOutcome {
   config: AppConfig;
+  /** Fallo de «siempre encima». */
   nativeError: string | null;
+  settingsZoomError?: string;
 }
 
 /**
@@ -44,7 +44,7 @@ export interface DockPlacementRequest {
 }
 
 /** Patch atómico con resultado completo (config + posible fallo nativo). */
-const patchConfigOutcome = (patch: WidgetPatch) => invoke<ConfigPatchOutcome>('patch_config', { patch });
+const patchConfigOutcome = (patch: LiveConfigPatch) => invoke<ConfigPatchOutcome>('patch_config', { patch });
 
 export const api = {
   getConfig: () => invoke<AppConfig>('get_config'),

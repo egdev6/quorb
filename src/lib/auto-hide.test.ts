@@ -162,6 +162,9 @@ const widgetEffects = vi.hoisted(() => ({
   windows: vi.fn(),
   cursorPosition: vi.fn(),
   monitors: vi.fn(),
+  currentMonitor: vi.fn(),
+  primaryMonitor: vi.fn(),
+  notification: vi.fn(),
   patch: vi.fn(),
   placement: vi.fn(),
   stateWrite: vi.fn(),
@@ -256,8 +259,15 @@ vi.mock('@tauri-apps/api/window', () => ({
     startDragging: widgetEffects.startDragging,
   }),
   availableMonitors: widgetEffects.monitors,
+  currentMonitor: widgetEffects.currentMonitor,
+  primaryMonitor: widgetEffects.primaryMonitor,
   getAllWindows: widgetEffects.windows,
   cursorPosition: widgetEffects.cursorPosition,
+}));
+vi.mock('@tauri-apps/plugin-notification', () => ({
+  isPermissionGranted: vi.fn(async () => true),
+  requestPermission: vi.fn(),
+  sendNotification: widgetEffects.notification,
 }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn(async (name: string, handler: (event?: { payload?: unknown }) => void) => {
@@ -1808,13 +1818,19 @@ describe('the detail follows the strip when the backend reconciles the screen (#
 // el front reacciona al evento y no sondea por reloj.
 describe('the strip follows monitor changes by event (#314)', () => {
   const monitor = { name: 'display', scaleFactor: 1, position: { x: 0, y: 0 }, size: { width: 1920, height: 1080 } };
-  const geo = {
-    area: { x: 0, y: 0, w: 1920, h: 1080 },
-    sf: 1,
-    monitor: 'display',
-    screen: { x: 0, y: 0, width: 1920, height: 1080 },
+  const primary = {
+    name: 'Retina',
+    scaleFactor: 2,
+    position: { x: 0, y: 0 },
+    size: { width: 2880, height: 1800 },
+    workArea: { position: { x: 0, y: 48 }, size: { width: 2880, height: 1752 } },
   };
-  const config = { dockMonitor: 'display', accounts: [], nineRouter: { baseUrl: '' } };
+  const external = { ...monitor, position: { x: -640, y: -1692 }, size: { width: 3008, height: 1692 } };
+  const side = { ...monitor, name: 'side', position: { x: 2880, y: 0 } };
+  const primaryBounds = { x: 1126, y: 48, w: 800, h: 160, anchor: 'top', scale: 2 };
+  const externalBounds = { x: 754, y: -1692, w: 400, h: 80, anchor: 'top', scale: 1 };
+  const sideBounds = { x: 3698, y: 0, w: 400, h: 80, anchor: 'top', scale: 1 };
+  const config = { dockMonitor: 'display', dockOffset: 0.53, accounts: [], nineRouter: { baseUrl: '' } };
 
   const flush = async () => {
     for (let i = 0; i < 24; i++) await Promise.resolve();
@@ -1829,16 +1845,19 @@ describe('the strip follows monitor changes by event (#314)', () => {
       clearInterval: globalThis.clearInterval,
     });
   };
-  /** Renderiza el Widget y devuelve el efecto del monitor (su única dependencia es `dockMonitor`). */
-  const mountMonitorEffect = () => {
-    widgetEffects.states[SLOT.config] = config;
-    widgetEffects.states[SLOT.geo] = geo;
-    widgetEffects.states[SLOT.stripSize] = { w: 400, h: 80 };
+  const renderWidget = () => {
     widgetEffects.stateIndex = 0;
     widgetEffects.refIndex = 0;
     widgetEffects.effects = [];
     renderToStaticMarkup(createElement(Widget));
-    const effect = widgetEffects.effects.find((e) => e.deps?.length === 1 && e.deps[0] === 'display');
+  };
+  /** Renderiza el Widget y devuelve el efecto del monitor (su única dependencia es `dockMonitor`). */
+  const mountMonitorEffect = (dockMonitor: string | null = config.dockMonitor) => {
+    widgetEffects.states[SLOT.config] = { ...config, dockMonitor };
+    widgetEffects.states[SLOT.geo] = null;
+    widgetEffects.states[SLOT.stripSize] = { w: 400, h: 80 };
+    renderWidget();
+    const effect = widgetEffects.effects.find((e) => e.deps?.length === 1 && e.deps[0] === dockMonitor);
     expect(effect).toBeDefined();
     if (!effect) throw new Error('efecto del monitor no encontrado');
     return () => effect.run();
@@ -1846,11 +1865,33 @@ describe('the strip follows monitor changes by event (#314)', () => {
   const fireMonitorsChanged = () => {
     for (const handler of widgetEffects.listeners.get('monitors-changed') ?? []) handler();
   };
+  /** Commit the geometry lookup and run the real placement effect up to the native API. */
+  const placeWidget = async () => {
+    await flush();
+    renderWidget();
+    widgetEffects.refs[SLOT.stripRef].current = { dataset: {} };
+    widgetEffects.refs[SLOT.peekRef].current = { dataset: {} };
+    vi.stubGlobal('getComputedStyle', () => ({}));
+    const { effects, states } = widgetEffects;
+    const effect = effects.find(({ deps }) => deps?.[0] === states[SLOT.geo] && deps?.[1] === states[SLOT.stripSize]);
+    if (!effect) throw new Error('efecto de colocación no encontrado');
+    const cleanup = effect.run();
+    await flush();
+    if (typeof cleanup === 'function') cleanup();
+  };
+  const expectNoDockWritesOrNotice = () => {
+    expect(widgetEffects.patch).not.toHaveBeenCalled();
+    expect(widgetEffects.placement).not.toHaveBeenCalled();
+    expect(widgetEffects.notification).not.toHaveBeenCalled();
+  };
 
   beforeEach(() => {
     widgetEffects.listeners.delete('monitors-changed');
     widgetEffects.unlistened = [];
     widgetEffects.monitors.mockResolvedValue([monitor]);
+    widgetEffects.currentMonitor.mockResolvedValue(null);
+    widgetEffects.primaryMonitor.mockResolvedValue(null);
+    widgetEffects.bounds.mockResolvedValue({ status: 'unverified', bounds: null });
   });
 
   afterEach(() => {
@@ -1858,6 +1899,7 @@ describe('the strip follows monitor changes by event (#314)', () => {
     widgetEffects.states = [];
     widgetEffects.refs = [];
     widgetEffects.effects = [];
+    widgetEffects.phase = undefined;
     vi.resetAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
@@ -1920,6 +1962,68 @@ describe('the strip follows monitor changes by event (#314)', () => {
     expect(widgetEffects.monitors).toHaveBeenCalledTimes(3);
     expect(widgetEffects.states[SLOT.geo]).not.toBe(before);
     expect(widgetEffects.states[SLOT.geo]).toMatchObject({ sf: 2, area: { x: 0, y: 0, w: 960, h: 540 } });
+  });
+
+  it('docks the automatic peek on the Retina primary, not the current display above it (#113)', async () => {
+    widgetEffects.phase = 'hidden';
+    widgetEffects.monitors.mockResolvedValue([external, primary]);
+    widgetEffects.currentMonitor.mockResolvedValue(external);
+    widgetEffects.primaryMonitor.mockResolvedValue(primary);
+
+    mountMonitorEffect(null)();
+    await placeWidget();
+
+    expect(widgetEffects.bounds.mock.calls).toEqual([[{ x: 1478, y: 48, w: 96, h: 48, anchor: 'top', scale: 2 }]]);
+    expectNoDockWritesOrNotice();
+  });
+
+  it('keeps a connected, explicitly selected external display without moving again or warning (#113)', async () => {
+    widgetEffects.monitors.mockResolvedValue([primary, side, external]);
+    widgetEffects.currentMonitor.mockResolvedValue(side);
+    widgetEffects.primaryMonitor.mockResolvedValue(primary);
+
+    mountMonitorEffect(external.name)();
+    await placeWidget();
+    fireMonitorsChanged();
+    await placeWidget();
+
+    expect(widgetEffects.bounds.mock.calls).toEqual([[externalBounds]]);
+    expectNoDockWritesOrNotice();
+  });
+
+  it('temporarily docks on the primary when the saved display disconnects and returns on reconnect (#113, #314)', async () => {
+    widgetEffects.monitors.mockResolvedValue([side, primary, external]);
+    widgetEffects.currentMonitor.mockResolvedValue(side);
+    widgetEffects.primaryMonitor.mockResolvedValue(primary);
+
+    mountMonitorEffect(external.name)();
+    await placeWidget();
+    widgetEffects.monitors.mockResolvedValue([side, primary]);
+    fireMonitorsChanged();
+    await placeWidget();
+    widgetEffects.monitors.mockResolvedValue([side, primary, external]);
+    fireMonitorsChanged();
+    await placeWidget();
+
+    expect(widgetEffects.bounds.mock.calls).toEqual([[externalBounds], [primaryBounds], [externalBounds]]);
+    expectNoDockWritesOrNotice();
+  });
+
+  it.each([
+    { fallback: 'the current monitor', all: [external, side], current: side, expected: [[sideBounds]] },
+    { fallback: 'the first available monitor', all: [external, side], current: null, expected: [[externalBounds]] },
+    { fallback: 'no monitor', all: [], current: null, expected: [] },
+  ])('falls back to $fallback safely when there is no primary (#113)', async ({ all, current, expected }) => {
+    widgetEffects.monitors.mockResolvedValue(all);
+    widgetEffects.currentMonitor.mockResolvedValue(current);
+    widgetEffects.primaryMonitor.mockRejectedValue(new Error('no primary monitor'));
+
+    mountMonitorEffect(null)();
+    await placeWidget();
+
+    expect(widgetEffects.bounds.mock.calls).toEqual(expected);
+    if (!expected.length) expect(widgetEffects.show).not.toHaveBeenCalled();
+    expectNoDockWritesOrNotice();
   });
 
   it('unsubscribes from monitors-changed on cleanup', async () => {

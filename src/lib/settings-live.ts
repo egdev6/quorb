@@ -11,8 +11,10 @@ import type { AppConfig } from './types';
 export interface LiveSaveOutcome {
   /** Config ya persistida (autoridad de sanitize/persist del backend). */
   config: AppConfig;
-  /** Fallo del efecto nativo (p. ej. «siempre encima»): persistido pero no aplicado. */
+  /** Fallo de «siempre encima»: persistido pero no aplicado. */
   nativeError?: string | null;
+  /** Fallo del zoom de Ajustes: persistido pero no aplicado. */
+  settingsZoomError?: string;
 }
 
 export type LiveSave = (patch: Partial<AppConfig>) => Promise<LiveSaveOutcome>;
@@ -155,8 +157,8 @@ export function createLiveSaver(options: LiveSaverOptions): LiveSaver {
         const keys = Object.keys(patch) as (keyof AppConfig)[];
         for (const key of keys) canonical[key] = outcome.config[key] as never;
         for (const key of keys) {
-          // Solo el efecto nativo de «siempre encima» puede fallar tras persistir.
-          if (key === 'alwaysOnTop' && outcome.nativeError) failures.set(key, { value: patch[key], message: outcome.nativeError, kind: 'native' });
+          const message = key === 'alwaysOnTop' ? outcome.nativeError : key === 'settingsZoom' ? outcome.settingsZoomError : undefined;
+          if (message) failures.set(key, { value: patch[key], message, kind: 'native' });
           else failures.delete(key);
         }
         options.onSaved?.(outcome.config, patch);

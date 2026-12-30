@@ -211,6 +211,8 @@ export interface AppConfig {
   locale: Locale;
   /** El usuario ya eligió idioma en el selector de primer arranque (#235). */
   localeSelected: boolean;
+  /** Factor de zoom nativo solo de Ajustes; ausente = 1 (100 %). */
+  settingsZoom?: number;
   refreshMinutes: number;
   /** Entorno donde viven los CLIs y sus sesiones: `host` o `wsl` (#91/#92) */
   sessionEnv: 'host' | 'wsl';

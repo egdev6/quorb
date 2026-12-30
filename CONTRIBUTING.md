@@ -24,22 +24,25 @@ npm run app:dev
 
 ### Commands
 
-These are the scripts declared in `package.json`:
+Common development commands:
 
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Frontend development server |
 | `npm run build` | Type-check and build the frontend |
 | `npm run typecheck` | TypeScript checks |
-| `npm test` | Vitest tests plus the release scripts' Node tests |
+| `npm test` | Vitest tests plus the scripts' Node tests |
 | `cd src-tauri; cargo test` | Rust tests |
 | `npm run check` | Biome lint + format check (CI runs `npx biome ci`) |
 | `npm run check:fix` | Apply Biome safe fixes and formatting |
 | `npm run lint` / `npm run format` | Biome lint only / write formatting only |
 | `npm run hooks:install` | Install the Lefthook `pre-push` hook (once per clone) |
 | `node scripts/i18n-inventory.mjs` | Regenerate `docs/i18n-inventory.md` (CI runs it with `--check`); `--sites` prints `path:line \| text` rows |
-| `npm run app:dev` | Run the desktop app with hot reload |
-| `npm run app:build` | Build a local (unsigned) installer |
+| `node scripts/preflight.mjs` | Check Windows prerequisites without starting Tauri |
+| `npm run app:dev` | Run the desktop app with hot reload after the Windows preflight |
+| `npm run app:build` | Build a local (unsigned) installer after the Windows preflight |
+
+On Windows, the preflight reports missing prerequisites with installation links before Tauri starts. It never installs anything or changes `PATH`. On Linux and macOS it exits silently without checking.
 
 ### Design system
 
@@ -257,21 +260,24 @@ npm run app:dev
 
 ### Comandos
 
-Estos son los scripts declarados en `package.json`:
+Comandos habituales de desarrollo:
 
 | Comando | Función |
 | --- | --- |
 | `npm run dev` | Servidor de desarrollo del frontend |
 | `npm run build` | Comprobar tipos y compilar el frontend |
 | `npm run typecheck` | Comprobar TypeScript |
-| `npm test` | Tests de Vitest y tests Node de los scripts de release |
+| `npm test` | Tests de Vitest y tests Node de los scripts |
 | `cd src-tauri; cargo test` | Tests de Rust |
 | `npm run check` | Lint y comprobación de formato con Biome (CI ejecuta `npx biome ci`) |
 | `npm run check:fix` | Aplicar los arreglos seguros y el formato de Biome |
 | `npm run lint` / `npm run format` | Solo lint de Biome / solo escribir el formato |
 | `npm run hooks:install` | Instalar el hook `pre-push` de Lefthook (una vez por clon) |
-| `npm run app:dev` | Ejecutar la app de escritorio con hot reload |
-| `npm run app:build` | Compilar un instalador local (sin firma) |
+| `node scripts/preflight.mjs` | Comprobar los requisitos de Windows sin iniciar Tauri |
+| `npm run app:dev` | Ejecutar la app de escritorio con hot reload tras comprobar los requisitos de Windows |
+| `npm run app:build` | Compilar un instalador local (sin firma) tras comprobar los requisitos de Windows |
+
+En Windows, la comprobación indica qué requisitos faltan y enlaza las instrucciones de instalación antes de iniciar Tauri. No instala nada ni modifica `PATH`. En Linux y macOS termina sin comprobar ni mostrar nada.
 
 ### Sistema de diseño
 

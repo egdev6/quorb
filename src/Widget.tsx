@@ -107,8 +107,9 @@ function geoOf(m: Monitor): Geo {
 
 async function resolveGeo(name: string | null): Promise<Geo | null> {
   const all = await availableMonitors().catch(() => [] as Monitor[]);
+  // El principal es sólo el respaldo de la solicitud (#113); no sustituye el monitor guardado (#314).
   const m =
-    (name ? all.find((x) => x.name === name) : undefined) ?? (await currentMonitor().catch(() => null)) ?? (await primaryMonitor().catch(() => null)) ?? all[0];
+    (name ? all.find((x) => x.name === name) : undefined) ?? (await primaryMonitor().catch(() => null)) ?? (await currentMonitor().catch(() => null)) ?? all[0];
   return m ? geoOf(m) : null;
 }
 
@@ -726,7 +727,7 @@ export function Widget() {
   }, [refresh]);
 
   // ───── monitor (y cambios de resolución / barra de tareas) ─────
-  // Se resuelve aunque la config aún no haya llegado (monitor actual/principal),
+  // Se resuelve aunque la config aún no haya llegado (monitor principal por defecto),
   // para que la tira no quede vacía ni en una posición arbitraria si el primer
   // getConfig agota sus reintentos.
   const dockMonitor = config ? config.dockMonitor : null;

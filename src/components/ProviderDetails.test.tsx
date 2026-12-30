@@ -121,6 +121,14 @@ describe('provider detail sections', () => {
     expect(history.indexOf('Tokens por día')).toBeLessThan(history.indexOf('</details>'));
   });
 
+  it('shows the actual daily maximum even when all days have zero tokens', () => {
+    const daily = report.daily?.map((day) => ({ ...day, value: 0 }));
+    const empty = renderToStaticMarkup(<ProviderDetails report={{ ...report, daily }} locale="en" />);
+    expect(empty).toContain('>max. 0<');
+    expect(empty).not.toContain('NaN');
+    expect(renderToStaticMarkup(<ProviderDetails report={report} locale="en" />)).toContain('>max. 20<');
+  });
+
   it('keeps the risk notice outside both disclosures', () => {
     const html = renderToStaticMarkup(
       <ProviderDetails
