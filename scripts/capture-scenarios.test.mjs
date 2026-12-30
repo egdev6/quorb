@@ -52,8 +52,35 @@ test('still scenarios also publish the contextual widget, fitted detail and both
   ]) {
     assert.ok(Object.hasOwn(manifest.pantallas, id), id);
   }
-  assert.equal(manifest.tomas, undefined);
   assert.equal(manifest.nativo, undefined);
+});
+
+test('published tomas pair manifest metadata with executable grabar functions', async () => {
+  const manifest = readManifest();
+  const module = await loadScenarios(manifest);
+  const ids = ['web-detalle-al-lado', 'web-ajustes-con-sitio'];
+  const durations = { 'web-detalle-al-lado': 13, 'web-ajustes-con-sitio': 15 };
+  assert.deepEqual(Object.keys(manifest.tomas), ids);
+  assert.deepEqual(Object.keys(module.tomas), ids);
+  for (const id of ids) {
+    const entry = manifest.tomas[id];
+    assert.equal(typeof entry.descripcion, 'string');
+    assert.ok(entry.descripcion.length > 0, id);
+    assert.equal(typeof entry.uso, 'string');
+    assert.ok(entry.uso.length > 0, id);
+    assert.ok(Array.isArray(entry.no_cubierto), id);
+    assert.ok(
+      entry.no_cubierto.every((item) => typeof item === 'string'),
+      id,
+    );
+    assert.ok(Number.isInteger(entry.duracion_s) && entry.duracion_s >= 1 && entry.duracion_s <= 120, id);
+    assert.equal(entry.duracion_s, durations[id]);
+    assert.ok(Number.isInteger(entry.viewport?.width) && entry.viewport.width > 0, id);
+    assert.ok(Number.isInteger(entry.viewport?.height) && entry.viewport.height > 0, id);
+    const { grabar, ...metadata } = module.tomas[id];
+    assert.equal(typeof grabar, 'function', id);
+    assert.deepEqual(metadata, entry, id);
+  }
 });
 
 test('the capabilities snapshot matches manifest screen IDs, purposes, viewports and the package version', async () => {

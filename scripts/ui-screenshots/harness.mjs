@@ -94,8 +94,8 @@ export async function installCaptureScripts(page, mock, manualFrames = false) {
   await page.addInitScript(installTauriMock, mock);
 }
 
-export async function withCapturePage(context, url, name, capture) {
-  const page = await context.newPage();
+export async function withCapturePage(context, url, name, capture, existingPage) {
+  const page = existingPage ?? (await context.newPage());
   page.setDefaultTimeout(6000);
   const pageErrors = [];
   const networkErrors = [];
