@@ -108,5 +108,33 @@
       "condiciones": ["Mismo encuadre que el menú desplegado. Se comprueba el umbral de plegado antes de fotografiarlo."],
       "no_cubierto": ["Persistencia fuera del navegador; no se fotografía el cambio automático de tamaño."]
     }
+  },
+  "tomas": {
+    "web-detalle-al-lado": {
+      "descripcion": "Se abre el detalle de NaN Builders · DEMO junto a la tira lateral y, a los 2,5 s, se despliega su Historial.",
+      "uso": "Mostrar cómo el panel se reajusta sin pisar la tira ni cortar el pie.",
+      "no_cubierto": [
+        "Posicionamiento por el gestor de ventanas y ventanas nativas reales.",
+        "Historiales y consumos reales de proveedores."
+      ],
+      "duracion_s": 13,
+      "viewport": {
+        "width": 380,
+        "height": 526
+      }
+    },
+    "web-ajustes-con-sitio": {
+      "descripcion": "Ajustes a escala real en español: se pliega el menú de Proveedores, se muestra la ayuda de Atajos y se abre Apariencia.",
+      "uso": "Mostrar el plegado del menú, la ayuda al pasar el puntero y la navegación a Apariencia.",
+      "no_cubierto": [
+        "Guardado de cambios, credenciales y conexión real con proveedores.",
+        "Persistencia del menú plegado fuera del navegador."
+      ],
+      "duracion_s": 15,
+      "viewport": {
+        "width": 1040,
+        "height": 920
+      }
+    }
   }
 }

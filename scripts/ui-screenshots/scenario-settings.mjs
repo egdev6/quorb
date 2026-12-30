@@ -31,7 +31,7 @@ async function regions(page, h, crop, regions) {
   return Object.fromEntries(Object.keys(regions).map((name) => [name, `[data-capture-region="${name}"]`]));
 }
 
-const fixture = (...args) => {
+export const settingsFixture = (...args) => {
   const data = makeFixture(...args);
   // One enabled API provider reports no configured key; nothing reads the secure store.
   data.responses.secret_status = { resend_api_key: true };
@@ -149,7 +149,7 @@ export function captureSettingsMenu(context, app, view, h) {
     });
   };
   return captureView(context, app.base, 'es', view, app.version, capture, {
-    fixture,
+    fixture: settingsFixture,
     prepare: (page) => page.getByRole('heading', { level: 1, name: labels.panels.providers[1], exact: true }).waitFor(),
   });
 }

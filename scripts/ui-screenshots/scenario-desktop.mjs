@@ -133,3 +133,5 @@ export function captureFittedDetail(context, app, h) {
     );
   });
 }
+
+export { margin as desktopMargin, shell as desktopShell };

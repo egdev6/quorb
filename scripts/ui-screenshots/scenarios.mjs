@@ -5,7 +5,10 @@ import { captureContextualWidget, captureFittedDetail, contextualWidget, fittedD
 import { captureSettingsMenu } from './scenario-settings.mjs';
 import { box, contains, full, still } from './scenario-shot.mjs';
 import { serveDist } from './static-server.mjs';
+import { grabaciones } from './scenario-tomas.mjs';
 import { LOCALES, VIEWS } from './views.mjs';
+
+const manifest = JSON.parse(await readFile(new URL('../../escenarios/manifest.json', import.meta.url), 'utf8'));
 
 export const viewScreens = {
   main: 'widget.tira',
@@ -68,3 +71,5 @@ export const secciones = {
   'detail-fitted': (app, h) => inContext(app, h, fittedDetail.viewport, (context) => captureFittedDetail(context, app, h)),
   'settings-menu': (app, h) => inContext(app, h, settings.viewport, (context) => captureSettingsMenu(context, app, settings, h)),
 };
+
+export const tomas = Object.fromEntries(Object.entries(grabaciones).map(([id, grabar]) => [id, { ...manifest.tomas[id], grabar }]));
