@@ -6,7 +6,7 @@
 //! usuario, el mismo que pinta el panel de cuotas del IDE (NO OFICIAL):
 //!   · `POST http://127.0.0.1:<puerto>/exa.language_server_pb.LanguageServerService/GetUserStatus`
 //!
-//! Solo funciona con Antigravity abierto. Se descubre así:
+//! El servidor requiere Antigravity abierto. Se descubre así:
 //!   · token CSRF → argumento `--csrf_token` del proceso `language_server`
 //!     lanzado con `--app_data_dir antigravity` (sin él responde 401);
 //!   · puerto HTTP → línea «listening on random port at N for HTTP» del log
@@ -18,9 +18,10 @@
 //! o `language_server`, y la línea de comandos trae `--csrf_token`. El puerto se
 //! toma de ese mismo log, nunca de otro que repita el PID. El endpoint
 //! local responde 401 `missing CSRF token` si el header va vacío: no se envía
-//! un token vacío ni se anuncia soporte del CLI mientras no lo exponga.
+//! un token vacío. La petición va a localhost y el token no se guarda.
 //!
-//! Nada sale de la máquina: la petición va a localhost y el token no se guarda.
+//! Sin servidor en macOS se consulta `~/.local/bin/agy usage --json`.
+//! El CLI gestiona su propia sesión y puede consultar el servicio remoto.
 
 use super::{net_error, Who};
 use crate::config::AntigravityConfig;
@@ -48,6 +49,9 @@ struct Seen {
 static SEEN: Mutex<BTreeMap<String, Seen>> = Mutex::new(BTreeMap::new());
 
 const METHOD: &str = "/exa.language_server_pb.LanguageServerService/GetUserStatus";
+#[cfg(target_os = "macos")]
+const NOT_RUNNING: &str = "Comprueba la sesión de Antigravity o ejecuta agy usage en Terminal.";
+#[cfg(not(target_os = "macos"))]
 const NOT_RUNNING: &str =
     "Abre Antigravity para leer su cuota (solo se consulta con el IDE abierto).";
 
@@ -71,6 +75,10 @@ pub async fn fetch(_cfg: &AntigravityConfig, who: Who<'_>, _http: &reqwest::Clie
         .ok()
         .flatten();
     let Some(server) = server else {
+        #[cfg(target_os = "macos")]
+        if let Ok(Some(meters)) = tokio::task::spawn_blocking(agy_usage).await {
+            return UsageReport { meters, ..report };
+        }
         return report.fail(Status::Warning, NOT_RUNNING);
     };
     let port = server_port(&server, || std::fs::read_to_string(ide_log_path()).ok());
@@ -110,6 +118,85 @@ pub async fn fetch(_cfg: &AntigravityConfig, who: Who<'_>, _http: &reqwest::Clie
     };
     let mut memory = SEEN.lock().unwrap_or_else(|e| e.into_inner());
     build_report(report, &v, chrono::Utc::now(), &mut memory)
+}
+
+#[cfg(target_os = "macos")]
+fn agy_usage() -> Option<Vec<Meter>> {
+    use crate::cli_process::{CommandRunner, ProcessRunner};
+
+    let home = dirs::home_dir().filter(|p| p.is_absolute())?;
+    let env = BTreeMap::from([("HOME".into(), home.to_str()?.to_owned())]);
+    let output = ProcessRunner
+        .run(
+            &home.join(".local/bin/agy"),
+            &["usage".into(), "--json".into()],
+            &env,
+            &home,
+            std::time::Duration::from_secs(10),
+        )
+        .ok()?;
+    if output.code != 0 {
+        return None;
+    }
+    let meters = agy_meters(&output.stdout);
+    (!meters.is_empty()).then_some(meters)
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn agy_meters(output: &str) -> Vec<Meter> {
+    let Ok(v) = serde_json::from_str::<Value>(output) else {
+        return Vec::new();
+    };
+    if v["status"] != "SUCCESS" || v["command"]["name"] != "usage" {
+        return Vec::new();
+    }
+    let Some(groups) = v["command"]["data"]["groups"].as_array() else {
+        return Vec::new();
+    };
+    let mut meters = Vec::new();
+    for group in groups {
+        let (Some(group_name), Some(buckets)) =
+            (group["name"].as_str(), group["buckets"].as_array())
+        else {
+            continue;
+        };
+        let group_name = group_name.trim();
+        if group_name.is_empty() {
+            continue;
+        }
+        for bucket in buckets {
+            let (Some(name), Some(remaining)) = (
+                bucket["name"].as_str().map(str::trim),
+                bucket["remaining_fraction"].as_f64(),
+            ) else {
+                continue;
+            };
+            if name.is_empty() || !(0.0..=1.0).contains(&remaining) {
+                continue;
+            }
+            let label = format!(
+                "{group_name} · {}",
+                name.strip_suffix(" Remaining").unwrap_or(name)
+            );
+            meters.push(Meter {
+                id: format!("agy:{}:{}", slug(group_name), slug(name)),
+                label,
+                percent: Some((1.0 - remaining) * 100.0),
+                window_seconds: (bucket["window"] == "weekly").then_some(WEEK),
+                resets_at: bucket["reset_time"]
+                    .as_str()
+                    .filter(|s| chrono::DateTime::parse_from_rfc3339(s).is_ok())
+                    .map(str::to_owned),
+                ..Default::default()
+            });
+        }
+    }
+    meters.sort_by(|a, b| {
+        b.percent
+            .partial_cmp(&a.percent)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    meters
 }
 
 /// Cliente solo para la consulta local: el token CSRF no debe salir de la máquina.
@@ -708,6 +795,29 @@ I1029 server.go:657] Language server listening on random port at 51183 for HTTP\
         assert_eq!(http_port(log, 111), Some(40001));
         assert_eq!(http_port(log, 333), None);
         assert_eq!(http_port("", 222), None);
+    }
+
+    #[test]
+    fn agy_usage_maps_valid_buckets_only() {
+        let mut usage = json!({"status":"SUCCESS","command":{"name":"usage","data":{"groups":[
+            {"name":"Gemini Models","buckets":[
+                {"name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.9284304,"reset_time":"2027-01-09T02:05:05Z"},
+                {"name":"Missing","window":"weekly"},
+                {"name":"Invalid","window":"weekly","remaining_fraction":1.1}
+            ]},
+            {"name":"Other","buckets":[{"name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.0}]}
+        ]}}});
+        let meters = agy_meters(&usage.to_string());
+        assert_eq!(meters.len(), 2);
+        assert_eq!(meters[0].percent, Some(100.0));
+        assert_ne!(meters[0].id, meters[1].id);
+        assert_eq!(meters[1].label, "Gemini Models · Weekly Limit");
+        assert!((meters[1].percent.unwrap() - 7.15696).abs() < 1e-8);
+        assert_eq!(meters[1].window_seconds, Some(WEEK));
+        assert_eq!(meters[1].resets_at.as_deref(), Some("2027-01-09T02:05:05Z"));
+        usage["status"] = json!("ERROR");
+        assert!(agy_meters(&usage.to_string()).is_empty());
+        assert!(agy_meters("not JSON").is_empty());
     }
 
     #[test]

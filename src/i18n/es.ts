@@ -258,7 +258,7 @@ export const es = {
         nineRouter: 'Pasarela local · uso y gasto agregados',
         zai: 'GLM Coding Plan · cuotas de 5 h, semanales y web tools',
         opencodeGo: 'Go / Go Plus · cuotas de 5 h, semanal y ciclo de facturación',
-        antigravity: 'Cuota del agente por modelo · IDE abierto',
+        antigravity: 'Cuota del agente por modelo o grupo',
       },
       badge: {
         on: 'Activo',
@@ -477,10 +477,10 @@ export const es = {
         },
         antigravity: {
           kicker: 'Suscripción · IDE de escritorio',
-          note: 'Cuota de cada modelo del agente de Antigravity (ventanas de 5 h y semanales). Es un grupo distinto del de Gemini CLI. Endpoint local no oficial. Sesión del IDE de escritorio. El agy CLI en macOS no expone el token CSRF que exige este endpoint.',
+          note: 'Cuota de cada modelo del agente de Antigravity (ventanas de 5 h y semanales). Es un grupo distinto del de Gemini CLI. Endpoint local no oficial. En macOS también se puede consultar la cuota por grupo con agy.',
           openTitle: 'Abre Antigravity con tu cuenta de Google',
           openBody:
-            'Quorb consulta el servidor local que arranca el IDE de escritorio en este equipo. Solo se lee con ese IDE abierto; no se guarda ningún token. El agy CLI en macOS no expone el token CSRF, así que esa sesión no se puede leer.',
+            'Quorb consulta el servidor local que arranca el IDE de escritorio en este equipo. Si no detecta el servidor en macOS, ejecuta ~/.local/bin/agy usage --json con la cuenta del CLI, que puede ser distinta de la del IDE.',
         },
         copilot: {
           note: 'Peticiones premium del mes con la API de facturación de GitHub. Se reinician el día 1 (UTC).',
