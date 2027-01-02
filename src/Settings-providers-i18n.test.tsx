@@ -94,7 +94,7 @@ const descriptions: [es: string, en: string][] = [
   ['Pasarela local · uso y gasto agregados', 'Local gateway · aggregated usage and spend'],
   ['GLM Coding Plan · cuotas de 5 h, semanales y web tools', 'GLM Coding Plan · 5 h, weekly quotas and web tools'],
   ['Go / Go Plus · cuotas de 5 h, semanal y ciclo de facturación', 'Go / Go Plus · 5 h, weekly and billing-cycle quotas'],
-  ['Cuota del agente por modelo · IDE abierto', 'Per-model agent quota · open IDE'],
+  ['Cuota del agente por modelo o grupo', 'Agent quota by model or group'],
 ];
 
 describe('Providers list: tab descriptions and badges (SSR, i18n)', () => {

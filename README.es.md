@@ -134,7 +134,7 @@ React 19 y TypeScript gestionan el widget, los ajustes y los overlays. Tauri 2 y
 | Anthropic API / OpenAI API | Coste mensual | Admin API keys |
 | z.ai | GLM Coding Plan: cuota de 5 h y semanal de coding, mensual de web tools y saldo de resets | API key |
 | OpenCode Go | Go / Go Plus: cuotas de 5 h, semanal y del ciclo de facturación | API key de Go |
-| Antigravity | Cuota del agente por modelo (ventanas de 5 h y semanales). Por ahora solo verificado en Windows | Sesión local del IDE abierto |
+| Antigravity | Cuota del agente por modelo (IDE) o grupo (CLI) | Primero se consulta el IDE. Si no se detecta el servidor en macOS, Quorb ejecuta `~/.local/bin/agy usage --json`. El CLI puede consultar el servicio con una cuenta distinta de la del IDE. |
 
 Algunas integraciones usan endpoints no documentados, que pueden cambiar o dejar de funcionar. Copilot, OpenRouter y las APIs de coste usan APIs oficiales; NaN combina la API documentada con endpoints no documentados del dashboard, z.ai lee endpoints de cuotas y resets no documentados, y Antigravity lee el endpoint interno `GetUserStatus` del servidor de lenguaje local del IDE.
 
